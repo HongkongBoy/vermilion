@@ -1,9 +1,7 @@
-# vermilion-ld
+# vermilion
 
-当前版本：**0.1.7**；Release 名称：**vermilion-ld 0.1.7**；Git Tag：**v0.1.7**。
+当前版本：**0.1.7**；Release 名称：**vermilion 0.1.7**；Git Tag：**v0.1.7**。
 
->基于 **VERMILION v0.3.15+** 的二次开发版本，发布名为 **vermilion-ld**。
- 原版 VERMILION 已经具备自主渗透、探索图、planner-worker、MCP、skill 和报告能力。这次二开重点不是再增加一批扫描工具，而是把原本主要由 AI 自动推进的任务流程，改造成一套**能配置场景、能指定执行者、能人工审核、能在发现漏洞后继续自动编排**的流程 。
 
 
  ⚠️ 仅限合法授权、自有系统与隔离靶场。审核、拦截和人工确认只是辅助控制，不能替代授权边界、目标隔离与操作者判断。
@@ -15,7 +13,7 @@
 - **拦截规则体系升级**：规则支持标签管理与适用 agent 范围（按标签批量设置）；planner 内置拦截规则全部改为「系统 → 命令拦截」页的 DB 正则规则——可停用/编辑/删除、与其他规则同构，保留内置优先（`deny`、`priority=1000`）；修复 worker 身份（`work#N`）归一导致 `agents=["worker"]` 规则永不命中的问题；修复 MCP 工具经 `ExecuteExtraTool` 包装导致 `tool_name` 规则永不生效的问题；任务详情「拦截」Tab 新增 Guard 审计卡片，逐条展示 allow/block 决策与原因。
 - **资产页重构**：删除九个资产标签页，改为任务过滤条 + DSL 搜索 +「外网资产 / 内网资产」双分区（RFC1918 口径、服务端分页）+ 折叠「其他资产」；新增任务管理抽屉（按状态分组、搜索、暂停/继续、删除可连带清理资产）与主机行批量删除；行内展开新增「服务明细」表（nmap -sV 指纹 product/version 落库、按端口归并展示）。
 - **agent 工具输出脱敏**：`list_assets` / `list_untested_assets` 工具输出剥离凭据 secret，凭据明文只对资产 API 与内网视图开放。
-- **一键更新发布源迁移**：`selfupdate` 从上游 `Autumn-27/vermilion` 切换到 `IcebergN2026/vermilion-ld`，版本检查、Release 元数据与更新包下载统一走本仓库（含 SHA256SUMS 完整性校验）。
+- **一键更新发布源迁移**：`selfupdate` 从上游 `Autumn-27/vermilion` 切换到 `HongkongBoy/vermilion`，版本检查、Release 元数据与更新包下载统一走本仓库（含 SHA256SUMS 完整性校验）。
 
 ---
 
@@ -81,7 +79,7 @@ fact / finding 写回探索图
 
 ### 一张图看完整任务生命周期
 
-![vermilion-ld 的四个可控点](images/four-control-points.png)
+![vermilion 的四个可控点](images/four-control-points.png)
 
 图中**红色块是新增的可控点，棕色块是配套的可控能力**：
 

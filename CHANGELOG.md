@@ -1,16 +1,16 @@
-# vermilion-ld 更新日志
+# vermilion 更新日志
 
 本项目的重要变更记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-版本说明：`vermilion-ld` 从 `0.1.2` 起使用独立版本序列。Release 名称为 **vermilion-ld 0.1.7**，Git Tag 为 **v0.1.7**。文末 `0.3.15` 及更早内容是上游 VERMILION 历史，不属于 `vermilion-ld` 的版本号序列。
+版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。Release 名称为 **vermilion 0.1.7**，Git Tag 为 **v0.1.7**。文末 `0.3.15` 及更早内容是上游 VERMILION 历史，不属于 `vermilion` 的版本号序列。
 
 ## [Unreleased]
 
 ## [0.1.7] - 2026-11-22
 
-### 一键更新发布源迁移至 `IcebergN2026/vermilion-ld`
+### 一键更新发布源迁移至 `HongkongBoy/vermilion`
 
-- `selfupdate.Repo` 从上游 `Autumn-27/vermilion` 切换为 `IcebergN2026/vermilion-ld`，版本检查、Release 元数据与更新包下载统一走二开项目仓库，避免将上游 VERMILION 的独立版本序列误作 vermilion-ld 更新；前端无需单独配置，仓库信息及 Release 页面链接由后端响应自动派生。
+- `selfupdate.Repo` 从上游 `Autumn-27/vermilion` 切换为 `HongkongBoy/vermilion`，版本检查、Release 元数据与更新包下载统一走二开项目仓库，避免将上游 VERMILION 的独立版本序列误作 vermilion 更新；前端无需单独配置，仓库信息及 Release 页面链接由后端响应自动派生。
 - 保持 GitHub HTTPS 域名白名单、SHA256SUMS 完整性校验和发布包命名约定不变；`go test ./selfupdate` 通过。
 
 ### planner 拦截规则标签化、生效链 bug 修复与在线实测（x.x.x.x 已部署 0.1.7）

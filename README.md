@@ -1,7 +1,5 @@
-# vermilion-ld
+# vermilion
 
-> 基于 **VERMILION v0.3.15+** 的二次开发版本，发布名为 **vermilion-ld**。
-> 最新发布版本：**0.1.8**。
 
 > [!WARNING]
 > 仅限你拥有明确授权的系统、自有环境与隔离靶场。意图审核、提示词、正则拦截、模型裁决和人工确认都只是辅助控制，**不能替代授权边界、网络 ACL、目标隔离与操作者判断**。请勿将“网络可达”视为“获得授权”。
@@ -22,7 +20,7 @@
 
 ### 1.1 项目简介
 
-原版 VERMILION 已具备自主渗透、探索图、Planner-Worker、MCP、Skill 和报告能力。vermilion-ld 的改造重点是把主要由 AI 自动推进的流程，扩展为一套**场景可配置、流程可控**的任务系统。二开后的能力对比见 [§1.4](#14-原版与二开能力对比)。
+原版 VERMILION 已具备自主渗透、探索图、Planner-Worker、MCP、Skill 和报告能力。vermilion 的改造重点是把主要由 AI 自动推进的流程，扩展为一套**场景可配置、流程可控**的任务系统。二开后的能力对比见 [§1.4](#14-原版与二开能力对比)。
 
 ### 1.2 版本、发布状态与默认值
 
@@ -42,8 +40,8 @@
 前置工具：Docker、Docker Compose 插件、Bash、`curl`；首次自动生成密码还需要 `openssl`。
 
 ```bash
-git clone https://github.com/IcebergN2026/vermilion-ld.git
-cd vermilion-ld
+git clone https://github.com/HongkongBoy/vermilion.git
+cd vermilion
 chmod +x deploy.sh
 ./deploy.sh
 ```
@@ -89,7 +87,7 @@ chmod +x deploy.sh
 | **Finding 后** | 后续动作主要由 Planner 自主决定       | 支持显式派发、报告、复测、清理和派生场景子任务                                       |
 | **执行环境**      | 主要在宿主执行                    | 可选 OpenSandbox；默认 Docker 部署启用 `experiment`，生产 `enforce` 需显式开启 |
 
-![场景可配与流程可控：vermilion-ld 的四个关键控制点](docs/images/four-control-points.png)
+![场景可配与流程可控：vermilion 的四个关键控制点](docs/images/four-control-points.png)
 
 图中**红色块是新增的可控点，棕色块是配套能力**；逐项能力见上表，机制说明见第二章。
 
@@ -558,7 +556,7 @@ export VERMILION_DB_URL='postgres://vermilion:<密码>@127.0.0.1:5432/vermilion?
 - 配置包不迁移 LLM Key；`skills/` 中的自建文件需单独复制。
 - 0.1.7 会为拦截规则补充 `tags` / `agents` 字段，并执行 Planner 规则标签和凭据关系等幂等迁移。
 - 0.1.8 的数据库 `schemaVersion` 为 7，升级包括 `fallback_action` 与 Guard 逻辑身份归一；仍采用启动期幂等迁移，不能用配置导入替代。
-- 版本检查、Release 元数据和更新包来自 `IcebergN2026/vermilion-ld`，更新包保留 SHA256 完整性校验。
+- 版本检查、Release 元数据和更新包来自 `HongkongBoy/vermilion`，更新包保留 SHA256 完整性校验。
 - `docker compose down` 保留数据；`docker compose down -v` 会删除数据库卷且不可恢复。
 
 ### 5.4 任务归档与恢复
@@ -587,7 +585,7 @@ export VERMILION_DB_URL='postgres://vermilion:<密码>@127.0.0.1:5432/vermilion?
 
 ### 6.1 版本里程碑
 
-vermilion-ld 自 `0.1.2` 起使用独立版本序列，与原版 VERMILION 版本号无关。
+vermilion 自 `0.1.2` 起使用独立版本序列，与原版 VERMILION 版本号无关。
 
 | 版本 | 日期 | 主要变化 |
 | --- | --- | --- |

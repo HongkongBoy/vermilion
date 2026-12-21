@@ -52,7 +52,7 @@ Vermilion
 ## 3. 项目目录树与每个文件的职责
 
 ```text
-vermilion-ld/
+vermilion/
 ├── agent/  # Agent 角色、提示、工具和模型运行时。
 │   ├── assembly.go  # 组装 Agent 工具链：合并内置、数据库、Skill 与 MCP 工具，处理 deferred unlock，并把工具 panic 转换为可观测错误。
 │   ├── blackboard_inheritance_test.go  # 验证 `blackboard_inheritance` 对应实现的单元、边界或集成行为；不参与生产运行。
