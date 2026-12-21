@@ -1,0 +1,116 @@
+/**
+ * shell-sidebar.tsx：VERMILION 左侧 64px 图标 Dock（布局改版·阶段1）。
+ * 只放图标，悬停显示名称；资产 / 工具 / 系统三个大区点进去是「分区入口页」宫格。
+ */
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+import {
+  Activity,
+  Bug,
+  LayoutDashboard,
+  MessageSquare,
+  Network,
+  Settings2,
+  Target,
+  Wrench,
+} from "lucide-react";
+
+import { cn } from "@/lib/utils";
+
+type DockEntry = {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  /** 路径前缀（用于当前项高亮） */
+  match: string[];
+};
+
+const DOCK: DockEntry[] = [
+  { href: "/dashboard", label: "仪表盘", icon: LayoutDashboard, match: ["/dashboard"] },
+  { href: "/chat", label: "对话", icon: MessageSquare, match: ["/chat"] },
+  { href: "/function/tasks", label: "任务", icon: Target, match: ["/function/tasks"] },
+  { href: "/function/findings", label: "发现", icon: Bug, match: ["/function/findings"] },
+  { href: "/function/traffic", label: "流量", icon: Activity, match: ["/function/traffic"] },
+  {
+    href: "/hub/assets",
+    label: "资产",
+    icon: Network,
+    match: ["/hub/assets", "/function/assets", "/function/sync", "/function/workspace", "/system/cyberspace-search"],
+  },
+  {
+    href: "/hub/tools",
+    label: "工具",
+    icon: Wrench,
+    match: ["/hub/tools", "/function/commands", "/function/llm-records", "/system/tools", "/system/skills", "/system/mcp"],
+  },
+  {
+    href: "/hub/system",
+    label: "系统",
+    icon: Settings2,
+    match: [
+      "/hub/system",
+      "/system/llm",
+      "/system/agents",
+      "/system/notify",
+      "/system/intercept",
+      "/system/logs",
+      "/system/settings",
+    ],
+  },
+];
+
+export function ShellSidebar() {
+  const raw = usePathname();
+  const path = (() => {
+    try {
+      return decodeURIComponent(raw);
+    } catch {
+      return raw;
+    }
+  })();
+  const norm = path.replace(/\/+$/, "");
+
+  return (
+    <aside className="border-foreground bg-[#fff8e8] sticky top-0 hidden h-svh w-[64px] shrink-0 flex-col items-center border-r-2 lg:flex">
+      <Link
+        prefetch={false}
+        href="/dashboard"
+        title="VERMILION · 重明战队"
+        className="border-foreground flex h-16 w-full shrink-0 items-center justify-center border-b-2"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt="vermilion" width={36} height={36} className="size-9 shrink-0" />
+      </Link>
+
+      <nav className="flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto py-3">
+        {DOCK.map((item) => {
+          const Icon = item.icon;
+          const active = item.match.some((m) => norm === m || norm.startsWith(m + "/") || norm === m.replace(/\/+$/, ""));
+          return (
+            <Link
+              key={item.href}
+              prefetch={false}
+              href={item.href}
+              title={item.label}
+              aria-label={item.label}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex size-11 shrink-0 items-center justify-center border-2 transition-all",
+                active
+                  ? "border-foreground bg-primary text-white shadow-[3px_3px_0_0_var(--foreground)]"
+                  : "text-foreground hover:border-foreground hover:bg-[#ffe9b8]",
+              )}
+            >
+              <Icon className="size-5" />
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="text-muted-foreground shrink-0 pb-3 font-mono text-[9px] tracking-[0.2em]">V</div>
+    </aside>
+  );
+}

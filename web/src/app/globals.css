@@ -1,0 +1,546 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Theme preset styles: these override CSS variables based on the selected data-theme-preset */
+@import "../styles/presets/brutalist.css";
+@import "../styles/presets/soft-pop.css";
+@import "../styles/presets/tangerine.css";
+@import "../styles/presets/vermillion.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --font-heading: var(--font-sans);
+  --font-sans: var(--font-sans);
+}
+
+/* Default theme styles (used when no data-theme-preset is set or when 'default' is selected).
+These serve as the fallback; there is no separate default.css file. */
+:root {
+  --radius: 0.375rem;
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+
+  /* fonts */
+  --font-sans: var(--font-geist);
+  --font-mono: var(--font-geist-mono);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-sans), system-ui, sans-serif;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+@layer utilities {
+  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-2xs {
+    box-shadow: var(--shadow-2xs);
+  }
+
+  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-xs {
+    box-shadow: var(--shadow-xs);
+  }
+
+  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-sm {
+    box-shadow: var(--shadow-sm);
+  }
+
+  [data-theme-preset]:not([data-theme-preset="default"]) .shadow {
+    box-shadow: var(--shadow);
+  }
+
+  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-md {
+    box-shadow: var(--shadow-md);
+  }
+
+  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-lg {
+    box-shadow: var(--shadow-lg);
+  }
+
+  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-xl {
+    box-shadow: var(--shadow-xl);
+  }
+
+  [data-theme-preset]:not([data-theme-preset="default"]) .shadow-2xl {
+    box-shadow: var(--shadow-2xl);
+  }
+
+  html[data-font="inter"] body {
+    --font-sans: var(--font-inter);
+  }
+  html[data-font="notoSans"] body {
+    --font-sans: var(--font-noto-sans);
+  }
+  html[data-font="nunitoSans"] body {
+    --font-sans: var(--font-nunito-sans);
+  }
+  html[data-font="figtree"] body {
+    --font-sans: var(--font-figtree);
+  }
+  html[data-font="roboto"] body {
+    --font-sans: var(--font-roboto);
+  }
+  html[data-font="geist"] body {
+    --font-sans: var(--font-geist);
+  }
+  html[data-font="raleway"] body {
+    --font-sans: var(--font-raleway);
+  }
+  html[data-font="dmSans"] body {
+    --font-sans: var(--font-dm-sans);
+  }
+  html[data-font="publicSans"] body {
+    --font-sans: var(--font-public-sans);
+  }
+  html[data-font="outfit"] body {
+    --font-sans: var(--font-outfit);
+  }
+  html[data-font="geistMono"] body {
+    --font-sans: var(--font-geist-mono);
+  }
+  html[data-font="geistPixelSquare"] body {
+    --font-sans: var(--font-geist-pixel-square);
+  }
+  html[data-font="jetBrainsMono"] body {
+    --font-sans: var(--font-jetbrains-mono);
+  }
+  html[data-font="notoSerif"] body {
+    --font-sans: var(--font-noto-serif);
+  }
+  html[data-font="robotoSlab"] body {
+    --font-sans: var(--font-roboto-slab);
+  }
+  html[data-font="merriweather"] body {
+    --font-sans: var(--font-merriweather);
+  }
+  html[data-font="lora"] body {
+    --font-sans: var(--font-lora);
+  }
+  html[data-font="playfairDisplay"] body {
+    --font-sans: var(--font-playfair-display);
+  }
+}
+
+html {
+  overscroll-behavior: none;
+}
+
+.disable-transitions * {
+  transition: none !important;
+}
+
+[data-print-root] {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: Letter;
+    margin: 0;
+  }
+
+  html,
+  body {
+    width: 8.5in !important;
+    height: 11in !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+  }
+
+  body > *:not([data-print-root]) {
+    display: none !important;
+  }
+
+  [data-print-root] {
+    display: block !important;
+    width: 8.5in !important;
+    height: 11in !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    background: white !important;
+  }
+
+  [data-print-root] [data-print-paper] {
+    width: 8.5in !important;
+    height: 11in !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+
+  [data-print-root] [data-print-paper],
+  [data-print-root] [data-print-paper] * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+/* 轨迹 tab:选中步骤的锚点高亮(trajectory-tab 动态加在 Transcript 的 [data-seq] 锚点上) */
+.traj-selected {
+  box-shadow: inset 2px 0 0 var(--primary);
+  background: color-mix(in oklab, var(--primary) 6%, transparent);
+  border-radius: var(--radius-md);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   VERMILION 品牌皮肤（data-theme-preset="vermillion"）：暖白纸感 + 朱红点缀
+   只做视觉语言，不改功能。
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* 暖白底 + 右上角朱红氛围光 */
+[data-theme-preset="vermillion"] body {
+  background-image: radial-gradient(1100px 420px at 100% -8%, oklch(0.57 0.19 29 / 0.08), transparent 70%);
+  background-attachment: fixed;
+}
+
+/* 卡片：柔和圆角 + 轻投影 */
+[data-theme-preset="vermillion"] [data-slot="card"] {
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px oklch(0.3 0.02 30 / 0.04), 0 10px 30px -18px oklch(0.3 0.02 30 / 0.18);
+}
+
+/* 表头小字标签 */
+[data-theme-preset="vermillion"] thead th {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, var(--font-sans), monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--muted-foreground);
+}
+
+/* Tabs 激活态：朱红下划线 */
+[data-theme-preset="vermillion"] [data-slot="tabs-trigger"][data-state="active"] {
+  box-shadow: inset 0 -2px 0 var(--primary);
+}
+
+/* 顶栏：暖白毛玻璃 */
+.vm-topbar {
+  background: color-mix(in oklab, var(--background) 82%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom-color: var(--border);
+  color: var(--foreground);
+}
+
+/* 侧栏：暖白 + 细边框 */
+.vm-shell-side {
+  background-color: var(--sidebar);
+  color: var(--sidebar-foreground);
+  border-right-color: var(--border);
+}
+
+/* 侧栏当前项：朱红实心胶囊（文字反白） */
+.vm-shell-side a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 6px 16px -8px color-mix(in oklab, var(--primary) 60%, transparent);
+}
+
+/* 等宽字标 */
+.vm-wordmark {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--foreground);
+}
+
+/* 侧栏滚动条 */
+.vm-shell-side ::-webkit-scrollbar {
+  width: 6px;
+}
+.vm-shell-side ::-webkit-scrollbar-thumb {
+  background: oklch(0.80 0.02 40);
+  border-radius: 6px;
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   VERMILION — NEO-BRUTALIST 设计系统（全站统一，覆盖所有页面）
+   奶油黄底 / 2px 墨黑描边 / 硬阴影 / 直角 / 高饱和色块
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* 卡片：墨黑粗边 + 硬阴影 + 直角 */
+[data-slot="card"] {
+  border: 2px solid var(--foreground);
+  border-radius: 0;
+  box-shadow: 6px 6px 0 0 var(--foreground);
+}
+
+/* 按钮：粗边 + 硬阴影 + 直角 + 大写粗体 */
+[data-slot="button"] {
+  border: 1.5px solid var(--foreground);
+  border-radius: 0;
+  box-shadow: 2px 2px 0 0 var(--foreground);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+[data-slot="button"]:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 0 var(--foreground);
+}
+[data-slot="button"]:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+[data-slot="button"]:disabled {
+  box-shadow: none;
+}
+
+/* 输入框 / 文本域：墨黑 2px 边、白底、直角 */
+input:not([type="checkbox"]):not([type="radio"]),
+textarea {
+  border: 2px solid var(--foreground) !important;
+  border-radius: 0 !important;
+  background: #ffffff;
+}
+input:focus,
+textarea:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+/* 下拉/选择按钮 */
+[role="combobox"] {
+  border: 2px solid var(--foreground) !important;
+  border-radius: 0 !important;
+}
+
+/* 弹出层 / 对话框 / 浮层：粗边硬阴影 */
+[role="dialog"],
+[role="alertdialog"],
+[data-slot="popover-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="select-content"] {
+  border: 2px solid var(--foreground) !important;
+  border-radius: 0 !important;
+  box-shadow: 8px 8px 0 0 var(--foreground) !important;
+}
+
+/* 表格：粗线表头 + 黄色 hover */
+thead th {
+  border-bottom: 2px solid var(--foreground) !important;
+  font-weight: 800 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+tbody tr {
+  border-bottom: 1px solid color-mix(in oklab, var(--foreground) 60%, transparent);
+}
+tbody tr:hover {
+  background: #ffe9b8;
+}
+
+/* 徽章：粗边直角 */
+[data-slot="badge"] {
+  border: 1.5px solid var(--foreground);
+  border-radius: 0;
+  font-weight: 700;
+}
+
+/* Tabs：块状粗边框 */
+[data-slot="tabs-list"] {
+  border: 2px solid var(--foreground);
+  border-radius: 0;
+  background: #ffe9b8;
+  padding: 4px;
+  height: auto;
+}
+[data-slot="tabs-trigger"] {
+  border-radius: 0;
+  font-weight: 700;
+  color: var(--foreground);
+}
+[data-slot="tabs-trigger"][data-state="active"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 2px 2px 0 0 var(--foreground);
+}
+
+/* 侧栏（antd Sider / Menu）：粗边、直角、选中高饱和 */
+.ant-layout-sider {
+  border-right: 2px solid var(--foreground) !important;
+  background: #fff8e8 !important;
+}
+.ant-menu-item {
+  border-radius: 0 !important;
+  font-weight: 600;
+}
+.ant-menu-item-selected {
+  background: var(--primary) !important;
+  color: #ffffff !important;
+  font-weight: 800;
+  box-shadow: 3px 3px 0 0 var(--foreground);
+}
+.ant-menu-item-selected .ant-menu-item-icon {
+  color: #ffffff !important;
+}
+.ant-menu-item-group-title {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.ant-statistic-title {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.ant-statistic-content {
+  font-weight: 800;
+}
+
+/* 分隔线加粗 */
+hr,
+[data-slot="separator"] {
+  background: var(--foreground);
+}
+
+
+/* 强制全站统一新设计：忽略用户之前保存的主题预设/深浅色 cookie */
+html, html.dark {
+  --background: #fff8e8 !important;
+  --foreground: #17130f !important;
+  --card: #ffffff !important;
+  --card-foreground: #17130f !important;
+  --popover: #ffffff !important;
+  --popover-foreground: #17130f !important;
+  --primary: #e63a21 !important;
+  --primary-foreground: #ffffff !important;
+  --secondary: #ffe9b8 !important;
+  --secondary-foreground: #17130f !important;
+  --muted: #f6ebd4 !important;
+  --muted-foreground: #6b5e4c !important;
+  --accent: #ffd84d !important;
+  --accent-foreground: #17130f !important;
+  --border: #17130f !important;
+  --input: #17130f !important;
+  --ring: #e63a21 !important;
+  --sidebar: #fff8e8 !important;
+  --sidebar-foreground: #17130f !important;
+  color-scheme: light !important;
+}
+body {
+  background-color: var(--background) !important;
+  color: var(--foreground) !important;
+}
+
+
+/* 登录页黑色系 */
+.vm-login label { color: #e9e0d6; }
+.vm-login input:not([type="checkbox"]):not([type="radio"]) {
+  background: #1a1513 !important;
+  color: #f2ece4 !important;
+  border-color: rgba(245, 239, 231, 0.28) !important;
+}
+.vm-login input::placeholder { color: rgba(245, 239, 231, 0.38); }
+.vm-login [role="checkbox"] { border-color: rgba(245, 239, 231, 0.45); }

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">vermilion</title>
+  <defs>
+    <linearGradient id="vmv" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF6C48"/>
+      <stop offset="1" stop-color="#C42010"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="72" fill="#1C0D0B"/>
+  <path d="M102 97h74l80 210 80-210h74L256 430Z" fill="url(#vmv)"/>
+  <rect x="102" y="59" width="74" height="10" fill="#FF6C48"/>
+  <rect x="336" y="453" width="74" height="10" fill="#C42010"/>
+  <rect x="1" y="1" width="510" height="510" rx="71" fill="none" stroke="#78281A" stroke-width="4"/>
+</svg>

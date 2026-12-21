@@ -1,0 +1,92 @@
+/*
+label: Vermilion
+value: vermillion
+*/
+
+/* ── Vermilion 浅色主题：暖白纸感 + 朱红点缀 ───────────────────────────── */
+/* ── Vermilion · NEO-BRUTALIST 浅色：奶油黄底 + 墨黑 + 朱红/亮黄 ───────── */
+:root[data-theme-preset="vermillion"] {
+  --radius: 0rem;
+  --background: #fff8e8;
+  --foreground: #17130f;
+  --card: #ffffff;
+  --card-foreground: #17130f;
+  --popover: #ffffff;
+  --popover-foreground: #17130f;
+  --primary: #e63a21;
+  --primary-foreground: #ffffff;
+  --secondary: #ffe9b8;
+  --secondary-foreground: #17130f;
+  --muted: #f6ebd4;
+  --muted-foreground: #6b5e4c;
+  --accent: #ffd84d;
+  --accent-foreground: #17130f;
+  --destructive: #d7261e;
+  --border: #17130f;
+  --input: #17130f;
+  --ring: #e63a21;
+  --chart-1: #e63a21;
+  --chart-2: #f2a516;
+  --chart-3: #2f6df6;
+  --chart-4: #3e9156;
+  --chart-5: #7b4fbf;
+  --sidebar: #fff8e8;
+  --sidebar-foreground: #17130f;
+  --sidebar-primary: #e63a21;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ffd84d;
+  --sidebar-accent-foreground: #17130f;
+  --sidebar-border: #17130f;
+  --sidebar-ring: #e63a21;
+  --shadow-2xs: 1px 1px 0 0 #17130f;
+  --shadow-xs: 1px 1px 0 0 #17130f;
+  --shadow-sm: 2px 2px 0 0 #17130f;
+  --shadow: 3px 3px 0 0 #17130f;
+  --shadow-md: 4px 4px 0 0 #17130f;
+  --shadow-lg: 6px 6px 0 0 #17130f;
+  --shadow-xl: 8px 8px 0 0 #17130f;
+  --shadow-2xl: 12px 12px 0 0 #17130f;
+}
+
+/* ── Vermilion 深色主题（只有用户主动选深色时才用） ─────────────────── */
+.dark:root[data-theme-preset="vermillion"] {
+  --background: oklch(0.19 0.02 24);
+  --foreground: oklch(0.93 0.01 24);
+  --card: oklch(0.23 0.02 24);
+  --card-foreground: oklch(0.93 0.01 24);
+  --popover: oklch(0.21 0.02 24);
+  --popover-foreground: oklch(0.93 0.01 24);
+  --primary: oklch(0.62 0.20 24);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.26 0.02 24);
+  --secondary-foreground: oklch(0.93 0.01 24);
+  --muted: oklch(0.26 0.02 24);
+  --muted-foreground: oklch(0.70 0.01 24);
+  --accent: oklch(0.30 0.05 24);
+  --accent-foreground: oklch(0.90 0.06 24);
+  --destructive: oklch(0.62 0.22 26);
+  --border: oklch(0.30 0.02 24);
+  --input: oklch(0.30 0.02 24);
+  --ring: oklch(0.60 0.20 24);
+  --chart-1: oklch(0.66 0.19 24);
+  --chart-2: oklch(0.76 0.16 34);
+  --chart-3: oklch(0.56 0.14 20);
+  --chart-4: oklch(0.48 0.15 16);
+  --chart-5: oklch(0.42 0.12 12);
+  --sidebar: oklch(0.17 0.02 24);
+  --sidebar-foreground: oklch(0.93 0.01 24);
+  --sidebar-primary: oklch(0.60 0.20 24);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.30 0.05 24);
+  --sidebar-accent-foreground: oklch(0.90 0.06 24);
+  --sidebar-border: oklch(0.30 0.02 24);
+  --sidebar-ring: oklch(0.60 0.20 24);
+  --shadow-2xs: 0px 1px 3px 0px hsl(0 0% 0% / 0.25);
+  --shadow-xs: 0px 1px 3px 0px hsl(0 0% 0% / 0.25);
+  --shadow-sm: 0px 1px 3px 0px hsl(0 0% 0% / 0.35), 0px 1px 2px -1px hsl(0 0% 0% / 0.35);
+  --shadow: 0px 1px 3px 0px hsl(0 0% 0% / 0.35), 0px 1px 2px -1px hsl(0 0% 0% / 0.35);
+  --shadow-md: 0px 1px 3px 0px hsl(0 0% 0% / 0.35), 0px 2px 4px -1px hsl(0 0% 0% / 0.35);
+  --shadow-lg: 0px 1px 3px 0px hsl(0 0% 0% / 0.35), 0px 4px 6px -1px hsl(0 0% 0% / 0.35);
+  --shadow-xl: 0px 1px 3px 0px hsl(0 0% 0% / 0.35), 0px 8px 10px -1px hsl(0 0% 0% / 0.35);
+  --shadow-2xl: 0px 1px 3px 0px hsl(0 0% 0% / 0.55);
+}
