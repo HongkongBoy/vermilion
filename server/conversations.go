@@ -78,6 +78,16 @@ func (s *Server) pgListConversations(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, err.Error())
 		return
 	}
+	// tasks[].status 用与任务列表一致的实时状态（resolvedTaskStatus）派生：
+	// tasks 表的 status 在运行期间常常仍是 created，直接透传会丢掉「运行中」。
+	for cid, refs := range taskMap {
+		for i := range refs {
+			if t, ok := s.m.Task(strconv.FormatInt(refs[i].ID, 10)); ok {
+				refs[i].Status = s.resolvedTaskStatus(t)
+			}
+		}
+		taskMap[cid] = refs
+	}
 	items := make([]conversationListItem, 0, len(cs))
 	s.chatMu.Lock()
 	for _, c := range cs {

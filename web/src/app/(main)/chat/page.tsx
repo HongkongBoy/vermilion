@@ -1097,13 +1097,17 @@ function TaskGroupHeader({
         <ChevronRightIcon className={cn("size-3 shrink-0 transition-transform", !collapsed && "rotate-90")} />
         <TargetIcon className="size-3 shrink-0" />
         <span className="min-w-0 flex-1 truncate">{group.name}</span>
-        {group.status && (
-          <StatusBadge domain="task" value={group.status} dot className="shrink-0 px-1 py-0 text-[10px]" />
-        )}
-        {group.runningCount > 0 && (
-          <Spinner className="size-3 shrink-0" aria-label={`${group.runningCount} 个对话运行中`} />
-        )}
-        <span className="shrink-0 tabular-nums opacity-60">{group.conversations.length}</span>
+        <span className="flex w-14 shrink-0 justify-center">
+          {group.status && (
+            <StatusBadge domain="task" value={group.status} dot className="shrink-0 px-1 py-0 text-[10px]" />
+          )}
+        </span>
+        <span className="flex size-3 shrink-0 items-center justify-center">
+          {group.runningCount > 0 && (
+            <Spinner className="size-3 shrink-0" aria-label={`${group.runningCount} 个对话运行中`} />
+          )}
+        </span>
+        <span className="w-6 shrink-0 text-right tabular-nums opacity-60">{group.conversations.length}</span>
       </button>
       {group.taskId != null && (
         <Link
