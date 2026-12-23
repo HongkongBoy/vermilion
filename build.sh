@@ -94,7 +94,7 @@ if [ -z "${VERMILION_BUILD_VERSION:-}" ]; then
   if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     VERMILION_BUILD_VERSION="$(git describe --tags --always --dirty)"
   else
-    VERMILION_BUILD_VERSION="1.0.1"
+    VERMILION_BUILD_VERSION="1.0.2"
   fi
 fi
 # Release tags are commonly passed as v0.3.3; keep the binary version consistent.

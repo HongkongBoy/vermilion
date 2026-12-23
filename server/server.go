@@ -44,7 +44,7 @@ import (
 // BuildVersion is the backend application version, injected from cmd/vermilion at
 // startup (which in turn gets it from -ldflags "-X main.version=<tag>").
 // Defaults to the current release for local builds. Exposed to the frontend via GET /api/health.
-var BuildVersion = "1.0.1"
+var BuildVersion = "1.0.2"
 
 // Server exposes the VERMILION backend over a JSON HTTP API for the shadcn/ui
 // frontend.

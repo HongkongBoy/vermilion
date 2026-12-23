@@ -128,10 +128,10 @@ func FetchLatest(ctx context.Context, c *http.Client) (*Release, error) {
 	return &rel, nil
 }
 
-// AssetName 返回当前平台对应的发布包名，与 build.sh 的 package_binary 保持一致：
-// vermilion-<版本>-<os>-<arch>.zip（版本号不带 v 前缀）。
+// AssetName 返回当前平台对应的发布包名：vermilion-<版本>.zip（版本号不带 v 前缀）。
+// 发布资产不再带 os/arch 后缀；goos/goarch 参数保留以兼容调用方。
 func AssetName(tag, goos, goarch string) string {
-	return fmt.Sprintf("vermilion-%s-%s-%s.zip", strings.TrimPrefix(tag, "v"), goos, goarch)
+	return fmt.Sprintf("vermilion-%s.zip", strings.TrimPrefix(tag, "v"))
 }
 
 // FindAsset 在 Release 里按名字找资产。

@@ -598,7 +598,7 @@ export default function DashboardPage() {
 
 
           {/* ── Row 2: LLM Token 消耗 ── */}
-          <Card className="p-4">
+          <Card className="flex-1 p-4">
             {/* Header */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold">
@@ -687,7 +687,7 @@ export default function DashboardPage() {
             </div>
 
             {/* Body: metrics left + bar chart right */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_1fr]">
+            <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 lg:grid-cols-[220px_1fr]">
               {/* Left: key metrics */}
               <div className="flex flex-col gap-4">
                 {/* Total */}
@@ -762,7 +762,7 @@ export default function DashboardPage() {
               </div>
 
               {/* Right: daily bar chart */}
-              <div className="flex min-h-0 flex-col">
+              <div className="flex min-h-0 flex-1 flex-col">
                 <div className="mb-2 flex items-center justify-between">
                   <div className="flex gap-3 text-[9px] text-muted-foreground">
                     {(["input", "output", "cacheRead"] as const).map((k) => (
@@ -810,7 +810,7 @@ export default function DashboardPage() {
                     暂无数据
                   </div>
                 ) : (
-                  <ChartContainer config={dailyTrendConfig} className="h-[200px] w-full">
+                  <ChartContainer config={dailyTrendConfig} className="aspect-auto h-auto min-h-[200px] w-full flex-1">
                     <BarChart data={dailyTokenData} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} maxBarSize={40}>
                       <CartesianGrid vertical={false} />
                       <XAxis
@@ -856,9 +856,9 @@ export default function DashboardPage() {
           </Card>
 
         </div>
-        <div className="flex min-w-0 flex-col gap-4 xl:col-span-4">
+        <div className="flex min-w-0 flex-col gap-4 xl:col-span-4 xl:self-start">
           {/* ── Row 3: 活动流 | 发现 ── */}
-          <div className="flex min-h-0 flex-1 flex-col gap-4">
+          <div className="flex min-h-0 flex-col gap-4">
             {/* 活动流 */}
             <Card className="p-4">
               <div className="mb-3 flex items-center justify-between">
@@ -922,7 +922,7 @@ export default function DashboardPage() {
             </Card>
 
             {/* 发现 */}
-            <Card className="flex-1 p-4">
+            <Card className="p-4">
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-xs font-semibold">
                   <BugIcon className="size-3.5 text-muted-foreground" />
@@ -936,7 +936,7 @@ export default function DashboardPage() {
                 </Link>
               </div>
 
-              <div className="divide-y">
+              <div className="max-h-[330px] divide-y overflow-y-auto">
                 {recentFindings.length === 0 ? (
                   <div className="py-4 text-center text-xs text-muted-foreground">暂无发现</div>
                 ) : (

@@ -86,6 +86,11 @@ export function ThemeBootScript() {
             ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
             : mode;
         var preset = rawPreset || DEFAULTS.theme_preset;
+        // 旧值「默认」(白底) 统一迁移到朱红粗野，朱红粗野才是本工具的默认主题
+        if (preset === "default") {
+          preset = "vermillion";
+          document.cookie = "theme_preset=vermillion; path=/; max-age=31536000; SameSite=Lax";
+        }
         var font = rawFont || DEFAULTS.font;
         var contentLayout = rawContentLayout || DEFAULTS.content_layout;
         var navbarStyle = rawNavbarStyle || DEFAULTS.navbar_style;

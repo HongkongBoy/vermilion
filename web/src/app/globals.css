@@ -8,10 +8,8 @@
 @import "../styles/presets/tangerine.css";
 @import "../styles/presets/vermillion.css";
 
-/* 全站已强制浅色新设计（见文末 html, html.dark 的变量覆盖）。
-   这里同时禁用 Tailwind 的 dark: 变体，避免 dark:bg-neutral-950 这类硬编码暗色
-   在用户的 .dark class 下重新出现（如探索链路画布变黑）。 */
-@custom-variant dark (&:is(.vm-force-light-dark *));
+/* Theme mode follows the user preference (light / dark / system). */
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
@@ -366,20 +364,17 @@ html {
 }
 
 
-/* ══════════════════════════════════════════════════════════════════════
-   VERMILION — NEO-BRUTALIST 设计系统（全站统一，覆盖所有页面）
-   奶油黄底 / 2px 墨黑描边 / 硬阴影 / 直角 / 高饱和色块
-   ══════════════════════════════════════════════════════════════════════ */
 
 /* 卡片：墨黑粗边 + 硬阴影 + 直角 */
-[data-slot="card"] {
+/* VERMILION — NEO-BRUTALIST 设计系统（仅在选择「朱红粗野」预设时生效）：奶油黄底 / 墨黑描边 / 硬阴影 / 直角 / 高饱和色块 */
+:where([data-theme-preset="vermillion"]) [data-slot="card"] {
   border: 2px solid var(--foreground);
   border-radius: 0;
   box-shadow: 6px 6px 0 0 var(--foreground);
 }
 
 /* 按钮：粗边 + 硬阴影 + 直角 + 大写粗体 */
-[data-slot="button"] {
+:where([data-theme-preset="vermillion"]) [data-slot="button"] {
   border: 1.5px solid var(--foreground);
   border-radius: 0;
   box-shadow: 2px 2px 0 0 var(--foreground);
@@ -387,155 +382,127 @@ html {
   letter-spacing: 0.02em;
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
-[data-slot="button"]:hover {
+:where([data-theme-preset="vermillion"]) [data-slot="button"]:hover {
   transform: translate(-1px, -1px);
   box-shadow: 3px 3px 0 0 var(--foreground);
 }
-[data-slot="button"]:active {
+:where([data-theme-preset="vermillion"]) [data-slot="button"]:active {
   transform: translate(2px, 2px);
   box-shadow: none;
 }
-[data-slot="button"]:disabled {
+:where([data-theme-preset="vermillion"]) [data-slot="button"]:disabled {
   box-shadow: none;
 }
 
 /* 输入框 / 文本域：墨黑 2px 边、白底、直角 */
-input:not([type="checkbox"]):not([type="radio"]),
-textarea {
+:where([data-theme-preset="vermillion"]) input:not([type="checkbox"]):not([type="radio"]),
+:where([data-theme-preset="vermillion"]) textarea {
   border: 2px solid var(--foreground) !important;
   border-radius: 0 !important;
   background: #ffffff;
 }
-input:focus,
-textarea:focus {
+:where([data-theme-preset="vermillion"]) input:focus,
+:where([data-theme-preset="vermillion"]) textarea:focus {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
 
 /* 下拉/选择按钮 */
-[role="combobox"]:not(.border-none) {
+:where([data-theme-preset="vermillion"]) [role="combobox"]:not(.border-none) {
   border: 2px solid var(--foreground) !important;
   border-radius: 0 !important;
 }
 
 /* 弹出层 / 对话框 / 浮层：粗边硬阴影 */
-[role="dialog"],
-[role="alertdialog"],
-[data-slot="popover-content"],
-[data-slot="dropdown-menu-content"],
-[data-slot="select-content"] {
+:where([data-theme-preset="vermillion"]) [role="dialog"],
+:where([data-theme-preset="vermillion"]) [role="alertdialog"],
+:where([data-theme-preset="vermillion"]) [data-slot="popover-content"],
+:where([data-theme-preset="vermillion"]) [data-slot="dropdown-menu-content"],
+:where([data-theme-preset="vermillion"]) [data-slot="select-content"] {
   border: 2px solid var(--foreground) !important;
   border-radius: 0 !important;
   box-shadow: 8px 8px 0 0 var(--foreground) !important;
 }
 
 /* 表格：粗线表头 + 黄色 hover */
-thead th {
+:where([data-theme-preset="vermillion"]) thead th {
   border-bottom: 2px solid var(--foreground) !important;
   font-weight: 800 !important;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
-tbody tr {
+:where([data-theme-preset="vermillion"]) tbody tr {
   border-bottom: 1px solid color-mix(in oklab, var(--foreground) 60%, transparent);
 }
-tbody tr:hover {
+:where([data-theme-preset="vermillion"]) tbody tr:hover {
   background: #ffe9b8;
 }
 
 /* 徽章：粗边直角 */
-[data-slot="badge"] {
+:where([data-theme-preset="vermillion"]) [data-slot="badge"] {
   border: 1.5px solid var(--foreground);
   border-radius: 0;
   font-weight: 700;
 }
 
 /* Tabs：块状粗边框 */
-[data-slot="tabs-list"] {
+:where([data-theme-preset="vermillion"]) [data-slot="tabs-list"] {
   border: 2px solid var(--foreground);
   border-radius: 0;
   background: #ffe9b8;
   padding: 4px;
   height: auto;
 }
-[data-slot="tabs-trigger"] {
+:where([data-theme-preset="vermillion"]) [data-slot="tabs-trigger"] {
   border-radius: 0;
   font-weight: 700;
   color: var(--foreground);
 }
-[data-slot="tabs-trigger"][data-state="active"] {
+:where([data-theme-preset="vermillion"]) [data-slot="tabs-trigger"][data-state="active"] {
   background: var(--primary);
   color: var(--primary-foreground);
   box-shadow: 2px 2px 0 0 var(--foreground);
 }
 
 /* 侧栏（antd Sider / Menu）：粗边、直角、选中高饱和 */
-.ant-layout-sider {
+:where([data-theme-preset="vermillion"]) .ant-layout-sider {
   border-right: 2px solid var(--foreground) !important;
   background: #fff8e8 !important;
 }
-.ant-menu-item {
+:where([data-theme-preset="vermillion"]) .ant-menu-item {
   border-radius: 0 !important;
   font-weight: 600;
 }
-.ant-menu-item-selected {
+:where([data-theme-preset="vermillion"]) .ant-menu-item-selected {
   background: var(--primary) !important;
   color: #ffffff !important;
   font-weight: 800;
   box-shadow: 3px 3px 0 0 var(--foreground);
 }
-.ant-menu-item-selected .ant-menu-item-icon {
+:where([data-theme-preset="vermillion"]) .ant-menu-item-selected .ant-menu-item-icon {
   color: #ffffff !important;
 }
-.ant-menu-item-group-title {
+:where([data-theme-preset="vermillion"]) .ant-menu-item-group-title {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 10px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
-.ant-statistic-title {
+:where([data-theme-preset="vermillion"]) .ant-statistic-title {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
-.ant-statistic-content {
+:where([data-theme-preset="vermillion"]) .ant-statistic-content {
   font-weight: 800;
 }
 
 /* 分隔线加粗 */
-hr,
-[data-slot="separator"] {
+:where([data-theme-preset="vermillion"]) hr,
+:where([data-theme-preset="vermillion"]) [data-slot="separator"] {
   background: var(--foreground);
 }
 
-
-/* 强制全站统一新设计：忽略用户之前保存的主题预设/深浅色 cookie */
-html, html.dark {
-  --background: #fff8e8 !important;
-  --foreground: #17130f !important;
-  --card: #ffffff !important;
-  --card-foreground: #17130f !important;
-  --popover: #ffffff !important;
-  --popover-foreground: #17130f !important;
-  --primary: #e63a21 !important;
-  --primary-foreground: #ffffff !important;
-  --secondary: #ffe9b8 !important;
-  --secondary-foreground: #17130f !important;
-  --muted: #f6ebd4 !important;
-  --muted-foreground: #6b5e4c !important;
-  --accent: #ffd84d !important;
-  --accent-foreground: #17130f !important;
-  --border: #17130f !important;
-  --input: #17130f !important;
-  --ring: #e63a21 !important;
-  --sidebar: #fff8e8 !important;
-  --sidebar-foreground: #17130f !important;
-  color-scheme: light !important;
-}
-body {
-  background-color: var(--background) !important;
-  color: var(--foreground) !important;
-}
 
 
 /* 登录页黑色系 */

@@ -311,11 +311,8 @@ export default function SystemSettingsPage() {
         <p className="text-muted-foreground text-sm">全局运行时开关</p>
       </div>
 
-      {/* 多列而非 grid：网络搜索卡片比其余高数倍，且高度随所选后端变化（brave/tavily
-          的 key 输入是条件渲染）。grid 会按最高的一张撑满整行、在旁边留下大片空白，
-          多列则自动按内容高度平衡填充。卡片间距靠 mb 而非 gap——多列布局下
-          column-gap 只管列间距，行间距要由子元素自己给。 */}
-      <div className="columns-1 gap-4 md:gap-6 lg:columns-2">
+      {/* 单列列表：从上到下依序排列，卡片全宽、间距统一（原多列 masonry 高度不齐、顺序错乱）。 */}
+      <div className="flex flex-col">
         <UpdateCard />
 
         <Card className="mb-4 break-inside-avoid md:mb-6">

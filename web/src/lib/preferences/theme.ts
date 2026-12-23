@@ -18,14 +18,6 @@ export type ResolvedThemeMode = "light" | "dark";
 
 export const THEME_PRESET_OPTIONS = [
   {
-    label: "默认",
-    value: "default",
-    primary: {
-      light: "oklch(0.205 0 0)",
-      dark: "oklch(0.922 0 0)",
-    },
-  },
-  {
     label: "粗野风",
     value: "brutalist",
     primary: {
@@ -50,7 +42,7 @@ export const THEME_PRESET_OPTIONS = [
     },
   },
   {
-    label: "朱红",
+    label: "朱红粗野",
     value: "vermillion",
     primary: {
       light: "oklch(0.55 0.20 24)",

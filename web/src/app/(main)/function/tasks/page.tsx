@@ -1300,10 +1300,10 @@ const TaskRow = React.memo(function TaskRow({
       >
         {task.tokens ? (
           <span className="text-muted-foreground">
-            入 <span className="text-foreground">{fmtTokens(task.tokens.input_tokens)}</span>
-            {" · 缓 "}
+            输入 <span className="text-foreground">{fmtTokens(task.tokens.input_tokens)}</span>
+            {" · 缓存 "}
             <span className="text-foreground">{fmtTokens(task.tokens.cache_read_tokens)}</span>
-            {" · 出 "}
+            {" · 输出 "}
             <span className="text-foreground">{fmtTokens(task.tokens.output_tokens)}</span>
           </span>
         ) : (
@@ -1431,10 +1431,21 @@ const TaskCard = React.memo(function TaskCard({
           <span>{secs > 0 ? fmtDuration(secs) : "—"}</span>
           {task.tokens && (
             <span
+              className="inline-flex flex-wrap items-center gap-x-1.5"
               title={`输入 ${task.tokens.input_tokens} · 缓存 ${task.tokens.cache_read_tokens} · 输出 ${task.tokens.output_tokens}`}
             >
-              Token {fmtTokens(task.tokens.input_tokens)}/{fmtTokens(task.tokens.cache_read_tokens)}/
-              {fmtTokens(task.tokens.output_tokens)}
+              <span>Token</span>
+              <span>
+                输入 <span className="text-foreground font-medium">{fmtTokens(task.tokens.input_tokens)}</span>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                缓存 <span className="text-foreground font-medium">{fmtTokens(task.tokens.cache_read_tokens)}</span>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                输出 <span className="text-foreground font-medium">{fmtTokens(task.tokens.output_tokens)}</span>
+              </span>
             </span>
           )}
         </div>

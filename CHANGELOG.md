@@ -2,9 +2,23 @@
 
 本项目的重要变更记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.1**，Release 名称为 **vermilion 1.0.1**，Git Tag 为 **v1.0.1**。文末 `0.3.15` 及更早内容是上游 VERMILION 历史，不属于 `vermilion` 的版本号序列。
+版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.2**，Release 名称为 **vermilion-1.0.2**，Git Tag 为 **v1.0.2**。文末 `0.3.15` 及更早内容是上游 VERMILION 历史，不属于 `vermilion` 的版本号序列。
 
 ## [Unreleased]
+
+## [1.0.2] - 2026-12-23
+
+### 默认主题与界面
+
+- **默认主题恢复为「朱红粗野」**：旧版本保存在浏览器 cookie 里的 `theme_preset=default`（白底）会在启动脚本里自动迁移为 `vermillion`，并从主题预设选项中移除白底「默认」；奶油黄底 `#fff8e8` + 朱红主色重新成为默认外观。
+- **系统配置页改为单列列表**：移除多列 masonry 布局后，所有配置卡片等宽、按顺序自上而下排列，不再上下错位。
+- **任务列表与仪表盘细节**：Token 统计改为「输入 / 缓存 / 输出」的完整文字标签；仪表盘 Token 卡自适应拉伸、发现列表限高滚动。
+
+### 发布包
+
+- **Windows 发布包与本地部署对齐**：除 `vermilion.exe`、`start.bat`、`skills/`、`config.example.json`、`README.md` 外，补充 `minihunt/`（小程序渗透引擎）、`启动.bat`、`部署说明.md`。
+- **发布资产命名简化**：`vermilion-<版本号>.zip`（去掉 `-windows-amd64` 后缀），`selfupdate.AssetName` 与测试同步调整。
+
 
 ## [1.0.1] - 2026-12-23
 
