@@ -31,6 +31,7 @@ type TaskLLMProfile struct {
 type TaskSource struct {
 	TaskID        int64
 	ExplorationID int64
+	Name          string
 	Description   string
 	Goal          string
 	Status        string
@@ -369,7 +370,7 @@ ORDER BY id`, taskID)
 
 func (d *DB) TaskSources(taskID int64) ([]TaskSource, error) {
 	rows, err := d.Query(`
-SELECT t.id, t.exploration_id, t.description, t.goal, t.status
+SELECT t.id, t.exploration_id, COALESCE(t.name,''), t.description, t.goal, t.status
 FROM task_relations r
 JOIN tasks t ON t.id=r.source_task_id AND t.deleted_at IS NULL
 WHERE r.task_id=$1
@@ -381,7 +382,7 @@ ORDER BY r.created_at, r.source_task_id`, taskID)
 	var out []TaskSource
 	for rows.Next() {
 		var source TaskSource
-		if err := rows.Scan(&source.TaskID, &source.ExplorationID, &source.Description, &source.Goal, &source.Status); err != nil {
+		if err := rows.Scan(&source.TaskID, &source.ExplorationID, &source.Name, &source.Description, &source.Goal, &source.Status); err != nil {
 			return nil, err
 		}
 		out = append(out, source)

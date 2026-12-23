@@ -608,6 +608,7 @@ export interface Finding {
   param_id?: string;
   task_id?: string;
   task_description?: string;
+  task_name?: string;
   source_task_id?: string;
   inherited?: boolean;
   assets?: FindingAsset[];

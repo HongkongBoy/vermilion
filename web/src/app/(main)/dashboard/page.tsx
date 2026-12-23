@@ -949,8 +949,10 @@ export default function DashboardPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="text-[11px] font-semibold">{f.vulnclass}</span>
-                          {f.task_description && (
-                            <span className="truncate text-[10px] text-muted-foreground">{f.task_description}</span>
+                          {(f.task_name || f.task_description) && (
+                            <span className="truncate text-[10px] text-muted-foreground">
+                              {f.task_name || f.task_description}
+                            </span>
                           )}
                         </div>
                         <div className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-muted-foreground">

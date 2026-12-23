@@ -322,9 +322,9 @@ function FindingDetailInner() {
                     <Link
                       href={`/function/tasks/detail?id=${finding.task_id}`}
                       className="inline-flex max-w-[16rem] items-center gap-1 text-primary hover:underline"
-                      title={finding.task_description}
+                      title={finding.task_name || finding.task_description}
                     >
-                      <span className="truncate">{finding.task_description || `#${finding.task_id}`}</span>
+                      <span className="truncate">{finding.task_name || finding.task_description || `#${finding.task_id}`}</span>
                       <ArrowUpRightIcon className="size-3 shrink-0" />
                     </Link>
                   ) : (

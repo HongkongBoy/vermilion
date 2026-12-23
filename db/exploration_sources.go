@@ -28,7 +28,7 @@ type DirectSourceStore struct {
 // Sources of a source are never expanded.
 func (s *ExplorationStore) DirectSourceStores() ([]DirectSourceStore, error) {
 	rows, err := s.db.Query(`
-SELECT source.id, source.exploration_id, source.description, source.goal, source.status
+SELECT source.id, source.exploration_id, COALESCE(source.name,''), source.description, source.goal, source.status
 FROM tasks owner
 JOIN task_relations relation ON relation.task_id=owner.id
 JOIN tasks source ON source.id=relation.source_task_id AND source.deleted_at IS NULL
@@ -41,7 +41,7 @@ ORDER BY relation.created_at, source.id`, s.expID)
 	out := []DirectSourceStore{}
 	for rows.Next() {
 		var source TaskSource
-		if err := rows.Scan(&source.TaskID, &source.ExplorationID, &source.Description, &source.Goal, &source.Status); err != nil {
+		if err := rows.Scan(&source.TaskID, &source.ExplorationID, &source.Name, &source.Description, &source.Goal, &source.Status); err != nil {
 			return nil, err
 		}
 		out = append(out, DirectSourceStore{Task: source, Store: s.db.Exploration(source.ExplorationID)})

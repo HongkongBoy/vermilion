@@ -427,7 +427,7 @@ export function HostAssets({
                       {finding.vulnclass} · {finding.summary || "暂无摘要"}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {finding.task_description || `任务 #${finding.task_id || "—"}`}
+                      {finding.task_name || finding.task_description || `任务 #${finding.task_id || "—"}`}
                     </div>
                   </article>
                 ))}
