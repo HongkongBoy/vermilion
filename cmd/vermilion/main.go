@@ -30,7 +30,7 @@ import (
 
 // version is the build version, injected at release time via
 // -ldflags "-X main.version=<tag>". Defaults to the current release for local builds.
-var version = "1.0.2"
+var version = "1.0.3"
 
 const banner = `
 __      __  _____   ____    __  __   ___   _      ___    ___    _   _

@@ -2,9 +2,22 @@
 
 本项目的重要变更记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.2**，Release 名称为 **vermilion-1.0.2**，Git Tag 为 **v1.0.2**。文末 `0.3.15` 及更早内容是上游 VERMILION 历史，不属于 `vermilion` 的版本号序列。
+版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.3**，Release 名称为 **vermilion-1.0.3**，Git Tag 为 **v1.0.3**。文末 `0.3.15` 及更早内容是上游 VERMILION 历史，不属于 `vermilion` 的版本号序列。
 
 ## [Unreleased]
+
+## [1.0.3] - 2026-12-23
+
+### 发布包清理（安全）
+
+- **不再随发布包分发个人配置或运行数据**：从发布包移除 `minihunt/webapp/` 的 `webapp_config.json`、`webapp_models.json`（含 LLM API Key）、`sessions.json`、`session_notes.json`、`task_plans.json`、`task_checkpoints.json`、`skills.json` 以及 `artifacts/`（历史任务记录）。
+- **`minihunt_config.json` 改为空白占位**：`packages_dir` / `wechat_exe` 由使用者按本机微信安装路径自行填写。
+- LLM、网络空间搜索引擎（`cyberspace_search.*`）等配置只存在各自部署的数据库或 `data/` 目录，不进入 Release。
+
+### 界面修复
+
+- 对话页任务分组状态使用 `resolvedTaskStatus` 实时派生（显示「运行中」），状态徽章 / spinner / 计数改为定宽槽位上下对齐。
+- 仪表盘左右两栏共用 subgrid 行：活动流底部对齐「正在运行的任务」，发现与「LLM Token 消耗」上下对齐。
 
 ## [1.0.2] - 2026-12-23
 
