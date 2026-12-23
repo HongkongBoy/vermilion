@@ -13,6 +13,7 @@ import { ArrowUpRightIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-reac
 
 import { FindingRetestPanel } from "@/components/finding-retest-panel";
 import { StatusBadge } from "@/components/status-badge";
+import { findingStatusSolidClassFor } from "@/lib/status";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -106,7 +107,7 @@ export function RetestsTab({ taskId }: { taskId: string }) {
                   <span className="line-clamp-2 break-words">{findingLabel(finding)}</span>
                   <span className="flex flex-wrap items-center gap-2">
                     <StatusBadge domain="severity" value={finding.severity} dot />
-                    <StatusBadge domain="finding" value={finding.status} dot />
+                    <StatusBadge domain="finding" value={finding.status} className={findingStatusSolidClassFor(finding.status)} />
                   </span>
                 </Button>
               </React.Fragment>

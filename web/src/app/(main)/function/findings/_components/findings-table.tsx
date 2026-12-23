@@ -44,9 +44,10 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { statusMeta } from "@/lib/status";
+import { findingStatusSolidClassFor, statusMeta } from "@/lib/status";
 import type { ActiveFindingRetest, Finding, FindingStatus, Severity } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
 
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
 
@@ -247,8 +248,8 @@ export function FindingsTable({
                 <TableCell onClick={(e) => e.stopPropagation()}>
                   {f.finding_id ? (
                     <Select value={f.status} onValueChange={(v) => onStatusChange(f, v as FindingStatus)}>
-                      <SelectTrigger size="sm" className="h-7 w-full border-none px-1 shadow-none focus-visible:ring-0">
-                        <StatusBadge domain="finding" value={f.status} dot />
+                      <SelectTrigger size="sm" className="h-auto w-full border-none p-0 shadow-none focus-visible:ring-0 [&>svg]:size-3 [&>svg]:shrink-0">
+                        <StatusBadge domain="finding" value={f.status} className={cn("flex-1 justify-center", findingStatusSolidClassFor(f.status))} />
                       </SelectTrigger>
                       <SelectContent position="popper" align="end">
                         {FINDING_STATUSES.map((st) => (
@@ -259,7 +260,7 @@ export function FindingsTable({
                       </SelectContent>
                     </Select>
                   ) : (
-                    <StatusBadge domain="finding" value={f.status} dot />
+                    <StatusBadge domain="finding" value={f.status} className={cn("flex-1 justify-center", findingStatusSolidClassFor(f.status))} />
                   )}
                 </TableCell>
                 <TableCell>

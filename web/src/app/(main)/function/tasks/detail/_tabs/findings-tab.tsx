@@ -19,7 +19,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { useStoredSortPreference } from "@/lib/sort-preference";
-import { statusMeta } from "@/lib/status";
+import { findingStatusSolidClassFor, statusMeta } from "@/lib/status";
 import type { Finding, FindingStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +27,14 @@ type FindingSortField = "time";
 
 const FINDING_SORT_FIELDS: readonly FindingSortField[] = ["time"];
 const FINDING_SORT_PREFERENCE_KEY = "vermilion_task_findings_sort";
+
+// Single source of truth for the list columns. The header and every finding row
+// share this template so the traffic / assets / status / time / action columns
+// stay vertically aligned regardless of row content or editable state.
+// Breakpoints mirror the hidden classes below: assets appear at `sm`, the
+// timestamp (and its sort control) at `md`.
+const FINDING_ROW_GRID =
+  "grid w-full items-center gap-3 grid-cols-[minmax(0,1fr)_8rem_7rem_3rem] sm:grid-cols-[minmax(0,1fr)_8rem_12rem_7rem_3rem] md:grid-cols-[minmax(0,1fr)_8rem_12rem_7rem_8rem_3rem]";
 
 function findingLabel(finding: Finding): string {
   if (finding.name?.trim()) return finding.name;
@@ -58,11 +66,11 @@ function Row({
   const [open, setOpen] = React.useState(false);
   return (
     <div className="border-b last:border-b-0">
-      <div className="flex w-full items-center gap-3 px-4 py-3 text-sm hover:bg-accent/40">
+      <div className={cn(FINDING_ROW_GRID, "px-4 py-3 text-sm hover:bg-accent/40")}>
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
-          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          className="flex min-w-0 items-center gap-3 text-left"
         >
           <ChevronRightIcon
             className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
@@ -80,9 +88,10 @@ function Row({
             <span className="truncate text-xs text-muted-foreground">{f.summary}</span>
           </div>
         </button>
-        <Badge variant="outline">流量证据 {f.traffic_count ?? 0} 条</Badge>
-        {f.assets && f.assets.length > 0 && (
-          <div className="hidden shrink-0 flex-wrap justify-end gap-1 sm:flex">
+        <Badge variant="outline" className="w-full justify-center whitespace-nowrap tabular-nums">流量证据 {f.traffic_count ?? 0} 条</Badge>
+        <div className="hidden min-w-0 flex-wrap justify-end gap-1 overflow-hidden sm:flex">
+          {f.assets && f.assets.length > 0 && (
+          <div className="flex flex-wrap justify-end gap-1">
             {f.assets.slice(0, 2).map((a) => (
               <code
                 key={a.id}
@@ -94,11 +103,12 @@ function Row({
             ))}
             {f.assets.length > 2 && <span className="text-xs text-muted-foreground">+{f.assets.length - 2}</span>}
           </div>
-        )}
+          )}
+        </div>
         {f.finding_id && !f.inherited ? (
           <Select value={f.status} onValueChange={(v) => onStatus(f, v as FindingStatus)}>
-            <SelectTrigger size="sm" className="h-7 w-28 shrink-0 border-none px-1 shadow-none focus-visible:ring-0">
-              <StatusBadge domain="finding" value={f.status} dot />
+            <SelectTrigger size="sm" className="h-auto w-full gap-1.5 border-none p-0 shadow-none focus-visible:ring-0 [&>svg]:size-3 [&>svg]:shrink-0">
+              <StatusBadge domain="finding" value={f.status} className={cn("min-w-0 flex-1 justify-center", findingStatusSolidClassFor(f.status))} />
             </SelectTrigger>
             <SelectContent position="popper" align="end">
               <SelectGroup>
@@ -111,25 +121,32 @@ function Row({
             </SelectContent>
           </Select>
         ) : (
-          <StatusBadge domain="finding" value={f.status} dot />
+          /* 只读/继承行与可下拉行保持完全一致的几何：右侧留出与下拉箭头等宽的占位，
+             否则只读胶囊会多占 18px，导致两种行的状态胶囊宽度与中心点对不齐。 */
+          <span className="flex w-full items-center gap-1.5" aria-readonly="true">
+            <StatusBadge domain="finding" value={f.status} className={cn("min-w-0 flex-1 justify-center", findingStatusSolidClassFor(f.status))} />
+            <span aria-hidden="true" className="size-3 shrink-0" />
+          </span>
         )}
-        <span className="hidden shrink-0 text-xs text-muted-foreground md:block">
+        <span className="hidden whitespace-nowrap text-right text-xs text-muted-foreground tabular-nums md:block">
           {new Date(f.ts).toLocaleString("zh-CN")}
         </span>
-        {f.finding_id && (
-          <Link
-            href={
-              f.inherited
-                ? `/function/findings/detail?id=${f.finding_id}&context_task=${contextTaskId}`
-                : `/function/findings/detail?id=${f.finding_id}`
-            }
-            className="text-muted-foreground hover:text-primary inline-flex shrink-0 items-center gap-0.5 text-xs"
-            title="查看漏洞详情"
-          >
-            详情
-            <ArrowUpRightIcon className="size-3" />
-          </Link>
-        )}
+        <div className="flex justify-end">
+          {f.finding_id && (
+            <Link
+              href={
+                f.inherited
+                  ? `/function/findings/detail?id=${f.finding_id}&context_task=${contextTaskId}`
+                  : `/function/findings/detail?id=${f.finding_id}`
+              }
+              className="text-muted-foreground hover:text-primary inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs"
+              title="查看漏洞详情"
+            >
+              详情
+              <ArrowUpRightIcon className="size-3" />
+            </Link>
+          )}
+        </div>
       </div>
       {open && (
         <div className="bg-muted/30 px-4 pb-4 pl-11">
@@ -196,11 +213,14 @@ export function FindingsTab({ taskId }: { taskId: string }) {
   return (
     <Card className="overflow-hidden py-0">
       <CardContent className="px-0">
-        <div className="flex items-center border-b px-4 py-2 text-xs text-muted-foreground">
-          <span className="min-w-0 flex-1">漏洞</span>
+        <div className={cn(FINDING_ROW_GRID, "border-b px-4 py-2 text-xs text-muted-foreground")}>
+          <span className="min-w-0 pl-7">漏洞</span>
+          <span className="text-center">流量证据</span>
+          <span className="hidden text-center sm:block">资产</span>
+          <span className="text-center">状态</span>
           <button
             type="button"
-            className="inline-flex items-center gap-1 outline-none focus-visible:underline"
+            className="hidden items-center justify-end gap-1 whitespace-nowrap outline-none focus-visible:underline md:inline-flex"
             aria-label={`发现时间当前${sortPreference.direction === "asc" ? "正序" : "倒序"}，点击切换排序方向`}
             onClick={() =>
               setSortPreference((current) => ({
@@ -216,6 +236,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
               <ArrowDownIcon className="size-3.5" />
             )}
           </button>
+          <span className="text-center">操作</span>
         </div>
         {items.map((f) => (
           <Row key={f.id} f={f} contextTaskId={taskId} onStatus={onStatus} />

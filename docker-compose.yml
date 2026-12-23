@@ -19,7 +19,7 @@ services:
       context: .
       dockerfile: Dockerfile.source
       args:
-        VERMILION_VERSION: ${VERMILION_VERSION:-0.1.7}
+        VERMILION_VERSION: ${VERMILION_VERSION:-1.0.1}
         GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
     image: vermilion-second-dev:${VERMILION_TAG:-local}
     depends_on:

@@ -8,7 +8,10 @@
 @import "../styles/presets/tangerine.css";
 @import "../styles/presets/vermillion.css";
 
-@custom-variant dark (&:is(.dark *));
+/* 全站已强制浅色新设计（见文末 html, html.dark 的变量覆盖）。
+   这里同时禁用 Tailwind 的 dark: 变体，避免 dark:bg-neutral-950 这类硬编码暗色
+   在用户的 .dark class 下重新出现（如探索链路画布变黑）。 */
+@custom-variant dark (&:is(.vm-force-light-dark *));
 
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
@@ -410,7 +413,7 @@ textarea:focus {
 }
 
 /* 下拉/选择按钮 */
-[role="combobox"] {
+[role="combobox"]:not(.border-none) {
   border: 2px solid var(--foreground) !important;
   border-radius: 0 !important;
 }

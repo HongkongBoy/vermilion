@@ -27,7 +27,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from "@
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
-import { statusMeta } from "@/lib/status";
+import { findingStatusSolidClassFor, statusMeta } from "@/lib/status";
 import type { Finding, FindingStatus, Severity } from "@/lib/types";
 
 import { FindingLineageView } from "./lineage";
@@ -162,7 +162,7 @@ function FindingDetailInner() {
           <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">#{finding.id}</code>
           <Separator orientation="vertical" className="mx-1 h-4" />
           <StatusBadge domain="severity" value={finding.severity} dot />
-          <StatusBadge domain="finding" value={finding.status} dot />
+          <StatusBadge domain="finding" value={finding.status} className={findingStatusSolidClassFor(finding.status)} />
           {finding.inherited && finding.source_task_id && (
             <Badge variant="outline">来源任务 #{finding.source_task_id} · 只读</Badge>
           )}
@@ -269,11 +269,11 @@ function FindingDetailInner() {
                 {/* 处理状态 */}
                 <FieldRow label="处理状态">
                   {finding.inherited ? (
-                    <StatusBadge domain="finding" value={finding.status} dot />
+                    <StatusBadge domain="finding" value={finding.status} className={findingStatusSolidClassFor(finding.status)} />
                   ) : (
                     <Select value={finding.status} onValueChange={(v) => changeStatus(v as FindingStatus)}>
                       <SelectTrigger size="sm" className="h-7 w-auto border-none px-1 shadow-none focus-visible:ring-0">
-                        <StatusBadge domain="finding" value={finding.status} dot />
+                        <StatusBadge domain="finding" value={finding.status} className={findingStatusSolidClassFor(finding.status)} />
                       </SelectTrigger>
                       <SelectContent position="popper" align="end">
                         <SelectGroup>

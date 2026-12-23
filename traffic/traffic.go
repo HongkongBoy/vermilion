@@ -939,6 +939,7 @@ func ftsQuote(s string) string {
 // newest-first by timestamp.
 type PageQuery struct {
 	Host    string // host substring
+	Hosts   []string // exact host whitelist (nil = all; non-nil empty = match nothing)
 	Method  string // exact method (case-insensitive)
 	Query   string // broad search box: metadata columns OR captured text
 	Body    string // content box: captured request/response text only (full-text)
@@ -999,6 +1000,18 @@ func (t *Traffic) Page(f PageQuery, page, size int) (rows []ExchangeMeta, total 
 	}
 	if h := strings.TrimSpace(f.Host); h != "" {
 		add("host LIKE ?", "%"+h+"%")
+	}
+	if f.Hosts != nil {
+		if len(f.Hosts) == 0 {
+			add("1=0")
+		} else {
+			marks := strings.TrimSuffix(strings.Repeat("?,", len(f.Hosts)), ",")
+			vs := make([]any, len(f.Hosts))
+			for i, h := range f.Hosts {
+				vs[i] = strings.ToLower(h)
+			}
+			add("LOWER(host) IN ("+marks+")", vs...)
+		}
 	}
 	if m := strings.TrimSpace(f.Method); m != "" {
 		add("method=?", strings.ToUpper(m))

@@ -53,6 +53,8 @@ import { useStoredSortPreference } from "@/lib/sort-preference";
 import type { TrafficDetail, TrafficExchange, TrafficHost, TrafficResp } from "@/lib/types";
 import { cn, fmtTime, statusTone } from "@/lib/utils";
 
+type TrafficTaskRef = { id: number; name?: string; description?: string; status?: string };
+
 function fmtBytes(n: number) {
   if (n <= 0) return "0 B";
   // GB matters for the reclaimed-space figure a full purge reports; a capture-heavy
@@ -139,6 +141,24 @@ export default function TrafficPage() {
   const [deleting, setDeleting] = React.useState(false);
   const [reloadTick, setReloadTick] = React.useState(0); // manual refetch trigger
 
+  // 【流量按任务分组】host → 任务归属映射（来自资产 task_ids）
+  const [groupByTask, setGroupByTask] = React.useState(true);
+  const [collapsedGroups, setCollapsedGroups] = React.useState<Set<string>>(() => new Set());
+  const [taskFilter, setTaskFilter] = React.useState(""); // "" = 全部任务
+  const [hostTaskMap, setHostTaskMap] = React.useState<Record<string, TrafficTaskRef[]>>({});
+  React.useEffect(() => {
+    let alive = true;
+    api
+      .trafficHostTasks()
+      .then((r) => {
+        if (alive) setHostTaskMap(r?.map ?? {});
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [reloadTick]);
+
   // Debounce both filters so we don't refetch on every keystroke.
   React.useEffect(() => {
     const t = setTimeout(() => setHostQ(host.trim()), 300);
@@ -182,7 +202,7 @@ export default function TrafficPage() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: these values intentionally trigger a page reset.
   React.useEffect(() => {
     setPage(0);
-  }, [hostQ, queryQ, method, size, bodyQ, pathQ, statusFilter, respMinQ, respMaxQ, sort]);
+  }, [hostQ, queryQ, method, size, bodyQ, pathQ, statusFilter, respMinQ, respMaxQ, sort, taskFilter]);
 
   // Load the current page. Auto-refresh only on page 0 (newest) so paging back
   // through history isn't yanked out from under the user.
@@ -192,6 +212,7 @@ export default function TrafficPage() {
     const load = () => {
       api
         .traffic(page, size, hostQ, method, queryQ, {
+          task: taskFilter,
           body: bodyQ,
           path: pathQ,
           status: statusFilter,
@@ -224,7 +245,7 @@ export default function TrafficPage() {
       alive = false;
       clearInterval(t);
     };
-  }, [page, size, hostQ, method, queryQ, bodyQ, pathQ, statusFilter, respMinQ, respMaxQ, sort, reloadTick]);
+  }, [page, size, hostQ, method, queryQ, bodyQ, pathQ, statusFilter, respMinQ, respMaxQ, sort, reloadTick, taskFilter]);
 
   // Delete traffic for the current host filter (substring) or the checked
   // hosts (exact batch), then refetch.
@@ -321,6 +342,69 @@ export default function TrafficPage() {
     );
 
   const exchanges = React.useMemo(() => traffic?.exchanges ?? [], [traffic]);
+
+  const trafficGroups = React.useMemo(() => {
+    const gs: { key: string; task: TrafficTaskRef | null; items: TrafficExchange[] }[] = [];
+    const index = new Map<string, (typeof gs)[number]>();
+    for (const e of exchanges) {
+      const hostKey = (e.host || "").toLowerCase().replace(/:\d+$/, "");
+      const refs = groupByTask ? (hostTaskMap[hostKey] ?? []) : [];
+      if (refs.length === 0) {
+        let g = index.get("__unassigned__");
+        if (!g) {
+          g = { key: "__unassigned__", task: null, items: [] };
+          index.set("__unassigned__", g);
+          gs.push(g);
+        }
+        g.items.push(e);
+        continue;
+      }
+      for (const ref of refs) {
+        const k = "task:" + ref.id;
+        let g = index.get(k);
+        if (!g) {
+          g = { key: k, task: ref, items: [] };
+          index.set(k, g);
+          gs.push(g);
+        }
+        g.items.push(e);
+      }
+    }
+    if (groupByTask) {
+      gs.sort((a, b) => Number(a.key === "__unassigned__") - Number(b.key === "__unassigned__"));
+    }
+    return gs;
+  }, [exchanges, hostTaskMap, groupByTask]);
+
+  const toggleGroup = (key: string) =>
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
+  const taskOptions = React.useMemo(() => {
+    const m = new Map<number, TrafficTaskRef>();
+    for (const refs of Object.values(hostTaskMap)) {
+      for (const r of refs) if (!m.has(r.id)) m.set(r.id, r);
+    }
+    return [...m.values()].sort((a, b) => a.id - b.id);
+  }, [hostTaskMap]);
+
+  const renderRows = React.useMemo<{ e: TrafficExchange; header?: { key: string; task: TrafficTaskRef | null; count: number; collapsed: boolean } }[]>(() => {
+    if (!groupByTask) return exchanges.map((e) => ({ e }));
+    const out: { e: TrafficExchange; header?: { key: string; task: TrafficTaskRef | null; count: number; collapsed: boolean } }[] = [];
+    for (const g of trafficGroups) {
+      const collapsed = collapsedGroups.has(g.key);
+      g.items.forEach((e, i) => {
+        if (i === 0) out.push({ e, header: { key: g.key, task: g.task, count: g.items.length, collapsed } });
+        else if (!collapsed) out.push({ e });
+      });
+    }
+    return out;
+  }, [exchanges, trafficGroups, groupByTask, collapsedGroups]);
+
   const total = traffic?.total ?? exchanges.length;
   const pageCount = Math.max(1, Math.ceil(total / size));
   const rangeStart = total === 0 ? 0 : page * size + 1;
@@ -496,6 +580,19 @@ export default function TrafficPage() {
             ))}
           </SelectContent>
         </Select>
+        <Select value={taskFilter || "all"} onValueChange={(v) => setTaskFilter(v === "all" ? "" : v)}>
+          <SelectTrigger size="sm" className="w-44">
+            <SelectValue placeholder="全部任务" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部任务</SelectItem>
+            {taskOptions.map((t) => (
+              <SelectItem key={t.id} value={String(t.id)}>
+                任务 #{t.id} {t.name || t.description || ""}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Select value={String(size)} onValueChange={(v) => setSize(Number(v))}>
           <SelectTrigger size="sm" className="w-28">
             <SelectValue />
@@ -599,6 +696,22 @@ export default function TrafficPage() {
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">已选 {selectedFlows.size} 条流量</span>
+        <Button size="sm" variant={groupByTask ? "default" : "outline"} onClick={() => setGroupByTask((v) => !v)}>
+          {groupByTask ? "按任务分组 ✓" : "按任务分组"}
+        </Button>
+        {groupByTask && trafficGroups.length > 0 && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              setCollapsedGroups((prev) =>
+                prev.size >= trafficGroups.length ? new Set() : new Set(trafficGroups.map((g) => g.key)),
+              )
+            }
+          >
+            {collapsedGroups.size >= trafficGroups.length ? "全部展开" : "全部折叠"}
+          </Button>
+        )}
         <Button variant="outline" size="sm" disabled={selectedFlows.size === 0} onClick={() => setLinking(true)}>
           关联到漏洞
         </Button>
@@ -664,7 +777,33 @@ export default function TrafficPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {exchanges.map((e) => (
+                {renderRows.map(({ e, header }) => (
+                  <React.Fragment key={header ? "h-" + header.key + "-" + e.id : e.id}>
+                    {header && (
+                      <TableRow
+                        className="bg-muted/60 hover:bg-muted/60 cursor-pointer select-none"
+                        onClick={() => toggleGroup(header.key)}
+                      >
+                        <TableCell colSpan={8} className="py-1.5">
+                          <div className="flex items-center gap-2 text-xs font-semibold">
+                            <ChevronRightIcon
+                              className={cn("size-3.5 shrink-0 transition-transform", !header.collapsed && "rotate-90")}
+                            />
+                            {header.task ? (
+                              <span className="flex items-center gap-2">
+                                <span>任务 #{header.task.id}</span>
+                                <span>{header.task.name || header.task.description || "(未命名任务)"}</span>
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">未归属任务的流量</span>
+                            )}
+                            <span className="text-muted-foreground font-normal">{header.count} 条</span>
+                            {header.collapsed && <span className="text-muted-foreground font-normal">（已折叠）</span>}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  {!(header?.collapsed) && (
                   <TableRow
                     key={e.id}
                     className={cn("cursor-pointer", selected?.id === e.id && "bg-accent hover:bg-accent")}
@@ -701,6 +840,8 @@ export default function TrafficPage() {
                     <TableCell className="text-xs text-muted-foreground">{e.content_type}</TableCell>
                     <TableCell className="text-right text-xs tabular-nums">{fmtBytes(e.resp_len)}</TableCell>
                   </TableRow>
+                  )}
+                  </React.Fragment>
                 ))}
                 {exchanges.length === 0 && (
                   <TableRow>

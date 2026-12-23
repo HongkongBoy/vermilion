@@ -174,7 +174,7 @@ export function TaskManager({
         </div>
 
         <div className="flex items-center justify-between border-t px-5 py-3">
-          <Button size="sm" onClick={() => router.push("/function/tasks")}>
+          <Button size="sm" onClick={() => router.push("/function/tasks?new=1")}>
             <PlusIcon className="size-3.5" /> 新建任务
           </Button>
           <Button size="sm" variant="outline" onClick={() => onOpenChange(false)}>

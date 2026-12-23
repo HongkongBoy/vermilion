@@ -11,6 +11,7 @@
 import * as React from "react";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import {
   ActivityIcon,
@@ -134,6 +135,7 @@ function SectionTitle({
 // ── page ─────────────────────────────────────────────────────────────────────
 
 export default function DashboardPage() {
+  const router = useRouter();
   // data state
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [findings, setFindings] = React.useState<Finding[]>([]);
@@ -501,13 +503,13 @@ export default function DashboardPage() {
         <div className="flex min-w-0 flex-col gap-4 xl:col-span-8">
           {/* ══ 指挥中心 · 大 KPI 条 ══ */}
           <Row gutter={[16, 16]}>
-            <Col xs={12} lg={6} className="flex">
-              <AntCard className="flex-1">
+            <Col xs={12} lg={6} style={{ display: "flex" }}>
+              <AntCard className="flex-1" hoverable role="link" onClick={() => router.push("/function/tasks")}>
                 <Statistic title="活跃任务" value={tasksByStatus.running ?? 0} suffix={`/ ${tasks.length}`} />
               </AntCard>
             </Col>
-            <Col xs={12} lg={6} className="flex">
-              <AntCard className="flex-1">
+            <Col xs={12} lg={6} style={{ display: "flex" }}>
+              <AntCard className="flex-1" hoverable role="link" onClick={() => router.push("/function/findings")}>
                 <Statistic title="确认发现" value={findings.length} />
                 <div className="mt-2 flex flex-wrap gap-2 text-xs">
                   <span className="text-rose-600">严重 {findingsBySev.critical}</span>
@@ -517,13 +519,13 @@ export default function DashboardPage() {
                 </div>
               </AntCard>
             </Col>
-            <Col xs={12} lg={6} className="flex">
-              <AntCard className="flex-1">
+            <Col xs={12} lg={6} style={{ display: "flex" }}>
+              <AntCard className="flex-1" hoverable role="link" onClick={() => router.push("/function/assets")}>
                 <Statistic title="资产节点" value={totalAssets} />
               </AntCard>
             </Col>
-            <Col xs={12} lg={6} className="flex">
-              <AntCard className="flex-1">
+            <Col xs={12} lg={6} style={{ display: "flex" }}>
+              <AntCard className="flex-1" hoverable role="link" onClick={() => router.push("/function/llm-records")}>
                 <Statistic
                   title="Token 用量"
                   value={fmtTokens(displayedTokens.input + displayedTokens.output) || "—"}
@@ -856,7 +858,7 @@ export default function DashboardPage() {
         </div>
         <div className="flex min-w-0 flex-col gap-4 xl:col-span-4">
           {/* ── Row 3: 活动流 | 发现 ── */}
-          <div className="grid grid-cols-1 gap-4">
+          <div className="flex min-h-0 flex-1 flex-col gap-4">
             {/* 活动流 */}
             <Card className="p-4">
               <div className="mb-3 flex items-center justify-between">
@@ -920,7 +922,7 @@ export default function DashboardPage() {
             </Card>
 
             {/* 发现 */}
-            <Card className="p-4">
+            <Card className="flex-1 p-4">
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-xs font-semibold">
                   <BugIcon className="size-3.5 text-muted-foreground" />

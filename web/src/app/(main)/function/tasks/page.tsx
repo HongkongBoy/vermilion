@@ -3397,6 +3397,28 @@ function CreateTaskSheet({
   onCategoriesChanged: () => void;
 }) {
   const [open, setOpen] = React.useState(false);
+
+  // 支持从任意功能页右上角的「新建任务」直接打开本抽屉：
+  // 1) 顶部栏/资产页带 ?new=1 跳转过来时，在本组件挂载时自动展开并清理 query；
+  // 2) 已经停留在任务页时，顶部栏通过自定义事件直接唤起已挂载的抽屉。
+  React.useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("new") === "1") {
+        setOpen(true);
+        params.delete("new");
+        const query = params.toString();
+        const nextURL = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
+        window.history.replaceState(window.history.state, "", nextURL);
+      }
+    } catch {
+      // URL 解析失败时忽略，不影响正常页面。
+    }
+    const handleOpenRequest = () => setOpen(true);
+    window.addEventListener("vermilion:open-new-task", handleOpenRequest);
+    return () => window.removeEventListener("vermilion:open-new-task", handleOpenRequest);
+  }, []);
+
   const [name, setName] = React.useState("");
   const [categoryID, setCategoryID] = React.useState<number | undefined>(undefined);
   const [description, setDescription] = React.useState("");

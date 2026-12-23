@@ -768,6 +768,7 @@ export const tasksApi = {
       respMax?: string;
       sort?: string;
       order?: string;
+      task?: string;
     } = {},
   ) =>
     get<TrafficResp>(
@@ -775,6 +776,7 @@ export const tasksApi = {
         (host ? `&host=${encodeURIComponent(host)}` : "") +
         (method && method !== "all" ? `&method=${encodeURIComponent(method)}` : "") +
         (q ? `&q=${encodeURIComponent(q)}` : "") +
+        (opts.task ? `&task_id=${encodeURIComponent(opts.task)}` : "") +
         (opts.body ? `&body=${encodeURIComponent(opts.body)}` : "") +
         (opts.path ? `&path=${encodeURIComponent(opts.path)}` : "") +
         (opts.status && opts.status !== "all" ? `&status=${encodeURIComponent(opts.status)}` : "") +
@@ -785,6 +787,10 @@ export const tasksApi = {
     ),
   trafficExchange: (id: string) => get<TrafficDetail>(`/traffic/exchange?id=${encodeURIComponent(id)}`),
   trafficHosts: () => get<{ hosts: TrafficHost[] }>(`/traffic/hosts`),
+  trafficHostTasks: () =>
+    get<{ map: Record<string, { id: number; name?: string; description?: string; status?: string }[]> }>(
+      `/traffic/host-tasks`,
+    ),
   trafficDeleteHost: (host: string) => del<{ deleted: number }>(`/traffic?host=${encodeURIComponent(host)}`),
   trafficDeleteHosts: (hosts: string[]) => del<{ deleted: number }>(`/traffic/hosts`, { hosts }),
   // Purges every exchange and compacts the index; `reclaimed` is the bytes of

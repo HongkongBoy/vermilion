@@ -176,6 +176,7 @@ const API_KEYS = [
   "traffic",
   "trafficExchange",
   "trafficHosts",
+  "trafficHostTasks",
   "trafficDeleteHost",
   "trafficDeleteHosts",
   "trafficDeleteAll",

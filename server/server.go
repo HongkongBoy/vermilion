@@ -44,7 +44,7 @@ import (
 // BuildVersion is the backend application version, injected from cmd/vermilion at
 // startup (which in turn gets it from -ldflags "-X main.version=<tag>").
 // Defaults to the current release for local builds. Exposed to the frontend via GET /api/health.
-var BuildVersion = "1.0.0"
+var BuildVersion = "1.0.1"
 
 // Server exposes the VERMILION backend over a JSON HTTP API for the shadcn/ui
 // frontend.
@@ -935,6 +935,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/gc", s.gc)
 	mux.HandleFunc("GET /api/traffic", s.getTraffic)
 	mux.HandleFunc("GET /api/traffic/hosts", s.getTrafficHosts)
+	mux.HandleFunc("GET /api/traffic/host-tasks", s.getTrafficHostTasks)
 	mux.HandleFunc("DELETE /api/traffic", s.deleteTraffic)
 	mux.HandleFunc("DELETE /api/traffic/hosts", s.deleteTrafficHosts)
 	mux.HandleFunc("DELETE /api/traffic/all", s.deleteAllTraffic)
@@ -3489,8 +3490,32 @@ func (s *Server) getTraffic(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	page := atoiDefault(q.Get("page"), 0)
 	size := atoiDefault(q.Get("size"), 100)
+	// Optional task filter: restrict to hosts owned by the task's assets
+	// (same host→task ownership rule as the traffic grouping).
+	var taskHosts []string
+	if tid := strings.TrimSpace(q.Get("task_id")); tid != "" {
+		pg := s.pg(w)
+		if pg == nil {
+			return
+		}
+		m, err := pg.HostTaskMap()
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		taskHosts = []string{}
+		for host, refs := range m {
+			for _, ref := range refs {
+				if strconv.FormatInt(ref.ID, 10) == tid {
+					taskHosts = append(taskHosts, host)
+					break
+				}
+			}
+		}
+	}
 	ex, matched, _ := tr.Page(traffic.PageQuery{
 		Host:    q.Get("host"),
+		Hosts:   taskHosts,
 		Method:  q.Get("method"),
 		Query:   q.Get("q"),
 		Body:    q.Get("body"),
@@ -3527,6 +3552,21 @@ func (s *Server) getTrafficHosts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"hosts": hosts})
+}
+
+// getTrafficHostTasks returns host→task归属 mapping (asset ownership) for the
+// traffic page's per-task grouping.
+func (s *Server) getTrafficHostTasks(w http.ResponseWriter, r *http.Request) {
+	pg := s.pg(w)
+	if pg == nil {
+		return
+	}
+	m, err := pg.HostTaskMap()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"map": m})
 }
 
 // deleteTraffic removes recorded traffic for every host containing the query's

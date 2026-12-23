@@ -94,7 +94,23 @@ export function MainContent({ children }: { children: ReactNode }) {
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <Button asChild size="sm" className="hidden sm:inline-flex">
-              <Link prefetch={false} href="/function/tasks">
+              <Link
+                prefetch={false}
+                href="/function/tasks?new=1"
+                onClick={(event) => {
+                  // 已经在任务列表页时不再做一次无意义的路由跳转，直接通知抽屉打开。
+                  // 其他页面则正常导航到 ?new=1，由任务页挂载时自动展开新建抽屉。
+                  try {
+                    const current = decodeURIComponent(pathname).replace(/\/+$/, "");
+                    if (current === "/function/tasks") {
+                      event.preventDefault();
+                      window.dispatchEvent(new CustomEvent("vermilion:open-new-task"));
+                    }
+                  } catch {
+                    // 解析失败就让 Link 正常导航。
+                  }
+                }}
+              >
                 <PlusIcon className="size-4" /> 新建任务
               </Link>
             </Button>

@@ -129,3 +129,21 @@ export type StatusDomain = keyof typeof maps;
 export function statusMeta(domain: StatusDomain, key: string): StatusMeta {
   return maps[domain][key] ?? { label: key, tone: "neutral" };
 }
+
+
+// 发现/漏洞「状态」胶囊：实心高对比色（原 15% 淡底在深色模式下看不清），
+// dark:text-* 覆盖掉 toneClasses 里的深色文字变体。
+export const findingStatusSolidClass: Record<Tone, string> = {
+  neutral: "bg-muted text-foreground border-border",
+  blue: "bg-blue-600 text-white border-blue-600 dark:text-white",
+  green: "bg-emerald-700 text-white border-emerald-700 dark:text-white",
+  amber: "bg-amber-500 text-black border-amber-500 dark:text-black",
+  red: "bg-red-600 text-white border-red-600 dark:text-white",
+  rose: "bg-rose-600 text-white border-rose-600 dark:text-white",
+  violet: "bg-violet-700 text-white border-violet-700 dark:text-white",
+  slate: "bg-slate-700 text-white border-slate-700 dark:text-white",
+};
+
+export function findingStatusSolidClassFor(status: string): string {
+  return findingStatusSolidClass[statusMeta("finding", status).tone];
+}
