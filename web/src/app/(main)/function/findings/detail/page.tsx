@@ -177,9 +177,9 @@ function FindingDetailInner() {
       <div className="flex-1 p-4 lg:p-6">
         {/* 概览：左（摘要 + 证据）/ 右（状态区） */}
         <TabsContent value="overview" className="mt-0">
-          <div className="grid gap-4 lg:grid-cols-3">
-            {/* 左栏 */}
-            <div className="flex flex-col gap-4 lg:col-span-2">
+          <div className="flex flex-col gap-4">
+            {/* 单列卡片流 */}
+            <div className="flex flex-col gap-4">
               <Card>
                 <CardHeader>
                   <CardTitle className="text-sm">摘要</CardTitle>
@@ -231,8 +231,8 @@ function FindingDetailInner() {
               </Card>
             </div>
 
-            {/* 右栏：状态区 */}
-            <Card className="h-fit lg:sticky lg:top-24">
+            {/* 状态区（单列，接在左栏卡片之后） */}
+            <Card>
               <CardHeader>
                 <CardTitle className="text-sm">状态</CardTitle>
               </CardHeader>
