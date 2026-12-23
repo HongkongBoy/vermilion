@@ -2101,6 +2101,26 @@ func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dto := taskDTO(t, s.resolvedTaskStatus(t))
+	// 与 listTasks 一致：补上列表聚合指标（漏洞按严重度计数 / Token / 目标进度 / 在途 Worker），
+	// 否则详情页左侧的「严重/高危/中危/低危」统计全是 0。
+	if metrics, err := s.m.PG().TaskListMetricsAll(); err == nil {
+		if metric, ok := metrics[t.ExpID]; ok {
+			dto.Tokens = tokenTotalDTO(metric.Tokens)
+			dto.LastActivity = metric.LastActivity
+			if live := s.engine.LastActivity(t.ID); live > dto.LastActivity {
+				dto.LastActivity = live
+			}
+			dto.GoalsTotal = metric.Goals.Total
+			dto.GoalsMet = metric.Goals.Met
+			dto.InFlight = metric.RunningIntents
+			dto.Findings = FindingSeverityDTO{
+				Critical: metric.Findings.Critical,
+				High:     metric.Findings.High,
+				Medium:   metric.Findings.Medium,
+				Low:      metric.Findings.Low,
+			}
+		}
+	}
 	archiveBlockers, _ := s.m.PG().TaskArchiveBlockers()
 	applyTaskArchiveBlocker(&dto, archiveBlockers)
 	writeJSON(w, 200, dto)
