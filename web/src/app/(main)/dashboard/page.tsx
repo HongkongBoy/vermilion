@@ -499,8 +499,8 @@ export default function DashboardPage() {
       </div>
 
       {/* ══ 双栏工作台：主工作区 (8) + 监控侧栏 (4) ══ */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <div className="flex min-w-0 flex-col gap-4 xl:col-span-8">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:grid-rows-[auto_auto_auto]">
+        <div className="flex min-w-0 flex-col gap-4 xl:col-span-8 xl:col-start-1 xl:row-span-3 xl:row-start-1 xl:grid xl:grid-rows-subgrid">
           {/* ══ 指挥中心 · 大 KPI 条 ══ */}
           <Row gutter={[16, 16]}>
             <Col xs={12} lg={6} style={{ display: "flex" }}>
@@ -856,11 +856,10 @@ export default function DashboardPage() {
           </Card>
 
         </div>
-        <div className="flex min-w-0 flex-col gap-4 xl:col-span-4 xl:self-start">
+        <div className="flex min-w-0 flex-col gap-4 xl:col-span-4 xl:col-start-9 xl:row-span-3 xl:row-start-1 xl:grid xl:grid-rows-subgrid">
           {/* ── Row 3: 活动流 | 发现 ── */}
-          <div className="flex min-h-0 flex-col gap-4">
             {/* 活动流 */}
-            <Card className="p-4">
+            <Card className="flex min-h-0 flex-col overflow-hidden p-4 xl:row-span-2 xl:[contain:size]">
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-xs font-semibold">
                   <ActivityIcon className="size-3.5 text-muted-foreground" />
@@ -891,7 +890,7 @@ export default function DashboardPage() {
                 })}
               </div>
 
-              <div className="divide-y">
+              <div className="min-h-0 flex-1 divide-y overflow-y-auto">
                 {recentActivity.length === 0 ? (
                   <div className="py-4 text-center text-xs text-muted-foreground">暂无活动记录</div>
                 ) : (
@@ -922,7 +921,7 @@ export default function DashboardPage() {
             </Card>
 
             {/* 发现 */}
-            <Card className="p-4">
+            <Card className="flex min-h-0 flex-col overflow-hidden p-4 xl:row-start-3 xl:[contain:size]">
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-xs font-semibold">
                   <BugIcon className="size-3.5 text-muted-foreground" />
@@ -936,7 +935,7 @@ export default function DashboardPage() {
                 </Link>
               </div>
 
-              <div className="max-h-[330px] divide-y overflow-y-auto">
+              <div className="min-h-0 flex-1 divide-y overflow-y-auto">
                 {recentFindings.length === 0 ? (
                   <div className="py-4 text-center text-xs text-muted-foreground">暂无发现</div>
                 ) : (
@@ -964,8 +963,6 @@ export default function DashboardPage() {
                 )}
               </div>
             </Card>
-          </div>
-
         </div>
       </div>
 
