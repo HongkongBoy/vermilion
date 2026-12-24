@@ -24,6 +24,11 @@ export const VULNCLASS_LABELS: Record<string, string> = {
   idor: "越权访问 (IDOR)",
   open_redirect: "开放重定向",
   hardcoded_secret: "硬编码凭据",
+  weak_crypto: "弱加密/不安全随机数",
+  tls_verify_bypass: "证书校验绕过",
+  xxe: "XXE（XML 外部实体注入）",
+  ssti: "服务端模板注入",
+  privesc: "权限提升",
 };
 
 export function vulnClassLabel(value: string | null | undefined): string {
