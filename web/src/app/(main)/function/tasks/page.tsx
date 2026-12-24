@@ -1382,14 +1382,12 @@ const TaskCard = React.memo(function TaskCard({
         <StatusBadge domain="task" value={task.status} dot />
       </div>
 
-      {task.goal && (
-        <div
-          className="bg-muted/50 text-muted-foreground line-clamp-2 rounded-lg px-2.5 py-2 text-xs"
-          title={task.goal}
-        >
-          {task.goal}
-        </div>
-      )}
+      <div
+        className="bg-muted/50 text-muted-foreground line-clamp-2 h-12 rounded-lg px-2.5 py-2 text-xs"
+        title={task.goal || undefined}
+      >
+        {task.goal || "（未填写目标）"}
+      </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
         <span className="text-muted-foreground">
