@@ -658,6 +658,12 @@ func (s *Server) toolUpdateFindingReport() actool.CoreTool {
 
 // deriveTaskStatus mirrors listTasks' status derivation for the list_tasks tool.
 func (s *Server) deriveTaskStatus(t *Task) string {
+	s.chatMu.Lock()
+	chatBusy := s.chatBusy[t.ID]
+	s.chatMu.Unlock()
+	if chatBusy {
+		return "running"
+	}
 	lifecycle := t.lifecycleSnapshot()
 	switch {
 	case isTerminalStatus(lifecycle.Status):

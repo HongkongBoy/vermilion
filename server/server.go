@@ -1237,6 +1237,14 @@ func (s *Server) resolvedTaskStatus(t *Task) string {
 	if t == nil {
 		return "created"
 	}
+	// 主 Agent 主会话有一轮对话在途（例如在「已完成」任务的主会话里补发消息让主 Agent 补测）：
+	// 任务此时是在运行中的，优先展示 running，否则仍显示已完成的终态。
+	s.chatMu.Lock()
+	chatBusy := s.chatBusy[t.ID]
+	s.chatMu.Unlock()
+	if chatBusy {
+		return "running"
+	}
 	lifecycle := t.lifecycleSnapshot()
 	switch {
 	case isTerminalStatus(lifecycle.Status):
