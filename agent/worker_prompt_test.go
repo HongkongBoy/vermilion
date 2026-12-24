@@ -20,8 +20,8 @@ func TestWorkerPromptClassifiesVerifiedFootholds(t *testing.T) {
 
 func TestWorkerDomainSeeds(t *testing.T) {
 	seeds := WorkerDomainSeeds()
-	wantNames := []string{"内网渗透", "权限提升", "漏洞利用", "漏洞挖掘", "代码审计"}
-	wantRules := []string{"继续探测和验证", "权限变化", "最小化 PoC", "可证伪假设", "敏感 sink"}
+	wantNames := []string{"内网渗透", "权限提升", "漏洞利用", "漏洞挖掘", "代码审计", "小程序渗透", "软件安全审计"}
+	wantRules := []string{"继续探测和验证", "权限变化", "最小化 PoC", "可证伪假设", "SINK", "appid", "scan_binary"}
 	if len(seeds) != len(wantNames) {
 		t.Fatalf("seed count=%d, want %d", len(seeds), len(wantNames))
 	}

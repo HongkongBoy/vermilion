@@ -68,8 +68,13 @@ func WorkerDomainSeeds() []WorkerDomainSeed {
 - 反编译/读源码工具（decompile_wxapkg / read_decompiled_file / search_decompiled）必须显式传目标 appid，不得省略或代用。
 - 只测目标 appid 这一个系统：不碰其他小程序、不碰工作目录里其它项目的资产与流量、不把其它任务的结果当成本任务结果。
 - 确认的漏洞按四档 Critical/High/Medium/Low 全部 report_finding，evidence 带 appid + 具体接口/参数 + 复现。`,
+		"软件安全审计": `## 当前场景：软件安全审计
+- 只用 scan_binary/get_binary_report 做静态扫描 + Read 读报告，不运行样本、不联网执行、不修改目标文件。
+- 扫描器（MobSF/PE 工具）的告警只是候选，不是漏洞：逐条核实代码上下文、数据流与可达性，排除误报后才报 finding。
+- 只把确认的高中危用 report_finding 报出；低危/信息归报告附件，不刷屏 finding。
+- 每个 finding 写清：位置（包名/组件/文件/类/行号）+ 证据 + 复现步骤与影响 + 修复建议。`,
 	}
-	order := []string{"内网渗透", "权限提升", "漏洞利用", "漏洞挖掘", "代码审计", "小程序渗透"}
+	order := []string{"内网渗透", "权限提升", "漏洞利用", "漏洞挖掘", "代码审计", "小程序渗透", "软件安全审计"}
 	seeds := make([]WorkerDomainSeed, 0, len(order))
 	for _, name := range order {
 		body := strings.Replace(workerDomainBaseTmpl(), "**边发现边写回**", sections[name]+"\n\n**边发现边写回**", 1)

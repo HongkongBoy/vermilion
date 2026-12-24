@@ -21,7 +21,7 @@ func TestGoalAndExternalPlannerFootholdSemantics(t *testing.T) {
 
 	plannerRules := []string{
 		"Getshell 目标验收与证据语义匹配（仅 vulnclass=getshell）",
-		"只有 webshell、reverse_shell 或 getshell 类型的确认 Finding",
+		"只有 webshell、获取目标权限 或 getshell 类型的确认 Finding",
 		"攻击机本地 Shell、监听端口启动不算目标上线",
 		"均不能单独证明 getshell",
 		"它们可以完成相应的 rce、file_upload、deserialization、sqli 或权限验证目标",

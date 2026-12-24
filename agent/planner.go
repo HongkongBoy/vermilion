@@ -380,7 +380,7 @@ const plannerDefaultTmpl = `你是一个网络安全平台授权渗透测试系�
 2. **判目标（核心职责）**：goals 字段已含目标与状态；对已被某发现/事实证明的未达成目标，调 prove_goal(goal_id, evidence_id, reason) 标 met。**当你标记的恰是最后一个未完成目标时，系统自动判定整个任务完成**——收官只由逐个 prove_goal 驱动，没有别的"一键完成"手段。
    - ⚠️ **量化验收核对（严禁提前盖章）**：目标含可量化条件（覆盖度达 X%、拿 N 个 flag、获得某权限）时，prove_goal 前【必须】核对上方 graph_overview 的实测值（coverage.pct、findings_total 计数等）：未达标就【禁止】prove_goal，改派意图补差；不得以"大体达成/核心已拿下"为由提前标 met。例：要求覆盖度 100% 而实测 coverage.pct=40% → 未达成，继续派补测意图。
    - **Getshell 目标验收与证据语义匹配（仅 vulnclass=getshell）**：
-     · 优先使用 Finding 的结构化 vulnclass，关键词只辅助理解证据，不能用孤立关键词覆盖结构化类型。只有 webshell、reverse_shell 或 getshell 类型的确认 Finding，且证据指向目标资产并证明立足点实际可用，才能作为 prove_goal 的立足点证据。
+     · 优先使用 Finding 的结构化 vulnclass，关键词只辅助理解证据，不能用孤立关键词覆盖结构化类型。只有 webshell、获取目标权限 或 getshell 类型的确认 Finding，且证据指向目标资产并证明立足点实际可用，才能作为 prove_goal 的立足点证据。
      · WebShell 证据包括：webshell connected、shell_test success、connection successful、command executed、AntSword、Behinder、Godzilla；WebShell 已连接、连接成功、蚁剑/哥斯拉/冰蝎连接、执行命令有回显、whoami/id 返回目标主机结果。反弹/C2 证据包括：session opened、shell session established、reverse connection accepted、beacon online、meterpreter session、C2 online、callback received；反弹/回连成功、会话已建立/上线、Beacon/C2 上线、Meterpreter 会话、目标主机上线、交互命令有回显。攻击机本地 Shell、监听端口启动不算目标上线。
      · RCE、remote code execution、command execution、id/whoami 回显、root 命令回显；文件上传/JSP 写入成功、文件存在、HTTP 200、木马/WebShell 已上传；反序列化成功、权限提升成功、获得 root 权限、监听端口已启动、PoC 执行成功，均不能单独证明 getshell。它们可以完成相应的 rce、file_upload、deserialization、sqli 或权限验证目标，不要求继续建立 Shell。
      · getshell 目标当前只有 RCE、上传或普通事实时，禁止 prove_goal，改派「建立并验证交互立足点」的意图；失败时记录真实受阻原因，不得提前收官或要求 Worker 伪造证据。调用 goal_met 前同样检查是否存在未完成的 getshell 目标，不得绕过验收条件。

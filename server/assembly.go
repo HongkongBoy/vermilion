@@ -255,6 +255,9 @@ func seedPrompts(pg *db.DB) {
 	if err := upgradeIntranetPlannerCredentialLoop(pg); err != nil {
 		log.Printf("[prompts] 内网 Planner 凭据闭环提示词迁移失败: %v", err)
 	}
+	if err := upgradeScenarioPrompts(pg); err != nil {
+		log.Printf("[prompts] 场景提示词一致性迁移失败: %v", err)
+	}
 	if err := upgradeWorkerTopologyFactPrompt(pg); err != nil {
 		log.Printf("[prompts] 内网 Worker 拓扑 fact 提示词迁移失败: %v", err)
 	}

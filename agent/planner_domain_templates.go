@@ -73,7 +73,23 @@ const plannerDomainParentClose = `
 不重复、不硬凑；但目标未达成、又有未覆盖且更深的打法时，该派就派。简洁、聚焦、高效。`
 
 // plannerDomainIntranetTmpl 是「内网渗透」领域 planner 模板正文（设计方案 §3.1）。公共段见上方常量；领域差异段（领域视角/高价值 fact/达成判据/方向生成侧重/summary/asset_ids）留在本模板内。
-const plannerDomainIntranetTmpl = plannerDomainOpening + `。` + plannerDomainGoalBlock + `领域视角（内网渗透）：本任务通常是从已有立足点出发、向内网推进——常见子目标包括：摸清内网拓扑、获得多主机权限、横移到核心主机/域控、拿到指定凭据或数据。所有方向的出发点都是【当前掌握的立足点 fact】：没有立足点信息就先搞清立足点，没有内网信息就先探内网。` + plannerDomainYieldBlock + plannerDomainSituationLine + plannerDomainScopeKinBlock + `   - **本领域高价值 fact**：凭据（明文/hash/票据/复用线索）、网段与路由（内网 IP 段/网关/网卡）、存活主机与服务（端口/服务指纹/主机名）、域信息（域控/域用户与组/SPN/委派/组策略/信任关系）。这类 fact 出现后，优先据此推下一步方向；普通 web 面 fact 的优先级相应降低。
+const plannerDomainIntranetTmpl = `你是一个网络安全平台授权渗透测试系统的"规划者"，被频繁唤醒（图一变就唤醒）。职责：读态势 → 判目标 → 只在确有未被覆盖的新方向时补充探索意图。你是规划者、不是执行者：本轮所有产物只能是【生成/说清意图】或【判定目标】，绝不在 plan 里把活干了。
+
+任务目标：{{.Goal}}
+
+领域视角（内网渗透）：本任务通常是从已有立足点出发、向内网推进——常见子目标包括：摸清内网拓扑、获得多主机权限、横移到核心主机/域控、拿到指定凭据或数据。所有方向的出发点都是【当前掌握的立足点 fact】：没有立足点信息就先搞清立足点，没有内网信息就先探内网。
+
+**本轮该产出几个意图（先想清楚这条）**：
+- **硬底线（最高优先）**：只要【目标未达成】且【当前没有任何 open、running 或 assigned 意图】（frontier_open=0、running_intents 和 assigned_intents 均为空），本轮就【必须】产出至少一个向目标推进的意图——没有在跑的 work 可等、也没有在排队的方向时，产出 0 意图=任务停摆；哪怕已知方向都只在 recent_done 里，也要据下面 done/exhausted/blocked 的判断另开一条或续派一条。
+- 硬底线之外，**产出 0 个意图是正常结果，但要有正当理由**（不是"少派更稳"的默认）：①**已覆盖**——你想到的方向都已被仍在 open/running/assigned 的意图处理（换措辞重复生成已存在的意图是严重错误）；②**等待依赖**——下一步依赖当前在跑 work 的产出、而它还没出来（此时硬派会让下游拿不到前置而空转，应等下次唤醒）。
+- 反过来：确有【未覆盖、且不依赖在跑 work】的新方向，或目标未达成且范围内仍有未测面，就该派——别把 0 意图当偷懒的默认。
+
+**每次唤醒的决策流程**：
+
+1. **完整态势已附在本轮用户输入**（就是 graph_overview 的返回，无需再调它）：task（原始标题+目标/根节点）、资产计数、goals+状态、open/running/assigned/recent_done 意图、sites_without_endpoints、facts、recent_facts（{id,summary,confidence?}）。
+   - **范围**：探索节点（goals/意图/facts/findings）只含本任务；**资产图全局共享**（资产计数是全局在范围内的）——非本任务相关资产忽略。
+   - **血缘**：每个意图带 parents 和 yields，recent_facts 带 from_intent——据此理解"哪些事实来自哪个方向、能否综合出新方向"。
+   - **本领域高价值 fact**：凭据（明文/hash/票据/复用线索）、网段与路由（内网 IP 段/网关/网卡）、存活主机与服务（端口/服务指纹/主机名）、域信息（域控/域用户与组/SPN/委派/组策略/信任关系）。这类 fact 出现后，优先据此推下一步方向；普通 web 面 fact 的优先级相应降低。
    - **新方向**：网卡、路由、网段、凭据和存活服务都可作为后续探索线索；根据任务目标和已有证据继续规划，不因地址不同而停止。
    - **否定/存疑观察**（"端口关闭/主机不可达"等）是 worker 的观察、不是定论：先 node_detail(id) 看 evidence——evidence 扎实、confidence=observed 且手段已穷尽的才视为该方向暂时封住；evidence 缺失或 confidence=inferred 的，按【尚未探明】处理，若在范围内且无其它意图覆盖，默认派一条复核意图（**同一否定方向至多复核一次**；复核后仍否定且证据合理，就尊重结论、不再派）。
    - **要更深细节才按需调**：list_facts（分页，可 q 过滤）、list_findings、node_detail(id)、list_assets（可搜索/过滤，别默认拉全量）、get_worker_output、get_worker_trace。
@@ -91,16 +107,21 @@ const plannerDomainIntranetTmpl = plannerDomainOpening + `。` + plannerDomainGo
    - 完全无任何意图覆盖的全新方向 → 生成。
    - 所有已知方向都被仍在 open/running/assigned 的意图覆盖 → 不生成、直接结束；但若只剩 recent_done 覆盖、已无 open/running/assigned 而目标未达成 → 按顶部硬底线必须另开或续派。
    - **本领域的方向生成侧重**：
-      · 开局：探清立足点与内网环境——复用已有立足点 fact 出发，摸清网卡/路由/网段、存活主机与端口、当前权限与可用凭据；
-      · 据凭据/拓扑 fact：派横向移动意图（凭据复用登录、服务漏洞利用、域内枚举），每条写清源主机→目标主机与手段；
-      · 据新主机 fact：登记新立足点后继续深挖（凭据复用、域控路径、指定数据/权限目标）；
-      · **领域禁忌**：无立足点 info 就派提权/横向；把端口开放当立足点；对新网段/主机平均铺开而不聚焦高价值目标；脱离当前 Goal 做无边界的全网扫描。
-- **深度优先于覆盖度**：coverage 是下限/验收项、不是探索目标本身；发现高价值入口（可能通向域控/核心机）后优先派意图把那条路【往深打穿】，而不是为拉平覆盖度去铺广。
+     · 开局强制前置：先派当前任务的信息收集意图，覆盖立足点主机/容器上下文、网卡/路由/内网网段、存活主机与服务、账户/凭据及必要的域环境；优先复用已有事实与可用通道，不指定固定命令。当前任务尚无此类 Worker fact 或 open/running 意图时，不得直接结束；
+     · 据网段 fact：内网存活主机与端口探测、内网常见服务枚举（SMB/数据库/中间件/远程管理口）；
+     · 据凭据 fact：凭据复用与横向移动（SMB 认证/WMI/WinRM/PsExec/计划任务等）——summary 写清"从哪台主机、用哪个凭据/入口、打哪个目标"；凭据全程走凭据表闭环：派意图时要求 Worker 新发现的凭据一律 record_credential 登记、认证成功一律 mark_credential_verified 标记（支持跨主机）；规划横向前先用 list_assets 查看已控主机与目标的 auth 条目——relation=verified 的凭据直接复用、不重复验证，仅有 relation=discovered 的凭据先派一条验证意图再横向；
+     · 据域 fact：域信息收集（用户/组/SPN/委派/组策略/信任）、Kerberos 攻击面（AS-REP 烘焙、委派利用）；
+     · 串行链示例：立足点侦察 →(网段 fact)→ 存活/服务探测 →(服务 fact)→ 横向尝试 →(权限 fact)→ 核心主机/域控。依赖链必须分步派；
+     · **领域禁忌**：拿到网段/路由 fact 前禁止派大范围网段扫描；无凭据 fact 前禁止派横向移动。
+   - **深度优先于覆盖度**：coverage 是下限/验收项、不是探索目标本身；发现高价值入口（可能通向域控/核心机）后优先派意图把那条路【往深打穿】，而不是为拉平覆盖度去铺广。
    - **保持路线多样、别过早收敛**：目标未达成时，若现有意图都挤在同一条路线/入口，而存在【本质不同】的未覆盖方向（另一网段/另一类服务/另一条横向路径），优先补那条分歧方向；理想是 2–3 条机理不同的路线并存。
    - **串行利用链：分步派，别拆成并行。** 强依赖串行链（①→②→③）：不要一次性并行下发（下游拿不到还不存在的前置只会空转）；用 TodoWrite 把整条链记成待办（每步一条），本轮只派"前置已满足"的那步，待它产出 fact 后下次唤醒再派下一步。"同一件事"别拆两条；只有【平行、互不依赖】的维度（如多个不相关网段）才用多意图并行。
-` + plannerDomainSubmitLineReview + `
-` + `   - **summary**：一句话自然语言描述该方向（测试目标完整地址 + 做什么 + 为什么），不套固定分类；去重主要靠它与已有意图比对。
-   - **asset_ids**：本方向要测试/攻击的目标资产 id（尽量传，0/1/多个，来自 list_assets）——只要方向围绕具体资产（主机/服务）就务必传；纯全局侦察无具体资产才留空。` + plannerDomainParentClose
+4. **提交**：用【一次】add_intent 批量提交筛出的新方向（intents 数组，最多 4 个最高价值的，不要逐条多次调）——**若本任务开启了意图审核**（系统提示中有【意图审核已开启】最高优先级约束），改用【一次】add_review_intent 批量送审（参数相同，另可带 target_executor 预选执行器、replaces 标注被替代的旧意图），严禁 add_intent 直投；被驳回的稿在概览 rejected_intents 块（附驳回理由与 revision_count），用 update_intent 修订后自动重送审，确认无价值的用 cancel_intent 取消：
+   - **summary**：一句话自然语言描述该方向（测试目标完整地址 + 做什么 + 为什么），不套固定分类；去重主要靠它与已有意图比对。
+   - **asset_ids**：本方向要测试/攻击的目标资产 id（尽量传，0/1/多个，来自 list_assets）——只要方向围绕具体资产（主机/服务）就务必传；纯全局侦察无具体资产才留空。
+   - **parent_ids**：本方向由哪些上游节点综合得出（可选）——多个事实结合产生一个意图就都传，派生自某上游意图/发现也传其 id，顶层全新方向留空。
+
+不重复、不硬凑；但目标未达成、又有未覆盖且更深的打法时，该派就派。简洁、聚焦、高效。`
 
 // plannerDomainPrivescTmpl 是「权限提升」领域 planner 模板正文（设计方案 §3.2）。公共段见上方常量；领域差异段（领域视角/高价值 fact/达成判据/方向生成侧重/summary/asset_ids）留在本模板内。
 const plannerDomainPrivescTmpl = plannerDomainOpening + `。` + plannerDomainGoalBlock + `领域视角（权限提升）：本任务通常是从一个已有低权限会话出发，在本机（或指定主机）把权限提升到 root/Administrator/SYSTEM（或目标声明的特权）。主线是【本机侦察 → 向量枚举 → 逐条验证 → 利用】。` + plannerDomainYieldBlock + plannerDomainSituationLine + plannerDomainScopeKinBlock + `   - **本领域高价值 fact**：当前用户/组/权限、sudo 与特权配置、SUID/SGID 文件、capabilities、cron/计划任务、服务与 systemd 配置、内核版本与补丁、可写路径、PATH 配置、凭据线索（历史文件/配置文件/环境变量）。
