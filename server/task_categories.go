@@ -18,7 +18,10 @@ import (
 	"vermilion/db"
 )
 
-const maxTaskCategoryRequestBytes = 16 << 10
+const maxTaskCategoryRequestBytes = 64 << 10
+
+// maxTaskCategoryDescriptionRunes 场景默认任务描述的长度上限（覆盖清单类描述通常 1000+ 字）。
+const maxTaskCategoryDescriptionRunes = 5000
 
 type taskCategoryRequest struct {
 	Name *string `json:"name"`
@@ -69,8 +72,8 @@ func decodeTaskCategoryRequest(w http.ResponseWriter, r *http.Request) (*taskCat
 		}
 		request.AssetMode = &normalized
 	}
-	if request.DefaultDescription != nil && utf8.RuneCountInString(*request.DefaultDescription) > 500 {
-		writeErr(w, http.StatusBadRequest, "默认描述最多 500 个字符")
+	if request.DefaultDescription != nil && utf8.RuneCountInString(*request.DefaultDescription) > maxTaskCategoryDescriptionRunes {
+		writeErr(w, http.StatusBadRequest, fmt.Sprintf("默认描述最多 %d 个字符", maxTaskCategoryDescriptionRunes))
 		return nil, false
 	}
 	if request.DefaultGoal != nil && utf8.RuneCountInString(*request.DefaultGoal) > 2000 {
