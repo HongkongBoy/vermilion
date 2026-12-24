@@ -22,6 +22,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -121,7 +122,12 @@ func (s *Store) writeBody(r io.Reader, expectedLength int64, expectedHash string
 		return "", err
 	}
 	defer d.Close()
-	return hash, d.Sync()
+	if err := d.Sync(); err != nil && runtime.GOOS != "windows" {
+		// Windows does not support fsync on a directory handle (returns Access is denied);
+		// the file body itself was already fsynced above, so ignore the directory sync there.
+		return "", err
+	}
+	return hash, nil
 }
 
 // StageFindingsExport freezes bindings/report versions and makes private body

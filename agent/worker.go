@@ -283,7 +283,7 @@ func workerTrafficBlock(recording bool) string {
 	if !recording {
 		return ""
 	}
-	return "\n\n**流量工具**：\n- traffic_search / traffic_get / traffic_blob：回看响应、找已访问过的资源，**先查流量、不要重复 curl 同一 URL**。traffic_search **必须指定 host**、默认只回 3 条极轻量索引(id/method/url/status/resp_len，无响应内容)，需要更多显式调大 limit；可用 body_contains 在请求/响应正文里做全文搜索(至少 3 字符，支持子串和中文，如找密码/密钥/报错/内网地址)；要看某条原文用 traffic_get(id)，其中超大正文显示为 @blob sha256:<hash>，用 traffic_blob(hash) 分段取全文。"
+	return "\n\n**流量工具**：\n- traffic_search / traffic_get / traffic_blob：回看响应、找已访问过的资源，**先查流量、不要重复 curl 同一 URL**。traffic_search **必须指定 host**、默认只回 3 条极轻量索引(id/method/url/status/resp_len，无响应内容)，需要更多显式调大 limit；可用 body_contains 在请求/响应正文里做全文搜索(至少 3 字符，支持子串和中文，如找密码/密钥/报错/内网地址)；要看某条原文用 traffic_get(id)，其中超大正文显示为 @blob sha256:<hash>，用 traffic_blob(hash) 分段取全文。\n- **report_finding 必须带 traffic_refs（HTTP 漏洞的关联流量只有这一条路）**：调用 report_finding 时传 \"traffic_refs\":[{\"traffic_id\":\"<traffic_search 返回的真实流量 ID>\",\"role\":\"proof\",\"note\":\"这条请求/响应如何证明漏洞\"}]。先用 traffic_search(host=…) / body_contains 精确定位本次验证请求，并用 traffic_get(id) 核实响应确实证明漏洞；role 可选 proof(漏洞证明)/verification(补充验证)/baseline(正常对照)/supporting，可多条、按复现顺序。找不到对应记录、非 HTTP 或未采集 → 省略或 [] 并在 evidence 说明，不要猜 ID、不要为补包重复发请求。已上报但没带的，用 bind_finding_traffic(finding_id, traffic_refs) 补绑。"
 }
 
 // artifactSpec is 段 [C]: the code-owned, non-editable tail appended to every
