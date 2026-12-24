@@ -29,6 +29,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { findingStatusSolidClassFor, statusMeta } from "@/lib/status";
 import type { Finding, FindingStatus, Severity } from "@/lib/types";
+import { vulnClassLabel } from "@/lib/vulnclass";
 
 import { FindingLineageView } from "./lineage";
 
@@ -143,7 +144,7 @@ function FindingDetailInner() {
     );
   }
 
-  const title = finding.name || finding.vulnclass || "未分类";
+  const title = finding.name || vulnClassLabel(finding.vulnclass) || "未分类";
 
   return (
     <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col gap-0">
@@ -238,7 +239,7 @@ function FindingDetailInner() {
                 {/* 漏洞类型 */}
                 <FieldRow label="漏洞类型">
                   {finding.vulnclass ? (
-                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{finding.vulnclass}</code>
+                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs" title={finding.vulnclass}>{vulnClassLabel(finding.vulnclass)}</code>
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}

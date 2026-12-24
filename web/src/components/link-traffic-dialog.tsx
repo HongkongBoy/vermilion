@@ -23,6 +23,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import type { Finding, FindingsPage } from "@/lib/types";
+import { vulnClassLabel } from "@/lib/vulnclass";
 
 export function LinkTrafficDialog({
   trafficIds,
@@ -123,7 +124,7 @@ export function LinkTrafficDialog({
             >
               <span className="flex min-w-0 flex-col gap-1">
                 <span>
-                  #{f.finding_id ?? f.id} · {f.name || f.vulnclass}
+                  #{f.finding_id ?? f.id} · {f.name || vulnClassLabel(f.vulnclass)}
                 </span>
                 <span className="line-clamp-2 text-xs text-muted-foreground">{f.summary}</span>
               </span>
@@ -152,7 +153,7 @@ export function LinkTrafficDialog({
           </Button>
         </div>
         <p className="text-sm">
-          {selected ? `已选漏洞：#${selected.finding_id} ${selected.name || selected.vulnclass}` : "请选择一个漏洞"}
+          {selected ? `已选漏洞：#${selected.finding_id} ${selected.name || vulnClassLabel(selected.vulnclass)}` : "请选择一个漏洞"}
         </p>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={onClose}>

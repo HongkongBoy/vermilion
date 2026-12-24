@@ -48,6 +48,7 @@ import type {
   TaskScopeRow,
 } from "@/lib/types";
 import { fmtTokens } from "@/lib/utils";
+import { vulnClassLabel } from "@/lib/vulnclass";
 
 // 缓存命中率 = 缓存读 / 输入（InputTokens 已含 cache_read 子集，故比值在 0–100%）。
 function cacheHitRate(cacheRead: number, input: number): string {
@@ -547,7 +548,7 @@ export function OverviewTab({ taskId }: { taskId: string }) {
                     <span className="min-w-0 flex-1 break-words">{g.text}</span>
                     {g.vulnclass && (
                       <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-xs">
-                        {g.vulnclass}
+                        {vulnClassLabel(g.vulnclass)}
                       </span>
                     )}
                     <Button

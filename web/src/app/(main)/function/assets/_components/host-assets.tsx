@@ -18,6 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { api } from "@/lib/api";
 import type { AssetAuthItem, AssetHostRow, Finding, Severity } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { vulnClassLabel } from "@/lib/vulnclass";
 
 import { AuthGroup } from "./auth-group";
 
@@ -421,10 +422,10 @@ export function HostAssets({
                   <article key={finding.id} className="space-y-1 px-3 py-2">
                     <div className="flex items-center gap-2">
                       <Badge className={severityClass[finding.severity]}>{severityText[finding.severity]}</Badge>
-                      <span className="min-w-0 truncate font-medium">{finding.name || finding.vulnclass}</span>
+                      <span className="min-w-0 truncate font-medium">{finding.name || vulnClassLabel(finding.vulnclass)}</span>
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {finding.vulnclass} · {finding.summary || "暂无摘要"}
+                      {vulnClassLabel(finding.vulnclass)} · {finding.summary || "暂无摘要"}
                     </div>
                     <div className="text-xs text-muted-foreground">
                       {finding.task_name || finding.task_description || `任务 #${finding.task_id || "—"}`}

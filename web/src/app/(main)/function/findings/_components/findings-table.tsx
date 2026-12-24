@@ -47,6 +47,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { findingStatusSolidClassFor, statusMeta } from "@/lib/status";
 import type { ActiveFindingRetest, Finding, FindingStatus, Severity } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { vulnClassLabel } from "@/lib/vulnclass";
 
 
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
@@ -216,10 +217,10 @@ export function FindingsTable({
                         className="truncate font-medium hover:text-primary hover:underline"
                         title="查看发现详情"
                       >
-                        {f.name || f.vulnclass || "未分类"}
+                        {f.name || vulnClassLabel(f.vulnclass) || "未分类"}
                       </Link>
                     ) : (
-                      <span className="truncate font-medium">{f.name || f.vulnclass || "未分类"}</span>
+                      <span className="truncate font-medium">{f.name || vulnClassLabel(f.vulnclass) || "未分类"}</span>
                     )}
                     <span className="truncate text-xs text-muted-foreground">{f.summary}</span>
                     <Badge variant="outline">流量证据 {f.traffic_count ?? 0} 条</Badge>
@@ -319,7 +320,7 @@ export function FindingsTable({
                             <AlertDialogDescription className="break-words">
                               「
                               <span className="break-all">
-                                {f.name || f.vulnclass || f.summary || `#${f.finding_id}`}
+                                {f.name || vulnClassLabel(f.vulnclass) || f.summary || `#${f.finding_id}`}
                               </span>
                               」将被永久删除， 同时从发现列表、任务发现 Tab 与探索图中移除，此操作不可撤销。
                             </AlertDialogDescription>
@@ -388,7 +389,7 @@ export function FindingsTable({
                         {f.vulnclass && (
                           <span>
                             · 类型：
-                            <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{f.vulnclass}</code>
+                            <code className="rounded bg-muted px-1.5 py-0.5 font-mono" title={f.vulnclass}>{vulnClassLabel(f.vulnclass)}</code>
                           </span>
                         )}
                         {f.param_id && <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{f.param_id}</code>}

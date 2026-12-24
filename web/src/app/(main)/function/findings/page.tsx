@@ -69,6 +69,7 @@ import type {
   Severity,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { vulnClassLabel } from "@/lib/vulnclass";
 
 import { AssetTree, assetPathOf } from "./_components/asset-tree";
 import {
@@ -1006,7 +1007,7 @@ export default function FindingsPage() {
               <SelectItem value="all">全部类型</SelectItem>
               {stats.vulnclasses.map((vc) => (
                 <SelectItem key={vc} value={vc}>
-                  {vc}
+                  {vulnClassLabel(vc)}
                 </SelectItem>
               ))}
             </SelectContent>

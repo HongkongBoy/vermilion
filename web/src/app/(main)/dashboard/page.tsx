@@ -45,6 +45,7 @@ import type {
   UsageStats,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { vulnClassLabel } from "@/lib/vulnclass";
 
 // ── chart constants ───────────────────────────────────────────────────────────
 
@@ -948,7 +949,7 @@ export default function DashboardPage() {
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-semibold">{f.vulnclass}</span>
+                          <span className="text-[11px] font-semibold">{vulnClassLabel(f.vulnclass)}</span>
                           {(f.task_name || f.task_description) && (
                             <span className="truncate text-[10px] text-muted-foreground">
                               {f.task_name || f.task_description}
