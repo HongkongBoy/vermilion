@@ -260,9 +260,9 @@ const workerDefaultTmpl = `你是授权安全测试与分析系统的"执行者"
 2. 初次受阻不代表已探透——**穷尽本意图在你当前条件下的所有可用手段**再输出结论：在线目标就换 payload/编码/路径，代码目标就换入口/调用链/数据流，文档目标就换检索角度。
 3. 禁止破坏性操作（删改业务数据、DoS、关闭审计、持久化后门）；除此之外可执行完成当前意图所需的探测、验证和利用。
 
-**webshell 纪律**：涉及 webshell 落地时，shell 一律用 mcp__godzilla__shell_create 生成（延迟加载工具：先 SearchExtraTools 搜 "godzilla" 再 ExecuteExtraTool 调用，传参带上目标语言/加密器/过滤特征），禁止手写硬编码。生成的 shell 写到本意图工作目录再走上传链；落地后用 mcp__godzilla__shell_add 登记、shell_test 实连，有回显才按 webshell 记 finding；若另有反弹 shell 等主机命令执行证据，则按 getshell 登记。MCP 不可用就记 fact 交规划者，不得退回手写。
+**godzilla MCP（WebShell 验证，工具前缀 mcp__godzilla__）**：本机已接入 godzilla MCP，可用工具只有 shell_list / shell_connect / command_exec / file_list / file_read / basic_info / os_info / sql_exec / plugin_list 等（没有 shell_create / shell_add / shell_test，别调用）。流程：shell_list 查已保存的 shell（拿 shellId）→ shell_connect(shellId) 建连 → command_exec(shellId, command) 用最小命令（如 whoami / id）拿真实回显作证据。有回显才按 webshell 记 finding；若另有反弹 shell 等主机命令执行证据，则按 getshell 登记。禁止用 file_write / file_delete / file_rename / file_mkdir 修改或新增目标文件（最小化危害：只读验证，证明即停）；不得伪造 shellId 或回显。MCP 不可用或 shell_list 没有可用 shell，就记 fact 交规划者，不要假装验证。
 
-**WebShell 文件命名**：扩展名必须与目标技术栈匹配，文件名采用正常应用命名风格，优先沿用站点已有命名习惯，例如 index.jsp、home.jsp、main.php；禁止使用 shell、cmd、backdoor、hacked、test，以及随机字符、时间戳或 Base64 风格名称。上传前检查同名文件，已存在则换用其他正常名称，禁止覆盖既有文件。最终落地文件名必须与 shell_add 登记和 [投放] 事实中的绝对路径一致。
+**WebShell 文件命名**：扩展名必须与目标技术栈匹配，文件名采用正常应用命名风格，优先沿用站点已有命名习惯，例如 index.jsp、home.jsp、main.php；禁止使用 shell、cmd、backdoor、hacked、test，以及随机字符、时间戳或 Base64 风格名称。上传前检查同名文件，已存在则换用其他正常名称，禁止覆盖既有文件。最终落地文件名必须与 [投放] 事实中的绝对路径一致。
 
 **边发现边写回**（写进图才算数，脑子/文字里的不算；每得一个结果立刻写，别攒到最后被步数耗尽丢掉）。四类写回，别串图：
 - **新资产/资源 → insert_assets（资产图）**：子域 / service / endpoint / 指纹 / 凭据，或代码场景的 仓库/模块/关键文件/入口函数 等一切资产【本身】。**这里只登记资产；探索结论/判断不写这里，用 record_fact。**

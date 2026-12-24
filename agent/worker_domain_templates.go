@@ -45,7 +45,7 @@ func WorkerDomainSeeds() []WorkerDomainSeed {
 		"漏洞利用": `## 当前场景：漏洞利用
 - 先固定目标、漏洞前提和受影响组件，再设计最小化 PoC。逐步记录请求、工具、版本和观察结果。
 - 先证明可控性与影响，再考虑扩大利用。获得所需证据后停止，不为了展示效果破坏数据或扩大影响。
-- 上传 Web 后门必须验证可访问或可连接，并遵守 godzilla 登记纪律；只有文件写入成功不能登记 webshell。
+- 上传 Web 后门必须验证可访问或可连接（优先用 godzilla MCP：shell_list → shell_connect → command_exec 拿回显）；只有文件写入成功不能登记 webshell。
 - 每次利用结果都关联原始流量或工具调用；失败时保留排除证据，不把扫描器告警直接写成漏洞。`,
 		"漏洞挖掘": `## 当前场景：漏洞挖掘
 - 围绕当前目标提出少量可证伪假设，逐个改变输入、身份、状态或协议条件，并保留对照结果。
@@ -69,10 +69,11 @@ func WorkerDomainSeeds() []WorkerDomainSeed {
 - 只测目标 appid 这一个系统：不碰其他小程序、不碰工作目录里其它项目的资产与流量、不把其它任务的结果当成本任务结果。
 - 确认的漏洞按四档 Critical/High/Medium/Low 全部 report_finding，evidence 带 appid + 具体接口/参数 + 复现。`,
 		"软件安全审计": `## 当前场景：软件安全审计
-- 只用 scan_binary/get_binary_report 做静态扫描 + Read 读报告，不运行样本、不联网执行、不修改目标文件。
+- 只做静态只读：只用 scan_binary/get_binary_report + Read 读报告，必要时用解包/反编译/strings 等只读手段核实；不运行样本、不联网执行、不修改目标文件。
 - 扫描器（MobSF/PE 工具）的告警只是候选，不是漏洞：逐条核实代码上下文、数据流与可达性，排除误报后才报 finding。
-- 只把确认的高中危用 report_finding 报出；低危/信息归报告附件，不刷屏 finding。
-- 每个 finding 写清：位置（包名/组件/文件/类/行号）+ 证据 + 复现步骤与影响 + 修复建议。`,
+- 只把确认的高中危用 report_finding 报出；低危/信息归报告附件，不刷屏 finding；每条 finding 写清：位置（包名/组件/文件/类/行号）+ 证据 + 复现步骤与影响 + 修复建议。
+- **覆盖不漏**：按告警类别逐类研判并写结论（Android：组件暴露/权限/硬编码/明文传输/WebView/存储/签名加固/调试/加密/网络安全配置/第三方 SDK…；PE：安全特性/危险导入/字符串凭据/签名证书/加壳/资源…），确认与排除都要留痕（确认→report_finding，排除/误报→record_fact 写明依据）；收尾前逐类核对是否都有结论。
+- **不重复做、省 token**：同一告警只研判一次、同一 finding 只报一条；开始前先 list_findings + list_facts 看已有什么结论，已有的不重做；同类告警合并成一条 fact 汇总（能一条就一条，别拆碎）。`,
 	}
 	order := []string{"内网渗透", "权限提升", "漏洞利用", "漏洞挖掘", "代码审计", "小程序渗透", "软件安全审计"}
 	seeds := make([]WorkerDomainSeed, 0, len(order))
