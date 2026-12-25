@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/norma/llm"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/llmrec"
-	"github.com/wpsec/ARTEX-local/notify"
+	"norma/llm"
+	"vermilion/db"
+	"vermilion/llmrec"
+	"vermilion/notify"
 )
 
 func TestTaskTokenUsageUnavailablePausesInMemory(t *testing.T) {

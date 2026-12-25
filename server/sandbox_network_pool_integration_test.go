@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/internal/testpg"
-	"github.com/wpsec/ARTEX-local/sandbox"
+	"vermilion/db"
+	"vermilion/internal/testpg"
+	"vermilion/sandbox"
 )
 
 func openSandboxIntegrationDB(t *testing.T) *db.DB {

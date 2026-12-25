@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 func TestTaskHoneypotAuditFilterPaginatesMatchingRecords(t *testing.T) {

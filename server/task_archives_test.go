@@ -15,9 +15,9 @@ import (
 	"syscall"
 	"testing"
 
-	pgdb "github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/runner"
-	"github.com/wpsec/ARTEX-local/traffic"
+	pgdb "vermilion/db"
+	"vermilion/runner"
+	"vermilion/traffic"
 )
 
 func newRemovalFixture(t *testing.T, isolated bool) (*Server, *Task, *taskRunnerLifecycleFake, string) {

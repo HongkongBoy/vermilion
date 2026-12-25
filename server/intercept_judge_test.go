@@ -9,7 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/intercept"
+	"vermilion/intercept"
 )
 
 func TestFallbackJudgeKeepsReviewForUncertainCalls(t *testing.T) {

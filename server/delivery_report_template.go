@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/wpsec/ARTEX-local/agent"
+	"vermilion/agent"
 )
 
 var (

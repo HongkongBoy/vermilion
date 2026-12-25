@@ -14,12 +14,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/honeypotrules"
-	"github.com/wpsec/ARTEX-local/notify"
-	"github.com/wpsec/ARTEX-local/runner"
-	"github.com/wpsec/ARTEX-local/sandbox"
+	"vermilion/agent"
+	"vermilion/db"
+	"vermilion/honeypotrules"
+	"vermilion/notify"
+	"vermilion/runner"
+	"vermilion/sandbox"
 	"golang.org/x/net/http/httpguts"
 )
 

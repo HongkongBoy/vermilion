@@ -18,9 +18,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/runner"
-	"github.com/wpsec/ARTEX-local/sandbox"
+	"vermilion/agent"
+	"vermilion/runner"
+	"vermilion/sandbox"
 )
 
 var budgetDockerImage = flag.String("budget-docker-image", "", "指定本地已有的镜像，同时验收沙箱冻结和完整性异常回收")

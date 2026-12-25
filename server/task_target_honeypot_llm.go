@@ -18,11 +18,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Autumn-27/norma/llm"
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/llmrec"
-	"github.com/wpsec/ARTEX-local/runner"
+	"norma/llm"
+	"vermilion/agent"
+	"vermilion/db"
+	"vermilion/llmrec"
+	"vermilion/runner"
 )
 
 const (

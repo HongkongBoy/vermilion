@@ -20,13 +20,9 @@ import (
 	"strings"
 	"time"
 
-<<<<<<< ours
 	"vermilion/config"
-=======
->>>>>>> theirs
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib" // pgx database/sql driver ("pgx")
-	"github.com/wpsec/ARTEX-local/config"
 )
 
 //go:embed schema.sql
@@ -432,7 +428,6 @@ ON CONFLICT DO NOTHING`, r.kind, r.pattern, r.note); err != nil {
 	return d.SetSetting("asset_intercept_default_rules_v1", "done")
 }
 
-<<<<<<< ours
 // builtinSkillVisibility maps a shipped skill's directory name → the built-in
 // agent keys that should see it by default. The skill FILES themselves live on the
 // filesystem (SkillDir, loaded by norma at runtime); DB only carries this visibility
@@ -446,23 +441,6 @@ var builtinSkillVisibility = map[string][]string{
 	"redteam-cyberspace-attack-surface": {"worker"},
 	"software-security-audit":           {"worker", "pentest"},
 	"web-code-audit":                    {"worker"},
-=======
-// builtinSkillNames lists shipped Skills whose visibility rows are seeded for every
-// Agent. The Skill files live under SkillDir; the database stores only visibility.
-var builtinSkillNames = map[string]struct{}{
-	"api-recon":                                    {},
-	"api-security-testing":                         {},
-	"application-security-testing":                 {},
-	"authorized-pentest-router":                    {},
-	"conducting-internal-network-penetration-test": {},
-	"find-security-vulnerabilities-in-code":        {},
-	"interpret-cyberspace-observations":            {},
-	"owasp-top-10-testing":                         {},
-	"playwright-cli":                               {},
-	"redteam-cyberspace-attack-surface":            {},
-	"scopesentry":                                  {},
-	"web-app-penetration-testing":                  {},
->>>>>>> theirs
 }
 
 // seedBuiltinSkillVisibility grants shipped Skills to every Agent, preserving explicit
@@ -748,4 +726,20 @@ WHERE NOT EXISTS (SELECT 1 FROM intercept_rules WHERE name = $1)`,
 		return fmt.Errorf("rule %q: %w", name, err)
 	}
 	return d.SetSetting("intercept_default_rules_v3", "done")
+}
+
+
+var builtinSkillNames = map[string]struct{}{
+	"api-recon":                                    {},
+	"api-security-testing":                         {},
+	"application-security-testing":                 {},
+	"authorized-pentest-router":                    {},
+	"conducting-internal-network-penetration-test": {},
+	"find-security-vulnerabilities-in-code":        {},
+	"interpret-cyberspace-observations":            {},
+	"owasp-top-10-testing":                         {},
+	"playwright-cli":                               {},
+	"redteam-cyberspace-attack-surface":            {},
+	"scopesentry":                                  {},
+	"web-app-penetration-testing":                  {},
 }

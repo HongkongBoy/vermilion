@@ -5,9 +5,9 @@ import (
 	"iter"
 	"testing"
 
-	"github.com/Autumn-27/norma/llm"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/llmrec"
+	"norma/llm"
+	"vermilion/db"
+	"vermilion/llmrec"
 )
 
 type triggerUsageProvider struct{}

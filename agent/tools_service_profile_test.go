@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/db"
+	"vermilion/runner"
 )
 
 func TestExecuteApprovedServiceRequestAppliesNoSNIProfile(t *testing.T) {

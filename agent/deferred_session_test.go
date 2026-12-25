@@ -9,12 +9,12 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Autumn-27/norma/agentcore"
-	"github.com/Autumn-27/norma/harness"
-	"github.com/Autumn-27/norma/llm"
-	"github.com/Autumn-27/norma/permission"
-	"github.com/Autumn-27/norma/skill"
-	actool "github.com/Autumn-27/norma/tool"
+	"norma/agentcore"
+	"norma/harness"
+	"norma/llm"
+	"norma/permission"
+	"norma/skill"
+	actool "norma/tool"
 )
 
 func TestSkillGatedMCPCallThroughSession(t *testing.T) {

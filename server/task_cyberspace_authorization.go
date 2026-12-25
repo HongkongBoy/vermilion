@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 // ensureTaskCyberspaceAuthorization repairs legacy red-team tasks from their

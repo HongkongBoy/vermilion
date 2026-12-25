@@ -15,10 +15,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/notify"
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/agent"
+	"vermilion/db"
+	"vermilion/notify"
+	"vermilion/runner"
 )
 
 type taskTargetHoneypotReq struct {

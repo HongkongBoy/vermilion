@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/agent"
+	"vermilion/db"
+	"vermilion/runner"
 )
 
 func TestTargetHoneypotFeatureSnapshotKeepsReusableFeaturesWithoutRawEvidence(t *testing.T) {

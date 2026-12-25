@@ -30,21 +30,12 @@ import (
 	"strings"
 	"time"
 
-<<<<<<< ours
 	"vermilion/llmrec"
 	"norma/agentcore"
 	"norma/compaction"
 	"norma/llm"
 	acperm "norma/permission"
 	"norma/transcript"
-=======
-	"github.com/Autumn-27/norma/agentcore"
-	"github.com/Autumn-27/norma/compaction"
-	"github.com/Autumn-27/norma/llm"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Autumn-27/norma/transcript"
-	"github.com/wpsec/ARTEX-local/llmrec"
->>>>>>> theirs
 )
 
 // Config describes the LLM backend resolved from the environment.

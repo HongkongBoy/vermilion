@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/runner"
 )
 
 const (

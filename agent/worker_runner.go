@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/wpsec/ARTEX-local/runner"
+	"norma/permission"
+	actool "norma/tool"
+	"vermilion/runner"
 )
 
 // WorkerCommandRun is the minimum execution contract shared by the current

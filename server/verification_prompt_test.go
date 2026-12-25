@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/agent"
+	"vermilion/db"
 )
 
 func TestVerificationPromptUpgradePreservesCustomizedAgents(t *testing.T) {

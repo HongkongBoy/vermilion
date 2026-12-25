@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 func TestFindingCandidatePinnedTrafficAndMerge(t *testing.T) {

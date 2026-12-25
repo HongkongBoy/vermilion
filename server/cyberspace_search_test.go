@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 type cyberspaceRoundTripFunc func(*http.Request) (*http.Response, error)

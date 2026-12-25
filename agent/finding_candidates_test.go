@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/wpsec/ARTEX-local/db"
+	actool "norma/tool"
+	"vermilion/db"
 )
 
 func TestFindingCandidatePlannerPermissionsAndDecisions(t *testing.T) {

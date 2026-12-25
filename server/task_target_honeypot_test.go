@@ -9,8 +9,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/agent"
+	"vermilion/db"
 )
 
 func TestTargetHoneypotDetectorRiskSignalUsesReviewOnlyObservation(t *testing.T) {

@@ -23,12 +23,8 @@ import (
 	"strconv"
 	"strings"
 
-<<<<<<< ours
 	pgdb "vermilion/db"
-=======
->>>>>>> theirs
 	"github.com/klauspost/compress/zstd"
-	pgdb "github.com/wpsec/ARTEX-local/db"
 )
 
 const (
@@ -151,7 +147,6 @@ func stageTaskArchiveFiles(dataDir string, archiveID int64, taskID string, explo
 		return nil, err
 	}
 	stage.journal = archiveStageJournal{ArchiveID: archiveID, TaskID: taskID}
-<<<<<<< ours
 	paths, err := taskWorkspaceTargets(dataDir, taskID, explorationID)
 	if err != nil {
 		return nil, err
@@ -162,32 +157,6 @@ func stageTaskArchiveFiles(dataDir string, archiveID int64, taskID string, explo
 		rel := "transcripts"
 		if p == taskDir {
 			rel = "tasks"
-=======
-	targets := []archiveFileMove{}
-	workspaceKey := ""
-	if len(workspaceKeys) > 0 {
-		workspaceKey = workspaceKeys[0]
-	}
-	taskDir := taskWorkspaceDir(dataDir, taskID, workspaceKey)
-	if err := cleanupIncompleteTaskArtifacts(taskDir); err != nil {
-		return nil, fmt.Errorf("clean incomplete task artifacts before archive: %w", err)
-	}
-	if _, err := os.Lstat(taskDir); err == nil {
-		targets = append(targets, archiveFileMove{Source: taskDir, Relative: filepath.Join("files", "tasks", taskID)})
-	} else if !os.IsNotExist(err) {
-		return nil, err
-	}
-	transcriptDir := filepath.Join(dataDir, "transcripts")
-	entries, err := os.ReadDir(transcriptDir)
-	if err != nil && !os.IsNotExist(err) {
-		return nil, err
-	}
-	prefix := fmt.Sprintf("exp%d-", explorationID)
-	for _, entry := range entries {
-		name := entry.Name()
-		if !strings.HasPrefix(name, prefix) || (!entry.IsDir() && !strings.HasSuffix(name, ".jsonl")) {
-			continue
->>>>>>> theirs
 		}
 		targets = append(targets, archiveFileMove{Source: p, Relative: filepath.Join("files", rel, filepath.Base(p))})
 	}

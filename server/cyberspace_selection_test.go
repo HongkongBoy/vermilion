@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 func TestCyberspaceTaskProviderSelection(t *testing.T) {

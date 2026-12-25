@@ -15,8 +15,8 @@ import (
 	"time"
 
 	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/db"
+	"vermilion/runner"
 )
 
 func TestValidateProxyURL(t *testing.T) {

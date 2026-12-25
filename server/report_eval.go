@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/norma/llm"
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/tools/report-eval"
+	"norma/llm"
+	"vermilion/agent"
+	"vermilion/tools/report-eval"
 )
 
 const reportEvalMaxTokens = deliveryReportMaxTokens

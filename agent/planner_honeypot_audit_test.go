@@ -8,7 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 const serviceAuditBatchSize = 64

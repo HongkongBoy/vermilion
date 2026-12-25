@@ -743,17 +743,12 @@ func (t *ToolSet) graphOverviewData() map[string]any {
 	if t.as != nil && t.ts != nil && t.taskID > 0 {
 		{
 			m := map[string]any{}
-<<<<<<< ours
 			if scope, total, truncated := t.currentTaskScopeOverview(); total > 0 {
 				m["scope"] = scope
 				m["scope_count"] = total
 				if truncated {
 					m["scope_truncated"] = true
 				}
-=======
-			if scope := t.taskScopeOverview(); len(scope) > 0 {
-				m["scope"] = scope
->>>>>>> theirs
 			}
 			if !t.coverageDisabled {
 				if cov, err := t.as.TaskCoverageWithSources(t.taskID); err == nil {
@@ -1500,19 +1495,11 @@ func (t *ToolSet) nodeDetail() actool.CoreTool {
 // intentItem 是 add_intent / add_review_intent 批量/单条的一条探索方向（公共字段，§2.3）。
 // TargetExecutor 只在送审路径（proposed=true）生效：建议执行器 key → payload.pending_executor。
 type intentItem struct {
-<<<<<<< ours
 	Summary        string            `json:"summary"`
 	AssetIDs       []json.RawMessage `json:"asset_ids"`
 	ParentIDs      []json.RawMessage `json:"parent_ids"`
 	Priority       int               `json:"priority"`
 	TargetExecutor string            `json:"target_executor"`
-=======
-	Summary              string            `json:"summary"`
-	AssetIDs             []json.RawMessage `json:"asset_ids"`
-	ParentIDs            []json.RawMessage `json:"parent_ids"`
-	Priority             int               `json:"priority"`
-	TargetHoneypotRiskID int64             `json:"target_honeypot_risk_id"`
->>>>>>> theirs
 }
 
 // createIntent 是 add_intent / add_review_intent 的公共创建内核（VERMILION 二开·审核流 PR1，§2.3）：
@@ -1610,13 +1597,8 @@ func (t *ToolSet) createIntent(it intentItem, proposed bool, origin string, extr
 		}
 	}
 	payload := map[string]any{"summary": it.Summary}
-<<<<<<< ours
 	for k, v := range extraPayload {
 		payload[k] = v // 调用方白名单字段（pending_executor/replaces/review_reason）
-=======
-	if it.TargetHoneypotRiskID > 0 {
-		payload["target_honeypot_risk_id"] = it.TargetHoneypotRiskID
->>>>>>> theirs
 	}
 	if len(anchors) > 0 {
 		payload["asset_ids"] = anchors
@@ -1667,11 +1649,7 @@ func (t *ToolSet) addOneIntent(it intentItem) (int64, error) {
 }
 
 func (t *ToolSet) addIntent() actool.CoreTool {
-<<<<<<< ours
 	return t.writeExpTool("add_intent", "【直投】生成【探索方向】写入 frontier 并立即可执行（open 状态，worker 可直接领取），不经过人工审核；任务开启意图审核时，需要人工把关的方向请改用 add_review_intent（送审）。连入探索链路。意图是开放的探索方向，不是固定类型——用 summary 一句话自由描述要探索/验证/利用什么。\n"+
-=======
-	return t.writeExpTool("add_intent", "生成【探索方向】写入 frontier，并连入探索链路。意图是开放的探索方向，不是固定类型——用 summary 一句话自由描述要探索/验证/利用什么。planner 可为 graph_overview 中列出的疑似蜜罐端点创建一次受限只读验证，并传对应 target_honeypot_risk_id；avoided_target_honeypots 中的端点已排除，host_wide=true 表示同一主机所有服务都已按跨端口行为证据自动规避，不得规划或重试。\n"+
->>>>>>> theirs
 		"★优先批量：一轮筛出的多个新方向放进 intents 数组一次提交（比逐条调用省往返）。返回 ids 数组，与 intents 等长同序（失败项 id=0，详情见 errors）。单条则省略 intents 直接给顶层 summary。",
 		obj(map[string]any{
 			"intents":                 map[string]any{"type": "array", "description": "【优先用这个】要新增的探索方向数组，按顺序处理。每个元素字段同下方顶层字段（summary/asset_ids/parent_ids/priority/target_honeypot_risk_id）。返回 ids 与本数组等长、同序。", "items": map[string]any{"type": "object"}},
@@ -1871,26 +1849,9 @@ func (t *ToolSet) goalMet() actool.CoreTool {
 // --- worker write tools ---
 
 func (t *ToolSet) addFinding() actool.CoreTool {
-<<<<<<< ours
 	return writeTool("report_finding", "记录确认的漏洞，用 evidence 提供命令输出、日志等可验证证据。任务上下文传当前 intent_id。返回的 finding_id 是独立漏洞记录 ID，finding_node_id 是探索节点 ID（第一行保留该节点编号）。", obj(map[string]any{
 		"vulnclass": str("漏洞类别；按系统提示词的 vulnclass 词表填写实际已验证类型（如 getshell/webshell/rce/file_upload/deserialization/sqli/xss/path_traversal 等）。该值供 Planner 判断后续显式派发，本工具不会自动创建子任务。"), "name": str("漏洞名称"), "severity": str("critical|high|medium|low"), "summary": str("发现摘要"),
 		"intent_id": idp("当前任务的意图 id"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "受影响资产 id"},
-=======
-	description := "提交发现候选供 Planner 审核，用 evidence 提供可复核证据，传当前 intent_id。只返回候选状态，candidate_id 不能用于撰写报告。"
-	if t.requireFindingEndpoint {
-		description += "此任务启用了蜜罐规避：target_endpoint 必须填写实际受影响服务的资产、端口和协议；已规避或隔离的端点不能登记为漏洞，也不能生成报告。"
-	}
-	return writeTool("report_finding", description, obj(map[string]any{
-		"vulnclass": str("漏洞类别"), "name": str("漏洞名称"), "severity": str("critical|high|medium|low"), "summary": str("发现摘要"),
-		"vuln_family":    str("可选：规范化漏洞家族；建议使用 unauthorized_access/default_credentials/rce/file_read/info_disclosure/idor 等稳定值，便于同端点同根因合并"),
-		"root_cause_key": str("可选：同一端点区分不同根因的稳定短键；相同端点、家族和根因的重复上报会合并到主发现"),
-		"intent_id":      idp("当前任务的意图 id"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "受影响资产 id"},
-		"target_endpoint": obj(map[string]any{
-			"asset_id": idp("受影响服务的资产 id，必须包含在 asset_ids 中"),
-			"port":     intp("受影响服务端口"),
-			"scheme":   map[string]any{"type": "string", "enum": []string{"http", "https", "tcp"}, "description": "受影响服务协议"},
-		}, "asset_id", "port", "scheme"),
->>>>>>> theirs
 		"evidence":         str("证据/PoC 文本"),
 		"counterevidence":  map[string]any{"type": "string", "description": "可选：尝试过但未成立的路径、反例或与结论冲突的观察；缺少时不影响登记"},
 		"evidence_quotes":  EvidenceQuotesSchema(),

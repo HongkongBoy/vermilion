@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/wpsec/ARTEX-local/runner"
+	actool "norma/tool"
+	"vermilion/runner"
 )
 
 const (

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/traffic"
+	"vermilion/db"
+	"vermilion/traffic"
 )
 
 func TestTaskReportScopesAssetCounts(t *testing.T) {

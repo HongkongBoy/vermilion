@@ -43,15 +43,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-<<<<<<< ours
 	"vermilion/db"
-=======
-	"github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
->>>>>>> theirs
 	mproxy "github.com/lqqyt2423/go-mitmproxy/proxy"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/runner"
 	_ "modernc.org/sqlite"
 	"norma/permission"
 	actool "norma/tool"
@@ -874,12 +868,7 @@ func (t *Traffic) record(f *mproxy.Flow) {
 	recordedURL := displayRequestURL(f.Request.URL, requestHost(f.Request))
 	host := recordedURL.Hostname()
 	method := f.Request.Method
-<<<<<<< ours
 	tmpl := db.TemplatePath(f.Request.URL.EscapedPath())
-=======
-	tmpl := db.TemplatePath(recordedURL.EscapedPath())
-	n := t.seq.Add(1)
->>>>>>> theirs
 	now := time.Now()
 	id := t.nextExchangeID(now)
 
@@ -947,7 +936,6 @@ VALUES(?,?,?,?,?,?,?)`,
 	}
 }
 
-<<<<<<< ours
 // IngestRequest is one externally captured exchange (e.g. minihunt 抓包回传) to
 // persist into the traffic index, exactly as if the MITM proxy had recorded it.
 type IngestRequest struct {
@@ -1036,32 +1024,6 @@ VALUES(?,?,?,?,?,?,?)`,
 		return "", fmt.Errorf("traffic ingest: commit: %w", err)
 	}
 	return id, nil
-=======
-func requestHost(request *mproxy.Request) string {
-	if request == nil {
-		return ""
-	}
-	if raw := request.Raw(); raw != nil {
-		return raw.Host
-	}
-	return ""
-}
-
-func displayRequestURL(requestURL *url.URL, host string) *url.URL {
-	if requestURL == nil {
-		return &url.URL{}
-	}
-	displayURL := *requestURL
-	if net.ParseIP(displayURL.Hostname()) == nil || strings.TrimSpace(host) == "" {
-		return &displayURL
-	}
-	host = strings.TrimSpace(host)
-	if parsed, err := url.Parse("//" + host); err != nil || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" {
-		return &displayURL
-	}
-	displayURL.Host = host
-	return &displayURL
->>>>>>> theirs
 }
 
 // storedBody is one body after the inline/spill decision: inline is what goes in

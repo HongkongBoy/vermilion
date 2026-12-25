@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"log"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/agent"
+	"vermilion/runner"
 )
 
 const settingSandboxProfile = "sandbox_profile"

@@ -20,8 +20,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/notify"
+	"vermilion/db"
+	"vermilion/notify"
 )
 
 var budgetPGPort = flag.Int("budget-pg-port", 0, "本机临时 PostgreSQL 的回环端口")

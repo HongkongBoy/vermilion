@@ -220,27 +220,10 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 	// llm_record setting. Lightweight usage metering always runs — it powers token
 	// stats and must be complete even for interrupted/failed runs, so it is NOT
 	// gated. Only body serialization + response accumulation are skipped when off.
-<<<<<<< ours
 	ctx, rec := r.recordPrep(ctx, req)
 	recordBodies, start, session := rec.recordBodies, rec.start, rec.session
 	taskID, worker, expID := rec.taskID, rec.worker, rec.expID
 	reqBody, capt := rec.reqBody, rec.capt
-=======
-	recordBodies := r.enabled == nil || r.enabled()
-	start := time.Now()
-	session := transcript.SessionIDFrom(ctx)
-	parsedID, worker := parseSession(session)
-	if ov := workerFrom(ctx); ov != "" {
-		worker = ov
-	}
-	expID := db.ParseExpID(parsedID)
-	taskID := TaskIDFrom(ctx)
-	if taskID == "" {
-		// Backward compatibility for non-task callers. For task calls, the task
-		// runtime always supplies the registry id explicitly.
-		taskID = parsedID
-	}
->>>>>>> theirs
 
 	return func(yield func(llm.StreamEvent, error) bool) {
 		request := req
@@ -334,37 +317,10 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 // Complete implements the atomic completion path while preserving the same
 // usage metering, normalized body recording and raw wire capture as Stream.
 func (r *Recorder) Complete(ctx context.Context, req llm.CompletionRequest) (llm.Message, string, llm.Usage, error) {
-<<<<<<< ours
 	ctx, rec := r.recordPrep(ctx, req)
 	recordBodies, start, session := rec.recordBodies, rec.start, rec.session
 	taskID, worker, expID := rec.taskID, rec.worker, rec.expID
 	reqBody, capt := rec.reqBody, rec.capt
-=======
-	reservationID, release, err := r.admitTask(ctx, &req)
-	if err != nil {
-		return llm.Message{}, "", llm.Usage{}, err
-	}
-	defer release()
-	recordBodies := r.enabled == nil || r.enabled()
-	start := time.Now()
-	session := transcript.SessionIDFrom(ctx)
-	parsedID, worker := parseSession(session)
-	if ov := workerFrom(ctx); ov != "" {
-		worker = ov
-	}
-	expID := db.ParseExpID(parsedID)
-	taskID := TaskIDFrom(ctx)
-	if taskID == "" {
-		taskID = parsedID
-	}
-
-	reqBody := ""
-	var capt *Capture
-	if recordBodies {
-		reqBody = r.serializeRequest(req)
-		ctx, capt = NewCapture(ctx)
-	}
->>>>>>> theirs
 
 	msg, stopReason, usage, err := r.inner.Complete(ctx, req)
 	status := "ok"

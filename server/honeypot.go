@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	pgdb "github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/agent"
+	pgdb "vermilion/db"
+	"vermilion/runner"
 )
 
 var ErrHoneypotAuditUnavailable = errors.New("蜜罐识别与规避事件存储不可用")

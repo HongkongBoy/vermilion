@@ -231,11 +231,7 @@ func get(ctx context.Context, c *http.Client, rawURL string) (io.ReadCloser, err
 	if err := checkURL(req.URL); err != nil {
 		return nil, err
 	}
-<<<<<<< ours
 	req.Header.Set("User-Agent", "vermilion-selfupdate")
-=======
-	req.Header.Set("User-Agent", "artex-selfupdate")
->>>>>>> theirs
 	resp, err := c.Do(req)
 	if err != nil {
 		return nil, err

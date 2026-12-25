@@ -18,11 +18,7 @@ import (
 
 // Repo 是发布源。写死而不是做成配置项：更新源可配等于给任何能改配置的人一条
 // 远程代码执行通道，对一个渗透测试平台来说这个口子开不得。
-<<<<<<< ours
 const Repo = "HongkongBoy/vermilion"
-=======
-const Repo = "wpsec/ARTEX-local"
->>>>>>> theirs
 
 // latestURL 是 GitHub 的"最新正式版"接口。它会自动跳过 prerelease 和 draft。
 const latestURL = "https://api.github.com/repos/" + Repo + "/releases/latest"
@@ -104,11 +100,7 @@ func FetchLatest(ctx context.Context, c *http.Client) (*Release, error) {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-<<<<<<< ours
 	req.Header.Set("User-Agent", "vermilion-selfupdate")
-=======
-	req.Header.Set("User-Agent", "artex-selfupdate")
->>>>>>> theirs
 
 	resp, err := c.Do(req)
 	if err != nil {

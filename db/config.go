@@ -14,11 +14,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-<<<<<<< ours
 	"regexp" // 【二开·P-EXEC·D10】executor_key 格式校验
-=======
 	"strings"
->>>>>>> theirs
 	"time"
 )
 

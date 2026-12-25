@@ -13,18 +13,10 @@ import (
 	"testing"
 	"time"
 
-<<<<<<< ours
 	"vermilion/agent"
 	"vermilion/db"
 	"norma/harness"
 	"norma/llm"
-=======
-	"github.com/Autumn-27/norma/harness"
-	"github.com/Autumn-27/norma/llm"
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
-	runnerpkg "github.com/wpsec/ARTEX-local/runner"
->>>>>>> theirs
 )
 
 type scriptedLLMProvider struct {

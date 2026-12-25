@@ -20,17 +20,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-<<<<<<< ours
 	"vermilion/agent"
 	"vermilion/db"
 	"vermilion/intercept"
 	"vermilion/sidequestion"
-=======
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/intercept"
-	"github.com/wpsec/ARTEX-local/llmrec"
->>>>>>> theirs
 )
 
 const (
@@ -665,42 +658,18 @@ func (s *Server) runConversation(parent context.Context, c *db.Conversation, msg
 	if len(userMessage) == 1 {
 		ctx = intercept.WithReviewContext(ctx, "", intercept.ReviewBackground{Source: intercept.BackgroundUserMessage, Text: userMessage[0]})
 	}
-<<<<<<< ours
 	go s.runConversationTurn(ctx, cancel, c, msg, busyKey, 0)
-=======
-	if !s.goBackground(func() {
-		if finish != nil {
-			defer finish()
-		}
-		s.runConversationTurn(ctx, cancel, c, msg, busyKey)
-	}) {
-		cancel(agent.AbortShutdown)
-		s.chatMu.Lock()
-		delete(s.chatBusy, busyKey)
-		delete(s.chatCancel, busyKey)
-		s.chatMu.Unlock()
-		if finish != nil {
-			finish()
-		}
-	}
->>>>>>> theirs
 }
 
 // runConversationSync runs ONE agent turn on a conversation and BLOCKS until the
 // run ends (clearing busyKey). runConversation wraps it in a goroutine for the
 // fire-and-forget chat path; the P3 trigger queue calls it directly so it can wait
 // for completion before starting the next queued fire for the same agent.
-<<<<<<< ours
 // taskID>0 marks a trigger run: the turn's tools then resolve against that task's
 // exploration graph (record_fact & friends become usable for custom agents).
 func (s *Server) runConversationSync(c *db.Conversation, msg, busyKey string, taskID int64) {
 	ctx, cancel := s.conversationRunContext(c.ID, busyKey)
 	s.runConversationTurn(ctx, cancel, c, msg, busyKey, taskID)
-=======
-func (s *Server) runConversationSync(parent context.Context, c *db.Conversation, msg, busyKey string) {
-	ctx, cancel := s.conversationRunContext(parent, c.ID, busyKey)
-	s.runConversationTurn(ctx, cancel, c, msg, busyKey)
->>>>>>> theirs
 }
 
 // Register cancellation before returning 202, so an immediate stop/delete cannot
@@ -853,7 +822,6 @@ func (s *Server) readTriggerBehavior(agentKey string) triggerBehavior {
 	return b
 }
 
-<<<<<<< ours
 // StartTriggeredRun enqueues a P3 trigger fire for agentKey and pumps the queue. The
 // agent's策略 decides concurrency + merge: serial → run one at a time (optionally
 // merging by task / all / none); parallel → run each fire in its own concurrent
@@ -865,103 +833,6 @@ func (s *Server) StartTriggeredRun(agentKey, title, message string, taskID int64
 
 func (s *Server) startTriggeredRun(agentKey, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string, invocations []findingInvocationRef) bool {
 	if s.m.pg == nil || s.chatAgentRef() == nil {
-=======
-// StartTriggeredRun enqueues an internal fire that has no durable dispatch id.
-// Scheduler-originated fires use StartTriggeredDispatchRun below so their database
-// acknowledgement happens together with durable conversation creation.
-func (s *Server) StartTriggeredRun(agentKey, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string) bool {
-	return s.startTriggeredRun(triggeredRun{agentKey: agentKey, title: title, message: message, taskID: taskID, taskDesc: taskDesc, taskGoal: taskGoal, mergeable: mergeable})
-}
-
-// Recovery completion belongs to one evidence lease and must never be merged.
-func (s *Server) reportRecoveryRun(recovery *db.FindingReportRecovery, trigger *db.AgentTrigger) triggeredRun {
-	result := fmt.Sprintf("finding recorded: %d\n{\"finding_id\":\"%d\",\"finding_node_id\":\"%d\"}",
-		recovery.NodeID, recovery.FindingID, recovery.NodeID)
-	message := trigger.ToolCallMessage +
-		"\n\n【报告恢复】以下漏洞记录已保存，但详细报告和交付报告尚未同时完成。请勿再次调用 report_finding；重新读取该任务的漏洞证据、执行过程和流量版本，再按报告流程一次保存两份报告。" +
-		"\n\n【恢复记录】\n工具: report_finding\n工具输出（根据已保存记录恢复）: " + result
-	return triggeredRun{
-		agentKey:  trigger.AgentKey,
-		title:     fmt.Sprintf("报告恢复 · task#%d · finding#%d", recovery.TaskID, recovery.FindingID),
-		message:   message,
-		taskID:    recovery.TaskID,
-		taskDesc:  recovery.TaskDescription,
-		taskGoal:  recovery.TaskGoal,
-		mergeable: false,
-		afterRun: func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			outcome, err := s.m.pg.FinishFindingReportRecovery(ctx, *recovery)
-			if err != nil {
-				log.Printf("[reporter] 完成报告恢复 task=%d finding=%d 失败: %v", recovery.TaskID, recovery.FindingID, err)
-				return
-			}
-			if outcome.Ignored || outcome.State != "failed" {
-				return
-			}
-			log.Printf("[reporter] 报告恢复已达重试上限 task=%d finding=%d", recovery.TaskID, recovery.FindingID)
-		},
-	}
-}
-
-func (s *Server) StartTriggeredDispatchRun(dispatch *db.TriggerDispatch) bool {
-	if dispatch == nil {
-		return false
-	}
-	return s.startTriggeredRun(triggeredRun{
-		agentKey: dispatch.AgentKey, title: dispatch.Title, message: dispatch.Message,
-		taskID: dispatch.TaskID, taskDesc: dispatch.TaskDesc, taskGoal: dispatch.TaskGoal,
-		mergeable: dispatch.Mergeable, dispatchIDs: []int64{dispatch.ID},
-	})
-}
-
-// Only the manual report endpoint queues a recovery callback. Scheduled recovery
-// takes an idle slot directly, with the same pause fence as a fresh trigger.
-func (item triggeredRun) automaticReport() bool {
-	if item.taskID <= 0 {
-		return false
-	}
-	if strings.EqualFold(item.agentKey, "judge") {
-		return true
-	}
-	return strings.EqualFold(item.agentKey, "reporter") &&
-		(item.afterRun == nil || item.mergeable || len(item.dispatchIDs) != 0)
-}
-
-func (s *Server) reportPaused(taskID int64) bool {
-	key := strconv.FormatInt(taskID, 10)
-	task, ok := s.m.Task(key)
-	if !ok || s.engine == nil || s.engine.IsPaused(key) {
-		return true
-	}
-	state := task.lifecycleSnapshot()
-	return state.Paused || state.Queued || db.IsTaskStopState(state.Status)
-}
-
-// A dispatch that has not created a conversation remains durable until its
-// lease expires. Only the local queue is discarded on pause.
-func (s *Server) startTriggeredRun(item triggeredRun) bool {
-	return s.enqueueTrigger(item, nil)
-}
-
-func (s *Server) enqueueTrigger(item triggeredRun, manual *db.FindingReportRecovery) bool {
-	if s.m == nil || s.m.pg == nil || s.ctx == nil || s.ctx.Err() != nil {
-		return false
-	}
-	// Only a manual lease may enter the shared queue with a completion hook.
-	if (manual != nil) != (item.afterRun != nil) {
-		return false
-	}
-	agentKey := item.agentKey
-	var parent context.Context
-	if item.automaticReport() {
-		if s.reportPaused(item.taskID) {
-			return false
-		}
-		parent = s.engine.execContextFor(s.ctx, strconv.FormatInt(item.taskID, 10))
-	}
-	if s.chatAgentForAgent(agentKey, nil) == nil {
->>>>>>> theirs
 		return false
 	}
 	cfg := s.readTriggerBehavior(agentKey) // DB read BEFORE the lock (never under queueMu)
@@ -993,17 +864,12 @@ func (s *Server) enqueueTrigger(item triggeredRun, manual *db.FindingReportRecov
 		cfg.reportParents[item.taskID] = parent
 	}
 	s.triggerCfg[agentKey] = cfg
-<<<<<<< ours
 	s.triggerQ[agentKey] = append(s.triggerQ[agentKey], triggeredRun{agentKey: agentKey, title: title, message: message, taskID: taskID, taskDesc: taskDesc, taskGoal: taskGoal, mergeable: mergeable, invocations: invocations})
 	// 【二开·P-LOG·O3】INFO 记触发入队（排障：触发器收到没有、排队还是立即跑）。
 	log.Printf("[trigger] 触发入队：agent %s task#%d（%s，队列 %d 条）", agentKey, taskID, firstLine(title, 40), len(s.triggerQ[agentKey]))
 	s.pumpLocked(agentKey)
 	s.queueMu.Unlock()
 	return true
-=======
-	s.triggerQ[agentKey] = append(s.triggerQ[agentKey], item)
-	return s.pumpLocked(agentKey)
->>>>>>> theirs
 }
 
 // pumpLocked launches queued fires for one agent up to its concurrency limit, then
@@ -1170,11 +1036,7 @@ func mergeTriggeredRuns(items []triggeredRun) triggeredRun {
 		message:     b.String(),
 		taskID:      first.taskID,
 		mergeable:   true,
-<<<<<<< ours
 		invocations: invocations,
-=======
-		dispatchIDs: dispatchIDs,
->>>>>>> theirs
 		// taskDesc/taskGoal left empty: header already embedded above.
 	}
 }
@@ -1220,14 +1082,9 @@ func mergeAllRuns(items []triggeredRun) triggeredRun {
 		title:       fmt.Sprintf("合并触发 · 全部 · %d 条", len(items)),
 		message:     b.String(),
 		taskID:      first.taskID,
-<<<<<<< ours
 		taskIDs:     order,
 		mergeable:   true,
 		invocations: invocations,
-=======
-		mergeable:   true,
-		dispatchIDs: dispatchIDs,
->>>>>>> theirs
 		// taskDesc/taskGoal left empty: per-task headers already embedded above.
 	}
 }
@@ -1241,7 +1098,6 @@ func (s *Server) runTriggeredRun(execution context.Context, item triggeredRun) {
 			log.Printf("[trigger] run for %s panicked: %v", item.agentKey, r)
 		}
 	}()
-<<<<<<< ours
 	// 【二开·P-LOG·O3】INFO 记会话启动（排障：触发器起来了没有）。
 	log.Printf("[trigger] 触发自定义 agent 启动：%s task#%d（%s）", item.agentKey, item.taskID, firstLine(item.title, 40))
 	pg := s.m.pg
@@ -1263,20 +1119,6 @@ func (s *Server) runTriggeredRun(execution context.Context, item triggeredRun) {
 			log.Printf("[finding-dispatch] backfill conversation failed: agent=%s finding=%d conversation=%d err=%v", in.agentKey, in.findingID, c.ID, err)
 		}
 	}
-=======
-	if s.ctx.Err() != nil {
-		return
-	}
-	ctx, finish, ok := s.registerTaskBoundRun(s.ctx, item.taskID, execution)
-	if !ok {
-		return
-	}
-	defer finish()
-	if ctx.Err() != nil {
-		return
-	}
-	ctx = triggeredRunContext(ctx, item)
->>>>>>> theirs
 	msg := finalTriggerMessage(item) // prepend the task-context header for single (non-merged) fires
 	pg := s.m.pg
 	var c *db.Conversation
@@ -1311,27 +1153,7 @@ func (s *Server) runTriggeredRun(execution context.Context, item triggeredRun) {
 	}
 	s.chatBusy[busyKey] = true
 	s.chatMu.Unlock()
-<<<<<<< ours
 	s.runConversationSync(c, msg, busyKey, item.taskID)
-=======
-	s.runConversationSync(ctx, c, msg, busyKey)
-}
-
-// triggeredRunContext attributes LLM usage of a task-triggered conversation to
-// the owning task and agent lane. The conv-<id> session id alone carries neither,
-// so without this context the calls bypass the task token limit.
-func triggeredRunContext(ctx context.Context, item triggeredRun) context.Context {
-	if item.taskID > 0 {
-		ctx = llmrec.WithTaskID(ctx, strconv.FormatInt(item.taskID, 10))
-		// Keep task ownership visible to task-scoped tool checks after Chat
-		// preserves incoming RunInfo and adds only its session id.
-		ctx = agent.WithRunInfo(ctx, agent.RunInfo{TaskID: item.taskID})
-	}
-	if key := strings.TrimSpace(item.agentKey); key != "" {
-		ctx = llmrec.WithWorker(ctx, key)
-	}
-	return ctx
->>>>>>> theirs
 }
 
 // firstLine returns a single-line, length-capped preview (shared with summaries).

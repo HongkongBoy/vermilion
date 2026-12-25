@@ -15,15 +15,8 @@ import (
 	"testing"
 	"time"
 
-<<<<<<< ours
 	"vermilion/db"
 	"vermilion/notify"
-=======
-	"github.com/Autumn-27/norma/llm"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/llmrec"
-	"github.com/wpsec/ARTEX-local/notify"
->>>>>>> theirs
 )
 
 // 本文件覆盖推送功能的端到端行为：漏洞落库 → 事件 → 分派 → 真发 HTTP。
@@ -1073,15 +1066,9 @@ func TestNotifyDeepLinkUsesPublicBaseURL(t *testing.T) {
 	if body["msgtype"] != "markdown" {
 		t.Fatalf("钉钉渠道应使用 Markdown，得到 msgtype=%v", body["msgtype"])
 	}
-<<<<<<< ours
 	want := fmt.Sprintf("https://vermilion.example.com/function/findings/detail?id=%d", finding)
 	if card["singleURL"] != want {
 		t.Fatalf("回链不对\n期望 %s\n得到 %v", want, card["singleURL"])
-=======
-	want := fmt.Sprintf("https://artex.example.com/function/findings/detail?id=%d", finding)
-	if text := markdownText(t, body); !strings.Contains(text, want) {
-		t.Fatalf("详情回链不在 Markdown 正文中\n期望包含 %s\n得到 %s", want, text)
->>>>>>> theirs
 	}
 }
 

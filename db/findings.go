@@ -30,7 +30,6 @@ type DBFinding struct {
 	EvidenceQuotes        []FindingEvidenceQuote
 	HoneypotSuspected     bool
 
-<<<<<<< ours
 	ID              int64
 	TaskID          *int64
 	NodeID          *int64
@@ -46,25 +45,6 @@ type DBFinding struct {
 	CreatedAt       time.Time
 	TaskDescription string // populated via LEFT JOIN on tasks
 	TaskName        string // populated via LEFT JOIN on tasks
-=======
-	ID                  int64
-	TaskID              *int64
-	NodeID              *int64
-	VulnClass           string
-	Name                string // 漏洞名称(可读标题);为空时前端回退展示 VulnClass
-	Severity            string
-	Summary             string
-	Evidence            string
-	Worker              string
-	AssetIDs            []int64
-	Status              string
-	Report              string // 详细报告(Markdown);仅 GetFinding 填充,列表查询不带
-	EvidenceCheckStatus string
-	EvidenceCheckNote   string
-	Counterevidence     string
-	CreatedAt           time.Time
-	TaskDescription     string // populated via LEFT JOIN on tasks
->>>>>>> theirs
 }
 
 // Finding triage states (findings.status).
@@ -135,12 +115,7 @@ func (d *DB) AddFinding(taskID, nodeID int64, vulnclass, name, severity, summary
 // list query selects, so scanFinding stays in sync across callers.
 const findingSelectCols = `f.id, f.task_id, f.node_id, f.vulnclass, COALESCE(f.name, ''), f.severity, f.summary,
 	       f.evidence, f.worker, f.asset_ids, COALESCE(f.status, 'pending'), f.created_at,
-<<<<<<< ours
 	       COALESCE(t.description, '') AS task_description, COALESCE(t.name, '') AS task_name, f.evidence_version, f.report_evidence_version,
-=======
-	       COALESCE(t.description, '') AS task_description, f.evidence_version, f.report_evidence_version,
-	       f.evidence_check_status, f.evidence_check_note, f.evidence_quotes, f.counterevidence,
->>>>>>> theirs
  (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=f.id)`
 
 // scanFindings materializes rows selected via findingSelectCols.
@@ -154,13 +129,7 @@ func scanFindings(rows interface {
 		f := &DBFinding{}
 		var aidsJSON, quotesJSON string
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
-<<<<<<< ours
 			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt, &f.TaskDescription, &f.TaskName, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount); err != nil {
-=======
-			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt, &f.TaskDescription,
-			&f.EvidenceVersion, &f.ReportEvidenceVersion, &f.EvidenceCheckStatus, &f.EvidenceCheckNote,
-			&quotesJSON, &f.Counterevidence, &f.TrafficCount); err != nil {
->>>>>>> theirs
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &f.AssetIDs)
@@ -557,12 +526,7 @@ func (d *DB) ListFindingsForExport(f FindingFilter, ids []int64) ([]*DBFinding, 
 		var aidsJSON, quotesJSON string
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
 			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt,
-<<<<<<< ours
 			&f.TaskDescription, &f.TaskName, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Report); err != nil {
-=======
-			&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.EvidenceCheckStatus, &f.EvidenceCheckNote,
-			&quotesJSON, &f.Counterevidence, &f.TrafficCount, &f.Report); err != nil {
->>>>>>> theirs
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &f.AssetIDs)
@@ -691,12 +655,7 @@ func (d *DB) GetFinding(id int64) (*DBFinding, error) {
 		WHERE f.id = $1`, id).Scan(
 		&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
 		&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt,
-<<<<<<< ours
 		&f.TaskDescription, &f.TaskName, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Report)
-=======
-		&f.TaskDescription, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.EvidenceCheckStatus, &f.EvidenceCheckNote,
-		&quotesJSON, &f.Counterevidence, &f.TrafficCount, &f.Report)
->>>>>>> theirs
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}

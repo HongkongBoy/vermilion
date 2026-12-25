@@ -54,22 +54,14 @@ func newLLMHealthRegistry(pg *db.DB, background func(func()) bool) *llmpool.Regi
 			t := st.OpenUntil
 			h.OpenUntil = &t
 		}
-<<<<<<< ours
 		enqueue(func() {
-=======
-		background(func() {
->>>>>>> theirs
 			if err := pg.SaveLLMHealth(h); err != nil {
 				log.Printf("[llmpool] 熔断状态落库失败: %v", err)
 			}
 		})
 	}
 	forget := func(id int64) {
-<<<<<<< ours
 		enqueue(func() { _ = pg.ClearLLMHealth(id) })
-=======
-		background(func() { _ = pg.ClearLLMHealth(id) })
->>>>>>> theirs
 	}
 	reg := llmpool.NewRegistry(persist, forget)
 	// Restore only windows that haven't expired (LoadLLMHealth filters), so a

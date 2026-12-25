@@ -99,70 +99,7 @@ func newJWTKey() ([]byte, error) {
 	return buf, nil
 }
 
-<<<<<<< ours
 // signJWT issues a 7-day HS256 token for user VERMILION.
-=======
-func persistJWTKey(path string, key []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".jwt-key-*")
-	if err != nil {
-		return fmt.Errorf("create temporary jwt key: %w", err)
-	}
-	tmpPath := tmp.Name()
-	closed := false
-	defer func() {
-		if !closed {
-			if err := tmp.Close(); err != nil {
-				log.Printf("[auth] 临时 JWT key 关闭失败: %v", err)
-			}
-		}
-		if err := os.Remove(tmpPath); err != nil && !os.IsNotExist(err) {
-			log.Printf("[auth] 临时 JWT key 清理失败: %v", err)
-		}
-	}()
-	if err := tmp.Chmod(0o600); err != nil {
-		return fmt.Errorf("set temporary jwt key permissions: %w", err)
-	}
-	if _, err := tmp.Write(key); err != nil {
-		return fmt.Errorf("write temporary jwt key: %w", err)
-	}
-	if err := tmp.Sync(); err != nil {
-		return fmt.Errorf("sync temporary jwt key: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("close temporary jwt key: %w", err)
-	}
-	closed = true
-	if err := os.Rename(tmpPath, path); err != nil {
-		return fmt.Errorf("replace jwt key: %w", err)
-	}
-	return nil
-}
-
-func (s *Server) jwtKeySnapshot() []byte {
-	s.jwtKeyMu.RLock()
-	defer s.jwtKeyMu.RUnlock()
-	return s.jwtKey
-}
-
-func (s *Server) rotateJWTKey() error {
-	if s.jwtKeyPath == "" {
-		return fmt.Errorf("jwt key path is unavailable")
-	}
-	key, err := newJWTKey()
-	if err != nil {
-		return err
-	}
-	s.jwtKeyMu.Lock()
-	defer s.jwtKeyMu.Unlock()
-	if err := persistJWTKey(s.jwtKeyPath, key); err != nil {
-		return err
-	}
-	s.jwtKey = key
-	return nil
-}
-
-// signJWT issues a 7-day HS256 token for user ARTEX.
->>>>>>> theirs
 func signJWT(key []byte) (string, error) {
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
 		Subject:   "admin",
@@ -188,20 +125,7 @@ func extractToken(r *http.Request) string {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimPrefix(h, "Bearer ")
 	}
-<<<<<<< ours
 	if c, err := r.Cookie("vermilion_token"); err == nil && c.Value != "" {
-=======
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		return ""
-	}
-	if sseQueryTokenPath(r.URL.Path) {
-		// Browsers send same-host cookies across ports, so the SSE token must identify its source instance.
-		if token := r.URL.Query().Get("token"); token != "" {
-			return token
-		}
-	}
-	if c, err := r.Cookie(authCookieName(r.Host)); err == nil && c.Value != "" {
->>>>>>> theirs
 		return c.Value
 	}
 	return ""
@@ -233,11 +157,7 @@ func sseQueryTokenPath(path string) bool {
 func (s *Server) requireAuth(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-<<<<<<< ours
 		if strings.HasPrefix(p, "/api/auth/") || p == "/api/health" || p == "/api/traffic/ingest" {
-=======
-		if strings.HasPrefix(p, "/api/auth/") || p == "/api/health" || sandboxEgressPolicyRoute(p) {
->>>>>>> theirs
 			h.ServeHTTP(w, r)
 			return
 		}

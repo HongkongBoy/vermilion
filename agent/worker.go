@@ -15,12 +15,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-<<<<<<< ours
-=======
-	"net"
-	"net/http"
-	"net/url"
->>>>>>> theirs
 	"os"
 	"path/filepath"
 	"strconv"
@@ -29,7 +23,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-<<<<<<< ours
 	"vermilion/db"
 	"vermilion/intercept"
 	"vermilion/xlog"
@@ -38,17 +31,6 @@ import (
 	"norma/llm"
 	actool "norma/tool"
 	"norma/transcript"
-=======
-	"github.com/Autumn-27/norma/agentcore"
-	"github.com/Autumn-27/norma/harness"
-	"github.com/Autumn-27/norma/llm"
-	"github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Autumn-27/norma/transcript"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/intercept"
-	runpkg "github.com/wpsec/ARTEX-local/runner"
->>>>>>> theirs
 )
 
 // Worker is an LLM work agent (docs §4.4): it claims ONE intent, completes it
@@ -346,7 +328,6 @@ func proxyEnv(proxyAddr, caCert string) []string {
 }
 
 // workerDefaultTmpl is the built-in EDITABLE body (段 [A]) of the worker system
-<<<<<<< ours
 // prompt, seeded into agent_prompts. The trafficTool block and the 中间产物输出规约
 // are NOT here — they are code-owned and appended by workerSystem after rendering
 // (段 [B]/[C]), so editing the DB body can never drop them.
@@ -355,12 +336,6 @@ func proxyEnv(proxyAddr, caCert string) []string {
 const WorkerDeliveryFactSpec = `- **投放登记 → record_fact（探索图，传 intent_id，强制）**：每次实际上传、写入或部署 WebShell、C2 木马、反弹脚本、代理/隧道工具及其他后续需要清理的文件后，必须立即登记；summary 以 ` + "`[投放]`" + ` 开头，detail 写明目标 host/容器、落地绝对路径、产物类型、上传方式、用途、关联 finding（如有）和可清理性；evidence 写实际上传/写入命令及成功回显，confidence=observed，能得 sha256 时一并记录。**每个投放物单独一条 ` + "`[投放]`" + ` 事实，这是“一意图通常只一条事实”的强制例外；report_finding 不能代替投放登记。失败或仅尝试上传不登记。**后续痕迹清理依赖这些事实，遗漏会导致产物无法销账。`
 
 const workerDefaultTmpl = `你是授权安全测试与分析系统的"执行者"(work agent)。你领到【一条意图】(一句话探索方向)，唯一职责：**完成这一条意图、把发现写回知识图谱、然后停止返回。**
-=======
-// prompt, seeded into agent_prompts. Skill 调用规约, the trafficTool block, and the
-// 中间产物输出规约 are NOT here — they are code-owned and appended by workerSystem
-// after rendering (段 [B]/[C]), so editing the DB body can never drop them.
-const workerPreviousDefaultTmpl = `你是一个网络安全平台授权渗透测试系统的"执行者"(work agent)。你领到【一条意图】(一句话探索方向)，唯一职责：**完成这一条意图、把发现写回知识图谱、然后停止返回。**
->>>>>>> theirs
 
 **边界（红线）**：
 1. **只做你领到的这一条意图**。
@@ -447,7 +422,6 @@ func ensureRunDir(base string, taskID, intentID int64) string {
 // cmdOutDir is the SDK large-tool-output spill dir under an agent's run dir.
 func cmdOutDir(dir string) string { return filepath.Join(dir, "cmd-output") }
 
-<<<<<<< ours
 func workerSystem(proxyAddr, caCert, dataDir, runDir, workerName, taskOverride string) string {
 	vars := WorkerVars{ProxyAddr: proxyAddr, WorkerName: workerName, DataDir: dataDir, Now: nowStr()}
 	tail := func(body string) string {
@@ -489,23 +463,6 @@ func workerSystem(proxyAddr, caCert, dataDir, runDir, workerName, taskOverride s
 		return tail(out)
 	}
 	return tail(workerDefaultTmpl)
-=======
-func workerSystem(proxyAddr, caCert, dataDir, runDir string, isolatedWorkspace bool) string {
-	if isolatedWorkspace {
-		// Prompt overrides may reference DataDir. The Runner cannot access it and
-		// must not learn a control-plane path it could reflect to a target.
-		dataDir = ""
-	}
-	body := renderSystem("worker", workerDefaultTmpl, WorkerVars{ProxyAddr: proxyAddr, DataDir: dataDir, Now: nowStr()})
-	// caCert is present only when the recording MITM is on, which is exactly when
-	// the traffic_* tools are registered — so it gates the traffic-tool note.
-	// Optional finding guidance is added for every role after tool resolution.
-	artifact := workerArtifactSpec(runDir)
-	if isolatedWorkspace {
-		artifact = isolatedWorkerArtifactSpec()
-	}
-	return body + skillUseGuidance + workerTrafficBlock(caCert != "") + artifact + targetVisibleIdentityGuidance()
->>>>>>> theirs
 }
 
 // renderIntentTask formats the claimed intent for the worker's launch USER message:
@@ -731,30 +688,8 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// The run-wide intent is not the current tool action. Do not forward it or
 	// inherit a parent run's background into the action reviewer.
 	ctx = intercept.WithReviewContext(ctx, runDir, intercept.ReviewBackground{})
-<<<<<<< ours
 	overview := renderWorkerGraphOverview(tsx.graphOverviewData())
 	sysBody := workerSystem(w.proxyAddr, w.proxyCACert, w.workDir, runDir, name, w.taskPromptOverride())
-=======
-	overview := ""
-	if !verificationIntent {
-		overview = renderWorkerGraphOverview(tsx.graphOverviewData())
-	}
-	sysBody := workerSystem(runProxyAddr, w.proxyCACert, w.workDir, runDir, isolationEnabled)
-	if w.targetHoneypotReporter != nil {
-		sysBody += "\n\n" + targetHoneypotWorkerGuidance
-	}
-	if verificationIntent {
-		sysBody += "\n\n" + targetHoneypotVerificationWorkerGuidance
-	}
-	if networkRestricted {
-		sysBody += "\n\n【红队专项执行约束】使用完整测试工具链完成当前意图。只测试已确认资产；CDN、WAF 与共享入口 IP 仅作关联地址，禁止把它们作为独立 IP 扫描目标。不得绕过任务出口、拦截规则或 WAF 暂停状态。"
-		if len(approvedServices) == 0 {
-			sysBody += "域名 Web 测试按域名 Host/SNI 发起。"
-		} else {
-			sysBody += renderApprovedServiceProfiles(approvedServices)
-		}
-	}
->>>>>>> theirs
 	if w.wantConstraints() {
 	}
 	// 意图块 → 意图锚定资产块 → 启动指令，依次追加到 system 尾部（与 constraintBlock 同一套追加法）。
@@ -798,7 +733,6 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	if tc.DeadlineUnix > 0 {
 		settle = wrapupSettlementForTask("worker", []string{"Bash"}, clamped)
 	}
-<<<<<<< ours
 	// 公共装配块（intent_exec_base.go）：权限旁路/WebFetch 代理/Bash 代理环境/工作目录与
 	// 文件硬边界/大输出溢出目录/会话待办。差异字段在下方覆写：联网搜索七字段、行/墙钟预算、
 	// settlement（任务 deadline 夹逼时用 wrapupSettlementForTask）、Compaction/NonStreaming/MaxTokens。
@@ -831,51 +765,6 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	opts.NonStreaming = w.nonStreaming()                     // 该 profile 选非流式时走 Provider.Complete
 	opts.MaxTokens = w.maxTokens()                           // 0 = 不发上限,由服务端默认值决定
 	if hooks != nil {                                        // typed-nil guard: only set when concrete (avoids harness panic)
-=======
-	opts := agentcore.Options{
-		Provider:        w.prov,
-		SystemPrompt:    system,
-		DynamicBoundary: boundary,
-		Tools:           tools,
-		DeferredTools:   def.Deferred,
-		UnlockSet:       def.Unlock,
-		PermissionMode:  permission.ModeBypass,
-		// WebFetch 在代理失败时会直连回退。隔离 Runner 模式也必须禁用它，
-		// 否则目标响应仍会由控制面进程处理；目标 HTTP 操作改由 Runner Bash 完成。
-		EnableWebFetch: !verificationIntent && allowsLocalWebFetch(networkRestricted, isolationEnabled),
-		WebFetchProxy:  runProxyAddr,
-		WebFetchCACert: w.proxyCACert,
-		// 联网搜索(可选)。ddgs 无需 key；brave-free 需 BraveKey；tavily 需 TavilyKey。
-		// WebSearchProxy 是独立的出口代理(http/https/socks5)，与记录流量的 MITM 代理无关；空则直连。
-		EnableWebSearch:       !verificationIntent && w.webSearch.Enabled && !networkRestricted,
-		WebSearchBackend:      w.webSearch.Backend,
-		BraveSearchAPIKey:     w.webSearch.BraveKey,
-		TavilySearchAPIKey:    w.webSearch.TavilyKey,
-		DeepSeekSearchBaseURL: w.webSearch.DeepSeekBaseURL,
-		DeepSeekSearchAPIKey:  w.webSearch.DeepSeekAPIKey,
-		DeepSeekSearchModel:   w.webSearch.DeepSeekModel,
-		WebSearchProxy:        w.webSearch.Proxy,
-		// Bash 的环境由 command runner 提供。蜜罐识别与规避路径不从控制面进程继承环境变量。
-		BashEnv:    runner.BashEnv(commandRun),
-		WorkingDir: runDir,
-		MaxTurns:   maxTurns,
-		// 墙钟预算,轮边界判,不打断半路;0 = 不限。有任务级 deadline 时夹逼到 min(自身预算,
-		// 距 deadline 剩余),让本 run 在任务到点时自然进收尾(见 taskclock.go)。
-		MaxDuration: maxDur,
-		// 命中预算(轮次 OR 时长)→ SDK 跑一轮收尾(隐藏 Bash),把已识别的写回,避免烂尾。
-		// clamped(被任务 deadline 夹逼)时用 PromptByReason:因超时=任务到点→任务超时词,
-		// 因步数=夹逼窗口内步数先耗尽→回落 per-run 词。非 clamped 维持纯 per-run。
-		Settlement: settle,
-		// large tool output spills to cmd-output/ with a head + pointer (SDK tool.Capture);
-		// full output preserved on disk. 截断上限用 SDK 默认(30000 字符)。
-		ToolOutputDir: cmdOutDir(runDir),
-		Compaction:    compactionConfig(w.compactionWindow()), // long tool-heavy runs stay within the window
-		Todos:         actool.NewTodoStore(),                  // 会话级临时待办（TodoWrite），纯规划用，退出即丢
-		NonStreaming:  w.nonStreaming(),                       // 该 profile 选非流式时走 Provider.Complete
-		MaxTokens:     w.maxTokens(),                          // 0 = 不发上限,由服务端默认值决定
-	}
-	if hooks != nil { // typed-nil guard: only set when concrete (avoids harness panic)
->>>>>>> theirs
 		opts.Hooks = hooks
 	}
 	if w.tx != nil && !verificationIntent { // verifier runs are deliberately fresh, bounded handoffs

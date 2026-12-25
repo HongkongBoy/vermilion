@@ -19,13 +19,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/config"
-	"github.com/wpsec/ARTEX-local/runner"
-	"github.com/wpsec/ARTEX-local/sandbox"
-	"github.com/wpsec/ARTEX-local/selfupdate"
-	"github.com/wpsec/ARTEX-local/server"
-	"github.com/wpsec/ARTEX-local/transporttls"
+	"vermilion/agent"
+	"vermilion/config"
+	"vermilion/runner"
+	"vermilion/sandbox"
+	"vermilion/selfupdate"
+	"vermilion/server"
+	"vermilion/transporttls"
 )
 
 // version is the build version, injected at release time via

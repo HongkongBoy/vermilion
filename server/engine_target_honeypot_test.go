@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/agent"
+	"vermilion/agent"
 )
 
 func TestStopWorkForTargetHoneypotUsesDedicatedCause(t *testing.T) {

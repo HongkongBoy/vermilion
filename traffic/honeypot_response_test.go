@@ -3,7 +3,7 @@ package traffic
 import (
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/runner"
 )
 
 func TestShouldContainHoneypotResponse(t *testing.T) {

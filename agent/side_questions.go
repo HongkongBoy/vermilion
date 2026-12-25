@@ -22,7 +22,6 @@ func sideCaptureParent(ri RunInfo) (sidequestion.Parent, bool) {
 		}
 		return sidequestion.Parent{ConversationID: id}, true
 	}
-<<<<<<< ours
 	if p.ConversationID > 0 {
 		// 会话型与任务型二选一（side_question_sessions CHECK）：触发运行同时带
 		// taskID（P-CLEAN 168e6d1 注入）与 conv- 会话 id，两列同非空会 23514。
@@ -30,17 +29,6 @@ func sideCaptureParent(ri RunInfo) (sidequestion.Parent, bool) {
 		p.TaskID, p.ExplorationID, p.IntentID = 0, 0, 0
 	}
 	if p.ConversationID == 0 && (p.TaskID == 0 || p.ExplorationID == 0) {
-=======
-	if ri.TaskID <= 0 || ri.ExplorationID <= 0 || ri.IntentID < 0 {
-		return sidequestion.Parent{}, false
-	}
-	return sidequestion.Parent{TaskID: ri.TaskID, ExplorationID: ri.ExplorationID, IntentID: ri.IntentID}, true
-}
-
-func attachSideCapture(ctx context.Context, opts *agentcore.Options) context.Context {
-	p, ok := sideCaptureParent(RunInfoFrom(ctx))
-	if !ok {
->>>>>>> theirs
 		return ctx
 	}
 	ctx, opts.Deps = sidequestion.Attach(ctx, p, opts.Deps, opts.Provider)

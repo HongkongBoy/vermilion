@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/agent"
+	"vermilion/db"
 )
 
 var (

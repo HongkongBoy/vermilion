@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/notify"
+	"vermilion/db"
+	"vermilion/notify"
 )
 
 func tokenRecoveryChannel(t *testing.T, pg *db.DB, taskID int64) (*fakeWebhook, int64) {

@@ -19,20 +19,11 @@ import (
 	"strconv"
 	"strings"
 
-<<<<<<< ours
 	"vermilion/db"
 	"vermilion/guard"
 	"vermilion/intercept"
 	"vermilion/llmrec"
 	"norma/llm"
-=======
-	"github.com/Autumn-27/norma/llm"
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/guard"
-	"github.com/wpsec/ARTEX-local/intercept"
-	"github.com/wpsec/ARTEX-local/llmrec"
->>>>>>> theirs
 )
 
 // judgeWorkerLane is the usage-ledger "worker" label for intercept fallback-judge

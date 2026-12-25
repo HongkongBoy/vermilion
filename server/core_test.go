@@ -12,12 +12,7 @@ import (
 	"testing"
 	"time"
 
-<<<<<<< ours
 	"vermilion/db"
-=======
-	"github.com/Autumn-27/norma/llm"
-	"github.com/wpsec/ARTEX-local/db"
->>>>>>> theirs
 )
 
 // TestCoreTaskLifecyclePG exercises the migrated core (tasks/exploration on PG)

@@ -15,7 +15,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/klauspost/compress/zstd"
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 	"golang.org/x/text/encoding/simplifiedchinese"
 )
 

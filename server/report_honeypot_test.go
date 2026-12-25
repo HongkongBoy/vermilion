@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/report"
+	"vermilion/db"
+	"vermilion/report"
 )
 
 func TestTargetHoneypotReportSeparatesWeakAndFailedObservations(t *testing.T) {

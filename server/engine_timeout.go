@@ -15,14 +15,9 @@ import (
 	"sync/atomic"
 	"time"
 
-<<<<<<< ours
 	"vermilion/agent"
 	"vermilion/db"
 	"vermilion/xlog"
-=======
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
->>>>>>> theirs
 )
 
 // 任务级超时协调器(见 docs/任务级超时与收尾设计.md §4/§8.5)。
@@ -171,15 +166,7 @@ func (e *Engine) startDeadlineCoordinator(ctx context.Context, t *Task) {
 	}
 	rt := e.registerTaskRoutines(ctx, t.ID, 1)
 	e.deleteMu.RUnlock()
-<<<<<<< ours
 	runTaskRoutine(rt, "deadline task="+t.ID, func(loopCtx context.Context) { e.deadlineCoordinator(loopCtx, t) })
-=======
-	if rt == nil {
-		e.coordStarted.Delete(t.ID)
-		return
-	}
-	runTaskRoutine(rt, func(loopCtx context.Context) { e.deadlineCoordinator(loopCtx, t) })
->>>>>>> theirs
 }
 
 // deadlineCoordinator waits until the task's absolute deadline, then runs the settle
@@ -320,7 +307,6 @@ func (e *Engine) runFinalPlannerRoundWithin(ctx context.Context, t *Task, readyT
 	if e.IsDeleting(t.ID) || !window.allowed(time.Now()) {
 		return false
 	}
-<<<<<<< ours
 	// 不受 Planner 控制契约在超时收尾同样有效：未完成的自定义种子不再做终局规划，
 	// 由 settleTask 按 timeout 收尾，避免超时成为绕过 Planner 隔离的旁路。
 	if e.shouldHoldPlannerForUncontrolledAgent(t) {
@@ -328,18 +314,6 @@ func (e *Engine) runFinalPlannerRoundWithin(ctx context.Context, t *Task, readyT
 			"[deadline] task %s 超时收尾跳过终局规划：存在未完成的免规划自定义 intent", t.ID)
 		return false
 	}
-=======
-	if window.policy != nil {
-		ctx = e.execContextFor(ctx, t.ID)
-	}
-	ctx, cancel := t.finalPlannerWindowContext(ctx, window.revision)
-	defer cancel()
-	if ctx.Err() != nil {
-		return false
-	}
-	readyCtx, stopWaiting := context.WithTimeout(ctx, readyTimeout)
-	defer stopWaiting()
->>>>>>> theirs
 	planner, _ := e.snapshotFor(t)
 	for planner == nil {
 		if sleepCtx(readyCtx, deadlinePollInterval) {

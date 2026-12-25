@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/internal/testpg"
+	"vermilion/db"
+	"vermilion/internal/testpg"
 )
 
 const testDatabaseTimeout = 15 * time.Second

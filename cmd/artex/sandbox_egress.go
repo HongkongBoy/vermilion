@@ -10,7 +10,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/wpsec/ARTEX-local/sandbox"
+	"vermilion/sandbox"
 )
 
 // runSandboxEgressProxy owns the only service allowed to bridge an internal

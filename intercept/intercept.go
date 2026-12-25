@@ -26,23 +26,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-<<<<<<< ours
 	"log" // 【二开·P-LOG·D9】ask 来源标注 INFO
-=======
-	"log"
->>>>>>> theirs
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-<<<<<<< ours
 	"vermilion/db"
 	"vermilion/xlog" // 【P-LOG·M1】静默修复点日志
-=======
-	"github.com/wpsec/ARTEX-local/db"
->>>>>>> theirs
 )
 
 // ctxKey is the unexported context key type to avoid collisions.
@@ -720,34 +712,10 @@ func (i *Interceptor) Log(ctx context.Context, convID int64, dec Decision, toolN
 	audit := auditFor(ctx, dec, input, status)
 	id, err := i.db.CreateDecidedIntercept(dec.RuleID, convID, taskID, agentName, toolName, input, status, dec.Message, audit)
 	if err != nil {
-<<<<<<< ours
 		// 【P-LOG·M1】审计落库失败此前静默 → 丢审计且伪装成无拦截；行为不变（不影
 		// 响工具调用结果），但必须留痕。
 		xlog.Warnf("[review] intercept audit persist failed task=%s tool=%s status=%s: %v", taskID, toolName, status, err)
 		return
-=======
-		log.Printf("[intercept] 决策审计写入失败 (tool=%q, status=%q): %v", toolName, status, err)
-		return
-	}
-	i.bindResult(ctx, id, audit)
-}
-
-func (i *Interceptor) resolvePending(id int64, status, action, reason string) (bool, error) {
-	resolved, err := i.db.ResolveIntercept(id, status, action, reason)
-	if err != nil {
-		log.Printf("[intercept] 审批状态写入失败 (pending_id=%d, action=%q): %v", id, action, err)
-	}
-	return resolved, err
-}
-
-func (i *Interceptor) completePending(id int64, audit *db.InterceptAudit, status, output string, truncated bool) {
-	var runID, toolUseID string
-	if audit != nil {
-		runID, toolUseID = audit.RunID, audit.ToolUseID
-	}
-	if err := i.db.CompleteIntercept(id, runID, toolUseID, status, output, truncated); err != nil {
-		log.Printf("[intercept] 执行结果写入失败 (pending_id=%d, tool_use_id=%q): %v", id, toolUseID, err)
->>>>>>> theirs
 	}
 	i.bindResult(ctx, id, audit)
 }
@@ -768,13 +736,9 @@ func (i *Interceptor) HandleAsk(ctx context.Context, convID int64, dec Decision,
 	audit := auditFor(ctx, dec, input, "pending")
 	pendingID, err := i.db.CreateInterceptPending(ruleID, convID, taskID, agentName, toolName, input, dec.Message, audit)
 	if err != nil {
-<<<<<<< ours
 		// 【P-LOG·M1】此前静默 return false → DB 故障被伪装成「用户拒绝」，模型收到
 		// 审批未通过，排查方向完全错误。
 		xlog.Errorf("[review] create pending FAILED (treated as reject) task=%s agent=%s tool=%s: %v", taskID, agentName, toolName, err)
-=======
-		log.Printf("[intercept] 审批记录写入失败 (tool=%q): %v", toolName, err)
->>>>>>> theirs
 		return false
 	}
 

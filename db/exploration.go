@@ -665,14 +665,9 @@ func (s *ExplorationStore) compareAndSetIntentState(id int64, expected, state, r
 	terminal := state == "done" || state == "blocked" || state == "exhausted" || state == "stopped"
 	clearOwner := state == "open" || state == "proposed"
 	res, err := s.db.Exec(`UPDATE exploration_nodes
-<<<<<<< ours
 SET state=$1, blocked_reason=NULL, content_version=content_version+1, completed_at = CASE WHEN $5 THEN now() ELSE NULL END,
     owner = CASE WHEN $6 THEN NULL ELSE owner END
 WHERE id=$2 AND exploration_id=$3 AND kind='intent' AND state=$4`, state, id, s.expID, expected, terminal, clearOwner)
-=======
-SET state=$1, blocked_reason=NULLIF($2,''), content_version=content_version+1, completed_at = CASE WHEN $6 THEN now() ELSE NULL END
-WHERE id=$3 AND exploration_id=$4 AND kind='intent' AND state=$5`, state, reason, id, s.expID, expected, terminal)
->>>>>>> theirs
 	if err != nil {
 		return false, err
 	}

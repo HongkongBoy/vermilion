@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/db"
+	"vermilion/runner"
 )
 
 // Count per task so unrelated tasks left in the shared test database cannot

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/notify"
+	"vermilion/db"
+	"vermilion/notify"
 )
 
 func TestReportMarksSuspectedMediumAssessmentFinding(t *testing.T) {

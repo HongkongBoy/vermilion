@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/norma/llm"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/evidence"
+	"norma/llm"
+	"vermilion/db"
+	"vermilion/evidence"
 )
 
 func TestNormalizeCVSS4BaseVector(t *testing.T) {

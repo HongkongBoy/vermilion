@@ -10,26 +10,17 @@ package server
 
 import (
 	"context"
-<<<<<<< ours
 	"encoding/json" // 【二开·P-EXEC·S1】pickExecutor payload.executor 解析
 	"errors"
 	"fmt"
 	"log"
 	"runtime/debug" // 【P-LOG·M1】panic 栈
-=======
-	"encoding/json"
-	"errors"
-	"fmt"
-	"log"
-	"regexp"
->>>>>>> theirs
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
-<<<<<<< ours
 	"vermilion/agent"
 	"vermilion/db"
 	"vermilion/intercept"
@@ -37,15 +28,6 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"norma/harness"
 	"norma/llm"
-=======
-	"github.com/Autumn-27/norma/harness"
-	"github.com/Autumn-27/norma/llm"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/intercept"
-	"github.com/wpsec/ARTEX-local/runner"
->>>>>>> theirs
 )
 
 // isFKViolation reports whether err is a Postgres foreign-key violation (SQLSTATE
@@ -458,17 +440,10 @@ func (e *Engine) registerTaskRoutines(parent context.Context, taskID string, cou
 	return rt
 }
 
-<<<<<<< ours
 // runTaskRoutine 启动任务 goroutine。【P-LOG·M1】recover 必须在本函数内：此前无 recover，
 // planner/worker goroutine panic 直接杀进程，且 Go runtime 的栈直写 stderr 绕过 logsink，
 // /api/logs 与 server_logs 永远看不到。recover 后任务由既有「worker 不活跃检测」标 failed。
 func runTaskRoutine(rt *taskRuntime, name string, fn func(context.Context)) {
-=======
-func runTaskRoutine(rt *taskRuntime, fn func(context.Context)) {
-	if rt == nil {
-		return
-	}
->>>>>>> theirs
 	go func() {
 		defer rt.wg.Done()
 		defer func() {
@@ -1219,7 +1194,6 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 	// 首轮 planner,worker 直接领种子意图开跑,跑完由 NotifyDone/心跳唤醒 planner。
 	// ⚠️ 不能用 Frontier(只数 open):worker 领取(open→running)与本检查存在竞态,会误 kick。
 	// 重启自动恢复时也可能只剩 running 意图,同样应跳过。
-<<<<<<< ours
 	// 【二开·P-REVIEW·S4a】起 —— kick 判定并列 proposed（01 册 S4 操作 a）
 	// 有待审意图（proposed+executor='review' 双条件，m00973/K24）时首轮不空 kick：
 	// 待审意图等人放行/驳回后自然唤醒 planner，空 kick 只会让 planner 重复派单。
@@ -1233,18 +1207,6 @@ func (e *Engine) Run(ctx context.Context, t *Task) {
 			// 【二开·P-LOG·S4a】INFO 记 kick 跳过（排障：任务建好为什么不自己跑）
 			log.Printf("[engine] task %s 首轮规划 kick 跳过：有待审意图（等人工放行/驳回后自然唤醒）", t.ID)
 		}
-=======
-	pending, err := t.Store.PendingFindingCandidates(ctx)
-	if err != nil {
-		log.Printf("[planner] task %s 读取待审候选失败: %v", t.ID, err)
-	}
-	hasActive, activeErr := t.Store.HasActiveIntent()
-	if activeErr != nil {
-		log.Printf("[planner] task %s 读取活动意图失败: %v", t.ID, activeErr)
-	}
-	if !hasActive || pending > 0 {
-		t.Notify() // kick the first planning round (acted on once LLM is ready)
->>>>>>> theirs
 	}
 	// 【二开·P-REVIEW·S4a】止
 }
@@ -1445,7 +1407,6 @@ func (e *Engine) plannerLoopWithInterval(ctx context.Context, t *Task, interval 
 		if e.isSettling(t.ID) {
 			return
 		}
-<<<<<<< ours
 		// 不受 Planner 控制的 custom intent 未完成时，edge/heartbeat 一律不进入 Planner。
 		// 该守卫位于 goalless 之前，避免种子被误判为已跑干；真实 done 或人工删除后自动解除。
 		if e.shouldHoldPlannerForUncontrolledAgent(t) {
@@ -1486,17 +1447,6 @@ func (e *Engine) plannerLoopWithInterval(ctx context.Context, t *Task, interval 
 		// 否则 goalless 分支永远提前 return，修订永远无人做。
 		hasRejected, rjErr := t.Store.HasRejectedIntent()
 		if open, err := t.Store.HasOpenGoal(); err == nil && !open && !(rjErr == nil && hasRejected) {
-=======
-		// 直投任务有候选时仅做审核。队列清空后仍由 frontier 判定完成，
-		// 避免 Planner 重判目标并取消仍在执行的直投意图。
-		pending, err := t.Store.PendingFindingCandidates(ctx)
-		if err != nil {
-			log.Printf("[planner] task %s 读取待审候选失败: %v", t.ID, err)
-			// 继续本轮规划，避免丢失已消耗的触发；done 守卫仍会复查待审队列。
-			pending = 0
-		}
-		if open, err := t.Store.HasOpenGoal(); err == nil && !open && pending == 0 {
->>>>>>> theirs
 			t.drainTriggers() // 丢弃累积的 done/finding 触发，避免 goalless 长会话里无界增长
 			if active, err := t.Store.HasActiveIntent(); err == nil && !active {
 				if e.IsPaused(t.ID) || e.IsDeleting(t.ID) {
@@ -1564,7 +1514,6 @@ func (e *Engine) plannerLoopWithInterval(ctx context.Context, t *Task, interval 
 				return
 			}
 			log.Printf("[planner] task %s 判定目标达成: %s", t.ID, reason)
-<<<<<<< ours
 			if rj, rerr := t.Store.HasRejectedIntent(); rerr == nil && rj {
 				// 【二开·审核流 PR5/§4.2.4】goal_met 守卫：存在被驳回待修订意图时不许落 done——
 				// 修订还没做完，任务保持 running 等 planner 处理 revision_requested。
@@ -1574,21 +1523,10 @@ func (e *Engine) plannerLoopWithInterval(ctx context.Context, t *Task, interval 
 				if err := e.m.SetTaskStatus(t.ID, "done"); err != nil {
 					log.Printf("[planner] task %s 标记完成落库失败: %v", t.ID, err)
 				}
-=======
-			// 所有目标达成 → 持久化任务状态为 done（前端 DTO 会优先展示该终态）。
-			won, err := e.m.SetTaskStatusGuarded(t.ID, "done")
-			if err != nil {
-				log.Printf("[planner] task %s 标记完成落库失败: %v", t.ID, err)
-			} else if won {
->>>>>>> theirs
 				// 任务已判完成 → 立刻取消在跑的 worker：它们手头的意图跑出来也没意义了。
 				// 下一轮 worker 循环撞终态门就不再领新意图;被取消的这批走下方"任务已完成"分支
 				// 归为 stopped(而非 blocked)。
 				e.cancelExec(t.ID, agent.AbortGoalMet)
-<<<<<<< ours
-=======
-				e.closeRunnerTaskWithCause(taskIDInt, runner.TaskDestructionCauseCompleted)
->>>>>>> theirs
 			}
 		default:
 			log.Printf("[planner] task %s 规划完成", t.ID)
@@ -1921,7 +1859,6 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	var reason harness.TerminalReason
 	var wrote agent.WriteCounts
 	var err error
-<<<<<<< ours
 	// 【二开·P-EXEC·S1】起 —— pickExecutor 分流：payload.executor 指定的自定义执行器取代默认 worker
 	// 规则：payload.executor 非空 且 本次不是「人发消息续跑」（message 为空）→ 解析并走 RunCustomExecutor；
 	// 人发消息续跑强制默认 worker（对话上下文只存在于 worker 会话，自定义执行器无会话态）。
@@ -1987,10 +1924,6 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		reason, wrote, err, boundaryError = runCustomExecutorSafely(workCtx, customCfg)
 	} else if hasChatMessage {
 		reason, wrote, err = worker.ExecuteWithMessage(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, emit, e.m.enrich, t.NotifyFinding, requestID, message)
-=======
-	if hasChatMessage {
-		reason, wrote, err = worker.ExecuteWithMessage(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, taskEmit, e.m.enrich, t.NotifyFinding, requestID, message)
->>>>>>> theirs
 	} else {
 		reason, wrote, err = worker.Execute(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, taskEmit, e.m.enrich, t.NotifyFinding)
 	}
@@ -2012,15 +1945,10 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 			break // 退避期间被取消（终止/暂停）→ 交给下方分支处理
 		}
 		e.BeginLLMCall(t.ID)
-<<<<<<< ours
 		if customRouted {
 			reason, wrote, err, boundaryError = runCustomExecutorSafely(workCtx, customCfg)
 		} else if hasChatMessage {
 			reason, wrote, err = worker.ExecuteWithMessage(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, emit, e.m.enrich, t.NotifyFinding, requestID, message)
-=======
-		if hasChatMessage {
-			reason, wrote, err = worker.ExecuteWithMessage(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, taskEmit, e.m.enrich, t.NotifyFinding, requestID, message)
->>>>>>> theirs
 		} else {
 			reason, wrote, err = worker.Execute(workCtx, name, wTaskID, e.m.assets, t.Store, intent, hooks, taskEmit, e.m.enrich, t.NotifyFinding)
 		}

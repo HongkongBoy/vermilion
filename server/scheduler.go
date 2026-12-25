@@ -17,14 +17,9 @@ import (
 	"strings"
 	"time"
 
-<<<<<<< ours
 	"vermilion/agent"
 	"vermilion/db"
 	"vermilion/xlog" // 【P-LOG·M1】step 吞错修复
-=======
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/notify"
->>>>>>> theirs
 )
 
 // Scheduler drives P3 triggers: on each tick it fires due interval triggers and
@@ -45,16 +40,9 @@ const (
 	schedKeyLastTimeout    = "last_timeout_id"    // watermark: max task id fired for task timeout
 	schedKeyLastToolCall   = "last_toolcall_id"   // watermark: max activity id fired for tool call
 	schedKeyLastTaskCreate = "last_taskcreate_id" // watermark: max task id fired for task create
-<<<<<<< ours
 
 	findingInvocationRetryAfter = 10 * time.Minute
 	findingInvocationSweepLimit = 50
-=======
-	triggerDispatchBatch   = 100
-	triggerDispatchLease   = 30 * time.Second
-	candidateApprovalLease = 2 * time.Minute
-	reportRecoveryLease    = 20 * time.Minute
->>>>>>> theirs
 )
 
 func newScheduler(s *Server) *Scheduler {
@@ -294,24 +282,12 @@ func (sc *Scheduler) init(ctx context.Context) error {
 }
 
 func (sc *Scheduler) step() {
-<<<<<<< ours
 	sc.retryFindingInvocations(time.Now())
 	triggers, err := sc.pg.ListEnabledTriggers()
 	if err != nil {
 		// 【P-LOG·M1】此前直接 return → 触发器整体失效时完全无痕。去重限流防刷屏。
 		xlog.Oncef("scheduler-step", 5*time.Minute, xlog.LevelError,
 			"[trigger] scheduler step: ListEnabledTriggers: %v", err)
-=======
-	if approved, released, err := sc.pg.RecoverTaskCyberspaceCandidateApprovals(sc.schedulerContext(), false, candidateApprovalLease); err != nil {
-		log.Printf("[scheduler] 恢复中断的候选审批失败: %v", err)
-	} else if approved > 0 || released > 0 {
-		log.Printf("[scheduler] 已恢复候选审批：完成 %d，回退待复核 %d", approved, released)
-	}
-	sc.dispatchTriggerRuns()
-	triggers, err := sc.pg.ListEnabledTriggers()
-	if err != nil {
-		log.Printf("[scheduler] 读取启用 Trigger 失败: %v", err)
->>>>>>> theirs
 		return
 	}
 	if len(triggers) == 0 {
@@ -492,17 +468,9 @@ func (sc *Scheduler) fireFindings(triggers []*db.AgentTrigger) {
 		}
 		msgCtx := findingTriggerContext(e)
 		for _, tr := range want {
-<<<<<<< ours
 			// 【二开·P-LOG·O2】INFO 记命中（排障：finding 触发了哪个 agent）。
 			log.Printf("[scheduler] finding 触发命中：agent %s ← task#%d node#%d [%s/%s]", tr.AgentKey, e.TaskID, e.NodeID, e.VulnClass, e.Severity)
 			sc.s.StartTriggeredRun(tr.AgentKey, fmt.Sprintf("finding 触发 · task#%d", e.TaskID), tr.FindingMessage+msgCtx, e.TaskID, true, e.TaskDesc, e.TaskGoal)
-=======
-			dispatches = append(dispatches, db.TriggerDispatch{
-				TriggerID: tr.ID, DedupeKey: fmt.Sprintf("finding:%d", e.NodeID), AgentKey: tr.AgentKey,
-				Title: fmt.Sprintf("finding 触发 · task#%d", e.TaskID), Message: tr.FindingMessage + msgCtx,
-				TaskID: e.TaskID, Mergeable: true, TaskDesc: e.TaskDesc, TaskGoal: e.TaskGoal,
-			})
->>>>>>> theirs
 		}
 	}
 	if _, err := sc.pg.PersistTriggerDispatches(sc.schedulerContext(), dispatches, map[string]string{schedKeyLastFinding: strconv.FormatInt(maxID, 10)}, nil); err != nil {

@@ -615,7 +615,6 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS queued BOOLEAN NOT NULL DEFAULT false
 -- 给 agent 开放 add_task_scope/list_untested_assets;false=全部关闭(见 task_scope.go)。
 -- 存量任务默认 true 保持原行为;company 关联(task_scope kind=company)不受此开关影响。
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS coverage_enabled BOOLEAN NOT NULL DEFAULT true;
-<<<<<<< ours
 -- 【二开·P-TPL·D2】起 —— tasks 两新列：planner 提示词任务级快照 + 任务级 worker 池大小（0=跟随全局，1~16 专属）
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS planner_prompt_override TEXT NOT NULL DEFAULT '';
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS worker_prompt_override TEXT NOT NULL DEFAULT '';
@@ -642,72 +641,6 @@ ALTER TABLE task_categories ADD COLUMN IF NOT EXISTS seed_executor TEXT NOT NULL
 -- 展示层/提示词层后续按它差异化；建任务从分类带出（空→'pentest'）。
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS asset_mode TEXT NOT NULL DEFAULT 'pentest';
 -- 【二开·P-REVIEW·D2b】止
-=======
--- 蜜罐识别与规避策略在任务创建时固化，避免运行中的任务因全局配置切换而改变执行边界。
-ALTER TABLE tasks ADD COLUMN IF NOT EXISTS anti_honeypot_enabled BOOLEAN NOT NULL DEFAULT false;
-ALTER TABLE tasks ADD COLUMN IF NOT EXISTS cyberspace_provider_ids TEXT[];
-ALTER TABLE tasks ADD COLUMN IF NOT EXISTS run_window JSONB;
-ALTER TABLE tasks ADD COLUMN IF NOT EXISTS run_window_revision BIGINT NOT NULL DEFAULT 0;
--- 新任务工作目录使用稳定 UUID，避免数据库重建后自增任务 ID 复用旧目录。
-ALTER TABLE tasks ADD COLUMN IF NOT EXISTS workspace_key TEXT NOT NULL DEFAULT '';
-CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_workspace_key ON tasks(workspace_key) WHERE workspace_key <> '';
-
-CREATE TABLE IF NOT EXISTS task_run_window_audit (
-    task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-    revision BIGINT NOT NULL,
-    actor TEXT NOT NULL,
-    previous_window JSONB,
-    next_window JSONB,
-    effective_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY(task_id, revision)
-);
-
--- 蜜罐识别与规避熔断只记录分类后的诊断，不保存命令、响应或环境原文，避免把控制面
--- 凭据或目标回显二次扩散到审计库。
-CREATE TABLE IF NOT EXISTS task_security_events (
-    id         BIGSERIAL PRIMARY KEY,
-    task_id    BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-    intent_id  BIGINT,
-    source     TEXT NOT NULL,
-    event_type TEXT NOT NULL,
-    severity   TEXT NOT NULL CHECK (severity IN ('info', 'warning', 'critical')),
-    detail     TEXT NOT NULL DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_task_security_events_task_created
-    ON task_security_events(task_id, created_at DESC, id DESC);
-
--- 隔离 Runner 生命周期指标由控制面轮询 Supervisor 后写入。表中只保存固定的
--- 资源与处置分类，不保存容器 ID、命令、目标、流量或控制面凭据。
-CREATE TABLE IF NOT EXISTS task_sandbox_metrics (
-    task_id             BIGINT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
-    sandbox_created_at  TIMESTAMPTZ NOT NULL,
-    creation_millis     BIGINT NOT NULL CHECK (creation_millis >= 0),
-    runtime_seconds     BIGINT NOT NULL DEFAULT 0 CHECK (runtime_seconds >= 0),
-    cpu_percent_peak    DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (cpu_percent_peak >= 0),
-    memory_bytes_peak   BIGINT NOT NULL DEFAULT 0 CHECK (memory_bytes_peak >= 0),
-    destroyed_at        TIMESTAMPTZ,
-    destruction_cause   TEXT NOT NULL DEFAULT '' CHECK (destruction_cause IN (
-                            '', 'task_closed', 'task_deleted', 'honeypot_detected',
-                            'task_timeout', 'task_completed', 'supervisor_shutdown'
-                        )),
-    last_collected_at   TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE task_sandbox_metrics DROP CONSTRAINT IF EXISTS task_sandbox_metrics_destruction_cause_check;
-ALTER TABLE task_sandbox_metrics ADD CONSTRAINT task_sandbox_metrics_destruction_cause_check CHECK (
-    destruction_cause IN (
-        '', 'task_closed', 'task_deleted', 'honeypot_detected', 'task_timeout',
-        'task_completed', 'task_stopped_by_user', 'task_scheduled_pause', 'supervisor_shutdown'
-    )
-);
-CREATE INDEX IF NOT EXISTS idx_task_sandbox_metrics_collected
-    ON task_sandbox_metrics(last_collected_at DESC);
-CREATE TABLE IF NOT EXISTS task_sandbox_runner_state (
-    task_id          BIGINT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
-    runner_released  BOOLEAN NOT NULL DEFAULT FALSE,
-    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);
->>>>>>> theirs
 -- queued_at makes admission FIFO reflect the actual enqueue order rather than the
 -- task creation order. queue_mode distinguishes first bootstrap from resuming an
 -- exploration that already owns goals/history.
@@ -1616,7 +1549,6 @@ CREATE TABLE IF NOT EXISTS finding_traffic_bindings (
 CREATE INDEX IF NOT EXISTS idx_finding_traffic_order ON finding_traffic_bindings(finding_id, position, id);
 CREATE INDEX IF NOT EXISTS idx_finding_traffic_snapshot ON finding_traffic_bindings(snapshot_id);
 
-<<<<<<< ours
 -- planner 显式派发的调用记录：同一 agent_key+finding_id 只记录一次，
 -- conversation_id 为 NULL 表示会话尚未创建，由兜底 sweeper 周期性补发。
 -- conversation_id 不设外键：会话被用户删除后保留原 ID 视为已经启动，
@@ -1636,53 +1568,6 @@ CREATE TABLE IF NOT EXISTS finding_agent_invocations (
 CREATE INDEX IF NOT EXISTS idx_finding_agent_invocations_pending
     ON finding_agent_invocations (COALESCE(last_retry_at, created_at))
     WHERE conversation_id IS NULL;
-=======
--- 一份提交对应一份不可覆盖的原文。正式发现删除后仍可追溯当时的审核决定。
-CREATE TABLE IF NOT EXISTS finding_candidates (
-    id BIGSERIAL PRIMARY KEY,
-    task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-    exploration_id BIGINT NOT NULL REFERENCES explorations(id) ON DELETE CASCADE,
-    intent_id BIGINT NOT NULL DEFAULT 0,
-    worker TEXT NOT NULL,
-    submission_id TEXT NOT NULL,
-    dedupe_key TEXT NOT NULL,
-    root_cause_key TEXT NOT NULL,
-    payload JSONB NOT NULL,
-    traffic_refs JSONB NOT NULL,
-    checked_quotes JSONB NOT NULL,
-    check_status TEXT NOT NULL,
-    check_note TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending',
-    finding_node_id BIGINT,
-    finding_id BIGINT,
-    review_action TEXT NOT NULL DEFAULT '',
-    reviewed_by TEXT NOT NULL DEFAULT '',
-    reject_reason TEXT NOT NULL DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE(task_id,submission_id),
-    CHECK (
-      (status='pending' AND review_action='' AND reviewed_by='' AND reject_reason=''
-          AND finding_node_id IS NULL AND finding_id IS NULL)
-      OR (status='rejected' AND review_action='reject' AND reviewed_by='planner'
-          AND reject_reason IN ('insufficient_evidence','false_positive','out_of_scope','needs_rework')
-          AND finding_node_id IS NULL AND finding_id IS NULL)
-      OR (reviewed_by='planner' AND reject_reason='' AND finding_node_id IS NOT NULL AND finding_id IS NOT NULL
-          AND ((status='accepted' AND review_action='accept') OR (status='merged' AND review_action IN ('accept','merge'))))
-    )
-);
-CREATE INDEX IF NOT EXISTS idx_finding_identity_lookup ON exploration_nodes(exploration_id,(payload->'finding_identity'->>'key'),id) WHERE kind='finding';
-CREATE INDEX IF NOT EXISTS idx_finding_candidates_queue ON finding_candidates(exploration_id,status,id);
-CREATE INDEX IF NOT EXISTS idx_finding_candidates_identity ON finding_candidates(task_id,dedupe_key,id) WHERE status='pending';
-CREATE TABLE IF NOT EXISTS finding_candidate_traffic (
-    candidate_id BIGINT NOT NULL REFERENCES finding_candidates(id) ON DELETE CASCADE,
-    snapshot_id TEXT NOT NULL REFERENCES traffic_evidence_snapshots(id),
-    position INTEGER NOT NULL CHECK (position>=0),
-    PRIMARY KEY(candidate_id,position),
-    UNIQUE(candidate_id,snapshot_id)
-);
-CREATE INDEX IF NOT EXISTS idx_candidate_traffic_snapshot ON finding_candidate_traffic(snapshot_id);
->>>>>>> theirs
 
 -- =====================================================================
 -- M. 后端日志持久化

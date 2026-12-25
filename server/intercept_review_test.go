@@ -9,16 +9,9 @@ import (
 	"testing"
 	"time"
 
-<<<<<<< ours
 	"vermilion/db"
 	"vermilion/intercept"
 	"norma/llm"
-=======
-	"github.com/Autumn-27/norma/llm"
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/intercept"
->>>>>>> theirs
 )
 
 type reviewCaptureProvider struct{ request llm.CompletionRequest }

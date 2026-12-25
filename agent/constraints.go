@@ -20,7 +20,6 @@ func constraintBlock(ts *db.ExplorationStore) string {
 	if ts == nil {
 		return ""
 	}
-<<<<<<< ours
 	rows, err := ts.ListConstraints()
 	if err != nil {
 		return ""
@@ -31,16 +30,6 @@ func constraintBlock(ts *db.ExplorationStore) string {
 // renderConstraintBlock formats already-loaded constraints. Kept separate from the
 // store lookup so the wording can be verified without a database.
 func renderConstraintBlock(rows []db.Constraint) string {
-=======
-	rows, policy, err := ts.ConstraintsWithPolicy()
-	if err != nil {
-		return "\n\n【操作约束】无法确认任务约束，禁止执行目标操作。"
-	}
-	return renderConstraints(rows, policy.Summary())
-}
-
-func renderConstraints(rows []db.Constraint, ports string) string {
->>>>>>> theirs
 	var allow, deny []string
 	for _, c := range rows {
 		if c.Enforcement == db.ConstraintTargetPort {

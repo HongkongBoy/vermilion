@@ -5,8 +5,8 @@ import (
 	"log"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/agent"
+	"vermilion/db"
 )
 
 // pauseTaskForLLM commits the recoverable task pause before cancelling execution.

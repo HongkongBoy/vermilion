@@ -14,20 +14,11 @@ import (
 	"testing"
 	"time"
 
-<<<<<<< ours
 	"vermilion/agent"
 	"vermilion/db"
 	"vermilion/sidequestion"
 	"norma/harness"
 	"norma/llm"
-=======
-	"github.com/Autumn-27/norma/harness"
-	"github.com/Autumn-27/norma/llm"
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/llmrec"
-	"github.com/wpsec/ARTEX-local/sidequestion"
->>>>>>> theirs
 )
 
 type sideHTTPProvider struct {

@@ -346,25 +346,11 @@ WHERE archive.id=$1 FOR UPDATE OF archive,task`, archiveID).Scan(&taskID, &expID
 			return nil, fmt.Errorf("restore %s: %w", table, err)
 		}
 	}
-<<<<<<< ours
 	for _, table := range []string{"task_cyberspace_evidence", "task_cyberspace_candidates", "task_cyberspace_reviews", "task_redteam_authorization_scopes"} {
 		if err := insertArchiveRows(tx, table, remappedTables[table]); err != nil {
 			return nil, fmt.Errorf("restore %s: %w", table, err)
 		}
 	}
-=======
-	if err := insertArchiveRows(tx, "finding_delivery_reports", remappedTables["finding_delivery_reports"]); err != nil {
-		return nil, fmt.Errorf("restore finding_delivery_reports: %w", err)
-	}
-	if snapshot.FormatVersion >= 6 {
-		if err := restoreArchiveDependents(tx, taskID, remappedTables, assetMap, &warnings); err != nil {
-			return nil, err
-		}
-	}
-	if err := restoreCandidatesTx(tx, snapshot, expID, assetMap); err != nil {
-		return nil, err
-	}
->>>>>>> theirs
 	if err := restoreFindingTrafficTx(tx, snapshot); err != nil {
 		return nil, fmt.Errorf("restore finding traffic: %w", err)
 	}
@@ -462,7 +448,6 @@ func rowExists(tx *sql.Tx, table string, id int64) (bool, error) {
 }
 
 func insertArchiveRows(tx *sql.Tx, table string, raw json.RawMessage) error {
-<<<<<<< ours
 	// json_populate_recordset inserts NULL for absent columns, bypassing SQL
 	// defaults. Preserve compatibility with v3 archives predating side memory.
 	if (table == "side_question_sessions" || table == "side_question_requests") && len(raw) > 0 {
@@ -525,11 +510,6 @@ func insertArchiveRows(tx *sql.Tx, table string, raw json.RawMessage) error {
 		var err error
 		raw, err = json.Marshal(rows)
 		if err != nil {
-=======
-	if table == "side_question_sessions" || table == "side_question_requests" {
-		rows := map[string]json.RawMessage{table: raw}
-		if err := fillLegacyArchiveDefaults(rows); err != nil {
->>>>>>> theirs
 			return err
 		}
 		raw = rows[table]
@@ -537,18 +517,9 @@ func insertArchiveRows(tx *sql.Tx, table string, raw json.RawMessage) error {
 	allowed := map[string]bool{
 		"exploration_nodes": true, "exploration_edges": true, "exploration_anchors": true,
 		"task_constraints": true, "activity": true, "task_asset_links": true, "findings": true,
-<<<<<<< ours
 		"task_cyberspace_evidence": true, "task_cyberspace_candidates": true, "task_cyberspace_reviews": true,
 		"task_redteam_authorization_scopes": true,
 		"llm_records": true, "llm_usage": true, "skill_usage": true, "tool_usage": true,
-=======
-		"finding_retests": true, "finding_report_recoveries": true,
-		"finding_delivery_reports": true, "finding_candidates": true, "finding_candidate_traffic": true,
-		"task_cyberspace_evidence": true, "task_cyberspace_candidates": true, "task_cyberspace_reviews": true,
-		"task_redteam_authorization_scopes": true,
-		"llm_records":                       true, "llm_usage": true, "task_llm_usage_reservations": true,
-		"skill_usage": true, "tool_usage": true,
->>>>>>> theirs
 		"side_question_sessions": true, "side_question_requests": true,
 	}
 	if !allowed[table] {

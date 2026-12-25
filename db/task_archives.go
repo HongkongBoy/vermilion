@@ -478,12 +478,8 @@ func (d *DB) FailTaskArchiveJobContext(ctx context.Context, id int64, activeStat
 	if cause != nil {
 		message = cause.Error()
 	}
-<<<<<<< ours
 	_, err := d.Exec(`UPDATE task_archives SET state=$2,phase='failed',error=$3
 WHERE id=$1 AND state=$4`, id, failed, message, activeState)
-=======
-	_, err := d.ExecContext(ctx, `UPDATE task_archives SET state=$2,phase='failed',error=$3 WHERE id=$1 AND state=$4`, id, failed, message, activeState)
->>>>>>> theirs
 	return err
 }
 

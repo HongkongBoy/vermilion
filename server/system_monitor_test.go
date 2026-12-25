@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/agent"
+	"vermilion/runner"
 )
 
 func TestSystemMonitorReportsRealCPUDeltas(t *testing.T) {

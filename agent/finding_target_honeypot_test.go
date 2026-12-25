@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 func TestReportFindingAdvertisesEndpointProvenanceForHoneypotTasks(t *testing.T) {

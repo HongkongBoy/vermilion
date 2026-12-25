@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/agent"
+	"vermilion/agent"
 )
 
 func TestShutdownContextPreservesNamedCause(t *testing.T) {

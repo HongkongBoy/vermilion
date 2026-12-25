@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/norma/agentcore"
-	"github.com/Autumn-27/norma/noa"
+	"norma/agentcore"
+	"norma/noa"
 )
 
 func TestEnableNoaDisabledKeepsNativeCompaction(t *testing.T) {

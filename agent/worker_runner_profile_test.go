@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	runnerpkg "github.com/wpsec/ARTEX-local/runner"
+	runnerpkg "vermilion/runner"
 )
 
 func TestPersistAndApplySandboxProfileDiscoversPausedRunnerAfterRestart(t *testing.T) {

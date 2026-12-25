@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 const (

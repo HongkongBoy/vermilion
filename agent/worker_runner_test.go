@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	actool "github.com/Autumn-27/norma/tool"
-	runnerpkg "github.com/wpsec/ARTEX-local/runner"
+	actool "norma/tool"
+	runnerpkg "vermilion/runner"
 )
 
 func TestHardenedHostRunnerUsesMinimalEnvironment(t *testing.T) {

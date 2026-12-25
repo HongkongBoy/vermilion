@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/db"
+	"vermilion/runner"
 )
 
 func TestValidateTargetTCPScanRange(t *testing.T) {

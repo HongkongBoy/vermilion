@@ -20,7 +20,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-<<<<<<< ours
 	"sync/atomic" // 【二开·P-REVIEW·S6】reviewBusy
 	"time"
 
@@ -31,18 +30,6 @@ import (
 	"vermilion/intercept"
 	"vermilion/traffic"
 	actool "norma/tool"
-=======
-	"sync/atomic"
-	"time"
-
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/wpsec/ARTEX-local/agent"
-	pgdb "github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/enrich"
-	"github.com/wpsec/ARTEX-local/guard"
-	"github.com/wpsec/ARTEX-local/intercept"
-	"github.com/wpsec/ARTEX-local/traffic"
->>>>>>> theirs
 )
 
 // Task is one engagement: a description + goal + its own exploration store,
@@ -83,7 +70,6 @@ type Task struct {
 	CompanyIDs         []int64 `json:"company_ids,omitempty"`
 	Status             string  `json:"status"` // persisted lifecycle status (done/failed/timeout 为终态；空/其它则由运行态推导)
 	// 任务级超时(见 docs/任务级超时与收尾设计.md)。DeadlineAt/FirstRunAt 为 unix 秒,0=未设/未运行。
-<<<<<<< ours
 	TimeoutSeconds       int  `json:"timeout_seconds"`
 	PlanHeartbeatSeconds int  `json:"plan_heartbeat_seconds"` // planner 心跳触发间隔(秒)
 	CoverageEnabled      bool `json:"coverage_enabled"`       // 资产覆盖度功能开关(创建时定,默认开)
@@ -107,27 +93,6 @@ type Task struct {
 	reviewCancel context.CancelFunc
 	lifecycleMu  sync.RWMutex
 	llmMu        sync.RWMutex
-=======
-	TimeoutSeconds       int                    `json:"timeout_seconds"`
-	TokenLimit           int64                  `json:"token_limit"`
-	TokenPauseKind       string                 `json:"token_pause_kind,omitempty"`
-	PlanHeartbeatSeconds int                    `json:"plan_heartbeat_seconds"` // planner 心跳触发间隔(秒)
-	CoverageEnabled      bool                   `json:"coverage_enabled"`       // 资产覆盖度功能开关(创建时定,默认开)
-	AntiHoneypotEnabled  bool                   `json:"anti_honeypot_enabled"`  // 兼容字段：蜜罐识别与规避策略快照(创建时定)
-	FirstRunAt           int64                  `json:"first_run_at,omitempty"`
-	DeadlineAt           int64                  `json:"deadline_at,omitempty"`
-	Store                *pgdb.ExplorationStore `json:"-"`
-	Guard                *guard.Guard           `json:"-"`
-	notify               chan struct{}
-	portScopeMu          sync.Mutex
-	lifecycleMu          sync.RWMutex
-	startupPauseFailedAt time.Time
-	llmMu                sync.RWMutex
-	runWindowMu          sync.RWMutex
-	integrityInProgress  atomic.Int32
-	runWindow            taskRunWindowState
-	cancelFinalPlanner   context.CancelCauseFunc
->>>>>>> theirs
 
 	// pendingTriggers accumulates the concrete changes (worker done / finding) that
 	// fired planning rounds since the last one consumed them. The debounce coalesces
@@ -1010,14 +975,8 @@ func unixNanoOrZero(t *time.Time) int64 {
 func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Interceptor) *Task {
 	return &Task{
 		ID: strconv.FormatInt(pt.ID, 10), ExpID: pt.ExplorationID,
-<<<<<<< ours
 		Name:       pt.Name,
 		CategoryID: cloneInt64Ptr(pt.CategoryID), CategoryName: pt.CategoryName, CategoryNKey: pt.CategoryNKey,
-=======
-		WorkspaceKey: pt.WorkspaceKey,
-		Name:         pt.Name,
-		CategoryID:   cloneInt64Ptr(pt.CategoryID), CategoryName: pt.CategoryName,
->>>>>>> theirs
 		PinnedAt:    unixOrZero(pt.PinnedAt),
 		Description: pt.Description, Goal: pt.Goal, CreatedAt: pt.CreatedAt.Unix(), Paused: pt.Paused, Queued: pt.Queued,
 		QueuedAt: unixNanoOrZero(pt.QueuedAt), QueueMode: pt.QueueMode,
@@ -1029,7 +988,6 @@ func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Inter
 		SourceTaskIDs:  append([]int64(nil), pt.SourceTaskIDs...),
 		CompanyIDs:     append([]int64(nil), pt.CompanyIDs...),
 		TimeoutSeconds: pt.TimeoutSeconds, PlanHeartbeatSeconds: pt.PlanHeartbeatSeconds,
-<<<<<<< ours
 		CoverageEnabled: pt.CoverageEnabled,
 		// 【二开·P-INTENT·D7】镜像：db.Task → server.Task（S10 种子 executor / P3 模板快照 / 任务级 worker 池）
 		PreAgent:              pt.PreAgent,
@@ -1040,12 +998,6 @@ func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Inter
 		ReviewEnabled:         pt.ReviewEnabled,
 		AssetMode:             pt.AssetMode,
 		FirstRunAt:            unixOrZero(pt.FirstRunAt), DeadlineAt: unixOrZero(pt.DeadlineAt),
-=======
-		TokenLimit: pt.TokenLimit, TokenPauseKind: pt.TokenPauseKind,
-		CoverageEnabled: pt.CoverageEnabled, AntiHoneypotEnabled: pt.AntiHoneypotEnabled,
-		runWindow:  newTaskRunWindowState(pt.RunWindow, pt.RunWindowRevision),
-		FirstRunAt: unixOrZero(pt.FirstRunAt), DeadlineAt: unixOrZero(pt.DeadlineAt),
->>>>>>> theirs
 		Store: store, Guard: guard.NewWithInterceptor(ic), notify: make(chan struct{}, 1),
 	}
 }
@@ -1899,7 +1851,6 @@ type managedFileDeleteStage struct {
 	done     bool
 }
 
-<<<<<<< ours
 // stageTaskFiles atomically renames the task workspace and owned transcripts to
 // a same-filesystem staging directory. The trailing dash in the transcript
 // prefix is significant: exploration 12 must not match exploration 123
@@ -1909,39 +1860,6 @@ func stageTaskFiles(dataDir, taskID string, explorationID int64) (*taskFileDelet
 	targets, err := taskWorkspaceTargets(dataDir, taskID, explorationID)
 	if err != nil {
 		return nil, err
-=======
-// stageTaskFiles atomically renames the task workspace, transcripts and noa
-// sidecars to a same-filesystem staging directory. The trailing dash in the
-// session prefix is significant: exploration 12 must not match exploration 123.
-func stageTaskFiles(dataDir, taskID string, explorationID int64, workspaceKeys ...string) (*managedFileDeleteStage, error) {
-	var targets []string
-	prefix := fmt.Sprintf("exp%d-", explorationID)
-	workspaceKey := ""
-	if len(workspaceKeys) > 0 {
-		workspaceKey = workspaceKeys[0]
-	}
-	taskDir := taskWorkspaceDir(dataDir, taskID, workspaceKey)
-	if _, err := os.Lstat(taskDir); err == nil {
-		targets = append(targets, taskDir)
-	} else if !os.IsNotExist(err) {
-		return nil, err
-	}
-
-	transcriptDir := filepath.Join(dataDir, "transcripts")
-	entries, err := os.ReadDir(transcriptDir)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			return nil, err
-		}
-		entries = nil
-	}
-	for _, entry := range entries {
-		name := entry.Name()
-		if !strings.HasPrefix(name, prefix) || (!entry.IsDir() && !strings.HasSuffix(name, ".jsonl")) {
-			continue
-		}
-		targets = append(targets, filepath.Join(transcriptDir, name))
->>>>>>> theirs
 	}
 
 	noaDir := filepath.Join(dataDir, "noa")
@@ -2168,35 +2086,10 @@ func (t *Task) NotifyDone(intentID int64) {
 
 // Candidate bursts only need one wake. The authoritative queue survives restarts.
 func (t *Task) NotifyFinding(intentID int64, summary string) {
-<<<<<<< ours
 	// 【二开·P-LOG·O1】INFO 记 finding 入账（排障：finding 到子任务派发链断在哪环；触发器命中见 P-LOG·O2）。
 	// 日志留在入口侧（enqueueTrigger 只管入账 + 唤醒）。
 	log.Printf("[finding] finding 入账：task %s 意图 #%d %s（派发链：planner 唤醒 + on_finding 触发器广播）", t.ID, intentID, firstLine(summary, 60))
 	t.enqueueTrigger(agent.TriggerEvent{Kind: "finding", IntentID: intentID, Detail: summary})
-=======
-	kind := "finding"
-	if strings.HasPrefix(summary, agent.CandidateNoticePrefix) {
-		t.trigMu.Lock()
-		for i := range t.pendingTriggers {
-			if t.pendingTriggers[i].Kind == "finding_candidate" {
-				t.pendingTriggers[i].CandidateCount++
-				t.trigMu.Unlock()
-				return
-			}
-		}
-		t.pendingTriggers = append(t.pendingTriggers, agent.TriggerEvent{Kind: "finding_candidate", CandidateCount: 1, IntentID: intentID})
-		t.trigMu.Unlock()
-		t.Notify()
-		return
-	}
-	if strings.HasPrefix(summary, agent.DuplicateFindingNoticePrefix) {
-		kind = "finding_duplicate"
-	}
-	t.trigMu.Lock()
-	t.pendingTriggers = append(t.pendingTriggers, agent.TriggerEvent{Kind: kind, IntentID: intentID, Detail: summary})
-	t.trigMu.Unlock()
-	t.Notify()
->>>>>>> theirs
 }
 
 // NotifyGoal records that one OR MORE goals were added in a single set_goals call —

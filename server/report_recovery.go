@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 const manualReportRecoveryBatch = 20

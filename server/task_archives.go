@@ -170,12 +170,8 @@ func (s *Server) archiveTask(ctx context.Context, job *pgdb.TaskArchive) (runErr
 		}
 	}()
 	s.cancelTaskChat(taskID, agent.AbortTaskDeleted)
-<<<<<<< ours
 	s.cancelTaskReview(taskID)
 	drainCtx, cancel := context.WithTimeout(s.ctx, taskDeleteDrainTimeout)
-=======
-	drainCtx, cancel := context.WithTimeout(ctx, taskDeleteDrainTimeout)
->>>>>>> theirs
 	defer cancel()
 	if err := s.waitTaskQuiescent(drainCtx, taskID); err != nil {
 		return errors.New("任务仍有运行中的 Agent，请先暂停后重试归档")

@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/runner"
 )
 
 // runWorkerRunner starts the intentionally narrow command Runner. It does not

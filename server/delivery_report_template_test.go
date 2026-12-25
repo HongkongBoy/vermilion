@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/agent"
+	"vermilion/agent"
 )
 
 func TestNormalizeDeliveryNarrativePreservesFactsAndOriginalRecords(t *testing.T) {

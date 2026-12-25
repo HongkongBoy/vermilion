@@ -3,7 +3,7 @@ package server
 import (
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/agent"
+	"vermilion/agent"
 )
 
 func TestDuplicateFindingNotifyClassifiesSteeringTrigger(t *testing.T) {

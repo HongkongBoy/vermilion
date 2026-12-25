@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/norma/skill"
+	"norma/skill"
 )
 
 func TestBundledWebSkillsReferenceSeededZAPMCP(t *testing.T) {

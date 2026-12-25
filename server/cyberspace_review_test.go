@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 func TestCyberspaceTaskEvidenceReview(t *testing.T) {

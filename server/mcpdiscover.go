@@ -28,15 +28,10 @@ type mcpClient interface {
 
 // connectMCP dials one MCP server per its transport. Callers must Close the client.
 func connectMCP(ctx context.Context, m *db.MCPServer) (mcpClient, error) {
-<<<<<<< ours
 	// MCP env 里的 ${VERMILION_MCP_SECRET_XXX} 在连接时从进程环境变量解析（密钥不落库）。
 	env, err := resolveMCPEnv(m.Env)
 	if err != nil {
 		return nil, fmt.Errorf("MCP %s 环境变量解析失败: %w", m.Name, err)
-=======
-	if err := validateMCPConfig(m); err != nil {
-		return nil, err
->>>>>>> theirs
 	}
 	switch m.Transport {
 	case "stdio":
@@ -47,24 +42,11 @@ func connectMCP(ctx context.Context, m *db.MCPServer) (mcpClient, error) {
 		return mcp.NewStdioClient(ctx, m.Name, m.Command, env, jsonStrSlice(m.Args)...)
 	case "http":
 		// env map doubles as HTTP headers (e.g. Authorization).
-<<<<<<< ours
 		return mcphttp.New(ctx, m.Name, m.URL, env, m.Insecure)
 	case "sse":
 		if m.URL == "" {
 			return nil, fmt.Errorf("sse 传输缺少 URL")
 		}
-=======
-		env, err := resolveMCPEnv(m.Env)
-		if err != nil {
-			return nil, err
-		}
-		return mcphttp.New(ctx, m.Name, m.URL, env, m.Insecure)
-	case "sse":
-		env, err := resolveMCPEnv(m.Env)
-		if err != nil {
-			return nil, err
-		}
->>>>>>> theirs
 		return mcphttp.NewSSE(ctx, m.Name, m.URL, env, m.Insecure)
 	default:
 		return nil, fmt.Errorf("未知传输方式 %q", m.Transport)

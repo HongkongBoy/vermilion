@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 func TestMarkdownUsesGeneralSecurityReportTitle(t *testing.T) {

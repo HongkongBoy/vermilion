@@ -47,14 +47,9 @@ type logSinkT struct {
 	subs map[chan LogLine]struct{}
 	out  io.Writer // passthrough (stderr)
 
-<<<<<<< ours
 	dbOnce  sync.Once
 	dbCh    chan dbWriteReq // buffered async channel; nil until SetDB is called
 	dropped atomic.Int64    // 【P-LOG】落库队列满被丢弃的行数（每 100 条报一次 warn）
-=======
-	historyOnce sync.Once
-	dbCh        chan dbWriteReq // buffered async channel; nil until SetDB is called
->>>>>>> theirs
 }
 
 var logSink = &logSinkT{cap: 3000, subs: map[chan LogLine]struct{}{}, out: os.Stderr}
@@ -80,7 +75,6 @@ func (s *logSinkT) SetDB(ctx context.Context, pg *db.DB, startBackground func(fu
 	s.dbCh = ch
 	s.mu.Unlock()
 
-<<<<<<< ours
 		// 【P-LOG·M0】server_logs 无上限增长 → 每日清理 7 天前的行。
 		go func() {
 			for {
@@ -98,9 +92,6 @@ func (s *logSinkT) SetDB(ctx context.Context, pg *db.DB, startBackground func(fu
 		}()
 
 		// Restore last 100 rows from DB → prepend to ring as history context.
-=======
-	s.historyOnce.Do(func() {
->>>>>>> theirs
 		if logs, err := pg.RecentLogs(100); err == nil && len(logs) > 0 {
 			s.mu.Lock()
 			restored := make([]LogLine, 0, len(logs))

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/runner"
-	"github.com/wpsec/ARTEX-local/sandbox"
+	"vermilion/db"
+	"vermilion/runner"
+	"vermilion/sandbox"
 )
 
 func TestSandboxEgressUnresolvedAudit(t *testing.T) {

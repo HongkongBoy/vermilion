@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/sandbox"
+	"vermilion/sandbox"
 )
 
 // runSandboxSupervisor owns only disposable Runner lifecycle and the narrow

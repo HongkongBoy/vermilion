@@ -12,7 +12,6 @@ import (
 	"log"
 	"time"
 
-<<<<<<< ours
 	"vermilion/db"
 	"vermilion/intercept"
 	"norma/agentcore"
@@ -20,16 +19,6 @@ import (
 	"norma/permission"
 	actool "norma/tool"
 	"norma/transcript"
-=======
-	"github.com/Autumn-27/norma/agentcore"
-	"github.com/Autumn-27/norma/harness"
-	"github.com/Autumn-27/norma/llm"
-	"github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Autumn-27/norma/transcript"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/intercept"
->>>>>>> theirs
 )
 
 // MainAgent is the thin human-interface orchestrator (docs §4.2 / §7). The human
@@ -295,14 +284,9 @@ func (m *MainAgent) chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 		DeepSeekSearchAPIKey:  m.webSearch.DeepSeekAPIKey,
 		DeepSeekSearchModel:   m.webSearch.DeepSeekModel,
 		WebSearchProxy:        m.webSearch.Proxy,
-<<<<<<< ours
 		BashEnv:               proxyEnv(m.proxyAddr, m.proxyCACert), // Bash 子命令默认走代理+信任 CA
 		WorkingDir:            mainDir,                              // 本任务工作目录 <workDir>/tasks/<taskID>
 		Root:                  m.workDir,                            // 文件工具硬边界（同 worker）
-=======
-		BashEnv:               runner.BashEnv(commandRun), // 隔离 Runner 不继承控制面环境变量
-		WorkingDir:            mainDir,                    // 本任务工作目录 <workDir>/tasks/<taskID>
->>>>>>> theirs
 		ToolOutputDir:         cmdOutDir(mainDir),
 		MaxTurns:              m.maxTurns,                             // 0 = unlimited (configurable in agent management)
 		Compaction:            compactionConfig(m.compactionWindow()), // long chats stay within the window

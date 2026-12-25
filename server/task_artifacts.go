@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/runner"
 )
 
 func (s *Server) downloadTaskArtifact(w http.ResponseWriter, r *http.Request) {

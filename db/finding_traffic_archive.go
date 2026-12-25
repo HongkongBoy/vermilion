@@ -69,57 +69,11 @@ func restoreFindingTrafficTx(tx *sql.Tx, snapshot *TaskArchiveSnapshot) error {
 		if _, err = tx.Exec(`INSERT INTO finding_traffic_bindings SELECT * FROM json_populate_recordset(NULL::finding_traffic_bindings,$1::json)`, string(raw)); err != nil {
 			return err
 		}
-<<<<<<< ours
 		_, err = tx.Exec(`UPDATE traffic_evidence_snapshots s SET unreferenced_at=NULL
 WHERE EXISTS (
  SELECT 1 FROM finding_traffic_bindings b JOIN findings f ON f.id=b.finding_id
  WHERE b.snapshot_id=s.id AND f.task_id=$1
 )`, snapshot.TaskID)
-=======
-	}
-	bindings, err := decodeArchiveRows(snapshot.Tables["finding_candidate_traffic"])
-	if err != nil {
-		return err
-	}
-	for _, row := range bindings {
-		id, ok := jsonInt64(row["candidate_id"])
-		sid, _ := row["snapshot_id"].(string)
-		if !ok || !allowed[sid] {
-			return errors.New("invalid archived candidate evidence")
-		}
-		var owned bool
-		if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM finding_candidates WHERE id=$1 AND task_id=$2)`, id, snapshot.TaskID).Scan(&owned); err != nil {
-			return err
-		}
-		if !owned {
-			return errors.New("candidate outside archived task")
-		}
-	}
-	if err := insertArchiveRows(tx, "finding_candidate_traffic", snapshot.Tables["finding_candidate_traffic"]); err != nil {
-		return err
-	}
-	// A missing or extra binding would otherwise surface only when the Planner
-	// reviewed the restored candidate, after the archive had already been consumed.
-	var invalid bool
-	if err := tx.QueryRow(`SELECT EXISTS(
-  SELECT 1 FROM finding_candidates c
-  WHERE c.task_id=$1 AND (
-    jsonb_array_length(c.traffic_refs) <> (SELECT count(*) FROM finding_candidate_traffic b WHERE b.candidate_id=c.id)
-    OR EXISTS (
-      SELECT 1 FROM finding_candidate_traffic b JOIN traffic_evidence_snapshots s ON s.id=b.snapshot_id
-      WHERE b.candidate_id=c.id
-        AND (b.position >= jsonb_array_length(c.traffic_refs)
-             OR c.traffic_refs->b.position->>'traffic_id' IS DISTINCT FROM s.source_traffic_id)
-    )
-  ))`, snapshot.TaskID).Scan(&invalid); err != nil {
-		return err
-	}
-	if invalid {
-		return errors.New("incomplete archived candidate evidence")
-	}
-	if len(rows) > 0 || len(bindings) > 0 {
-		_, err = tx.Exec(`UPDATE traffic_evidence_snapshots s SET unreferenced_at=NULL WHERE EXISTS(SELECT 1 FROM finding_traffic_bindings b WHERE b.snapshot_id=s.id) OR EXISTS(SELECT 1 FROM finding_candidate_traffic b WHERE b.snapshot_id=s.id)`)
->>>>>>> theirs
 	}
 	return err
 }

@@ -3,7 +3,7 @@ package server
 import (
 	"sync"
 
-	"github.com/wpsec/ARTEX-local/agent"
+	"vermilion/agent"
 )
 
 func (s *Server) goBackground(fn func()) bool {

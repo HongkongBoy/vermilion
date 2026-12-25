@@ -5,9 +5,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/honeypotrules"
-	"github.com/wpsec/ARTEX-local/report"
+	"vermilion/db"
+	"vermilion/honeypotrules"
+	"vermilion/report"
 )
 
 func (s *Server) taskHoneypotReportData(taskID int64) ([]report.HoneypotSignal, []report.HoneypotCapture, error) {

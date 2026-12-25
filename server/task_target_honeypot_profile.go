@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 const targetHoneypotHostServiceProfileEndpointLimit = 256

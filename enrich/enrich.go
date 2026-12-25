@@ -255,10 +255,7 @@ func (e *Engine) doHTTP(id int64, rawURL string) {
 	if err != nil {
 		return
 	}
-<<<<<<< ours
 	req.Header.Set("User-Agent", "vermilion-enrich/1.0")
-=======
->>>>>>> theirs
 	resp, err := e.client.Do(req)
 	if err != nil {
 		return

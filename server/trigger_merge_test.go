@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/llmrec"
+	"vermilion/llmrec"
 )
 
 // A long task goal repeated per event was the dominant bloat. These tests pin the
@@ -105,7 +105,6 @@ func TestTaskContextHeaderEmptyForIntervalFire(t *testing.T) {
 	}
 }
 
-<<<<<<< ours
 // Planner 显式派发的 run 携带 findingInvocationRef，合并后必须按事件顺序完整保留，
 // 否则合并会话无法回填全部 invocation；普通 trigger 的 nil refs 合并后仍必须为 nil。
 func fiRefRuns(agentKey string, taskID int64, bodies []string, refs []findingInvocationRef) []triggeredRun {
@@ -179,15 +178,6 @@ func TestMergeAllRunsKeepsInvocationRefsAcrossTasks(t *testing.T) {
 	plain := mergeAllRuns(sameTaskFires(2))
 	if plain.invocations != nil {
 		t.Fatalf("普通 trigger all 合并后 invocations 必须为 nil，got %+v", plain.invocations)
-=======
-func TestTriggeredRunContextCarriesTaskAndAgent(t *testing.T) {
-	ctx := triggeredRunContext(context.Background(), triggeredRun{taskID: 72, agentKey: "reporter"})
-	if got := llmrec.TaskIDFrom(ctx); got != "72" {
-		t.Fatalf("triggered run task id = %q, want 72", got)
-	}
-	if got := llmrec.TaskIDFrom(triggeredRunContext(context.Background(), triggeredRun{agentKey: "reporter"})); got != "" {
-		t.Fatalf("trigger without task must stay unattributed, got %q", got)
->>>>>>> theirs
 	}
 }
 

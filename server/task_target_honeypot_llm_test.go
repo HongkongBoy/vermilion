@@ -14,10 +14,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/Autumn-27/norma/llm"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
+	"norma/llm"
+	actool "norma/tool"
+	"vermilion/agent"
+	"vermilion/db"
 )
 
 type honeypotResponseSequenceProvider struct {

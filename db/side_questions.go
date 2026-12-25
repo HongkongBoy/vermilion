@@ -14,12 +14,8 @@ import (
 	"errors"
 	"fmt"
 
-<<<<<<< ours
 	"vermilion/sidequestion"
-=======
->>>>>>> theirs
 	"github.com/google/uuid"
-	"github.com/wpsec/ARTEX-local/sidequestion"
 )
 
 var ErrSideBusy = errors.New("当前会话已有旁路问题正在回答")

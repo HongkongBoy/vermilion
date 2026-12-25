@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 func TestExecuteWAFW00FUsesSingleLowNoiseJSONProbe(t *testing.T) {

@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/runner"
+	"vermilion/runner"
 )
 
 func TestStoreArtifactPreservesOpaqueBytes(t *testing.T) {

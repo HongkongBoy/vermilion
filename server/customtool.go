@@ -24,18 +24,10 @@ import (
 	"strings"
 	"time"
 
-<<<<<<< ours
 	"vermilion/db"
 	"vermilion/xlog"
 	"norma/permission"
 	actool "norma/tool"
-=======
-	"github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/runner"
->>>>>>> theirs
 )
 
 // 本文件实现自定义工具执行器(docs/自定义工具设计.md)。system=false 的 tools 行按

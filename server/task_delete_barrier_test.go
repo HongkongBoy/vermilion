@@ -13,12 +13,7 @@ import (
 	"testing"
 	"time"
 
-<<<<<<< ours
 	"vermilion/agent"
-=======
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/runner"
->>>>>>> theirs
 )
 
 func TestEngineDeleteBarrierRejectsNewTaskOperations(t *testing.T) {

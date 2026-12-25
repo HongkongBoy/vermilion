@@ -72,15 +72,9 @@ func TestDingTalkSendsCompactMarkdownWhenLinkPresent(t *testing.T) {
 		if body["msgtype"] != "markdown" {
 			t.Fatalf("单条通知应发 markdown，得到 %v", body["msgtype"])
 		}
-<<<<<<< ours
 		card, _ := body["actionCard"].(map[string]any)
 		if card["singleURL"] != "https://vermilion.local/function/findings/detail?id=42" {
 			t.Errorf("回链丢失: %v", card["singleURL"])
-=======
-		markdown, _ := body["markdown"].(map[string]any)
-		if !strings.Contains(markdown["text"].(string), "查看详情：[打开]("+singleMsg().Items[0].DetailURL+")") {
-			t.Errorf("短 Markdown 应保留配置的详情回链: %v", markdown["text"])
->>>>>>> theirs
 		}
 	})
 	if _, err := (dingTalkChannel{}).Send(context.Background(), map[string]any{"webhook": srv.URL}, singleMsg()); err != nil {
@@ -178,7 +172,6 @@ func TestFeishuCardStructureAndSign(t *testing.T) {
 			if em["tag"] == "action" {
 				t.Errorf("短通知不应包含详情按钮: %v", em)
 			}
-<<<<<<< ours
 			actions, _ := em["actions"].([]any)
 			for _, a := range actions {
 				am, _ := a.(map[string]any)
@@ -189,8 +182,6 @@ func TestFeishuCardStructureAndSign(t *testing.T) {
 		}
 		if !foundButton {
 			t.Fatal("卡片里没有指向详情页的按钮")
-=======
->>>>>>> theirs
 		}
 	})
 	cfg := map[string]any{"webhook": srv.URL, "secret": secret}
@@ -371,16 +362,10 @@ func TestEmailMessageIsWellFormed(t *testing.T) {
 func TestEmailEscapesStructuralInjection(t *testing.T) {
 	m := Message{
 		Items: []Item{{
-<<<<<<< ours
 			Severity:  "high",
 			Name:      `<script>alert(1)</script>`,
 			Summary:   "a & b > c",
 			DetailURL: `https://vermilion.local/x?a="onmouseover=alert(1)`,
-=======
-			Severity: "high",
-			Name:     `<script>alert(1)</script>`,
-			Summary:  "a & b > c",
->>>>>>> theirs
 		}},
 	}
 	html := htmlBody(m, 0)

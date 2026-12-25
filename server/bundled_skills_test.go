@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Autumn-27/norma/skill"
+	"norma/skill"
 	"github.com/google/uuid"
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/agent"
+	"vermilion/db"
 )
 
 func TestBundledCoreSkillsLoad(t *testing.T) {

@@ -13,9 +13,9 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/wpsec/ARTEX-local/db"
-	runpkg "github.com/wpsec/ARTEX-local/runner"
+	actool "norma/tool"
+	"vermilion/db"
+	runpkg "vermilion/runner"
 )
 
 type targetHoneypotSignalInput struct {

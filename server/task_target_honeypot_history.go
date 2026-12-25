@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 func targetHoneypotPriorObservationsFromHistory(items []db.TaskTargetHoneypotLLMAssessmentHistoryItem) ([]targetHoneypotPriorObservation, bool, bool) {

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 func TestTaskMetadataPatchReturnsRenameAndPin(t *testing.T) {

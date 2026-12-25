@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/runner"
-	sandboxpkg "github.com/wpsec/ARTEX-local/sandbox"
+	"vermilion/agent"
+	"vermilion/db"
+	"vermilion/runner"
+	sandboxpkg "vermilion/sandbox"
 )
 
 type settingsMetricsRunner struct {

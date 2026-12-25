@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
-	"github.com/wpsec/ARTEX-local/notify"
+	"vermilion/agent"
+	"vermilion/db"
+	"vermilion/notify"
 )
 
 func TestLowYieldRechecksSettingsAndRetriesFailedNotice(t *testing.T) {

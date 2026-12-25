@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/wpsec/ARTEX-local/honeypotrules"
+	"vermilion/honeypotrules"
 )
 
 const (

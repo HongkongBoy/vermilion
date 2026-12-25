@@ -64,7 +64,6 @@ type Task struct {
 	// 覆盖度、不自动累积 task_scope(source=auto)、不给 agent 开放 add_task_scope/
 	// list_untested_assets、态势里不注入 coverage 块(scope 字段仍保留)。company 关联
 	// (task_scope kind=company)与此开关无关，永不受影响。见 db/task_scope.go。
-<<<<<<< ours
 	CoverageEnabled bool `json:"coverage_enabled"`
 	// 【二开·P-TPL·D2】起 —— tasks 两新列（planner 提示词快照 + 任务级 worker 池大小）
 	// PlannerPromptOverride 是 planner 提示词的任务级快照（建任务时由模板/手填灌入，之后与模板库脱钩；空=走全局/默认链）。
@@ -82,12 +81,6 @@ type Task struct {
 	// 【二开·P-TPL·D2】止
 	// 【二开·P-INTENT·D7】PreAgent 不列表（不落 tasks 表）：仅经 TaskCreateOptions 建任务时透传给 seedFirstIntent（S10）写意图 payload。
 	PreAgent string `json:"pre_agent,omitempty"`
-=======
-	CoverageEnabled     bool           `json:"coverage_enabled"`
-	AntiHoneypotEnabled bool           `json:"anti_honeypot_enabled"`
-	RunWindow           *TaskRunWindow `json:"run_window,omitempty"`
-	RunWindowRevision   int64          `json:"run_window_revision"`
->>>>>>> theirs
 }
 
 // TaskDeleteResult reports optional related-data cleanup performed in the same
@@ -202,6 +195,8 @@ type TaskCreateOptions struct {
 	// selected. The override pointer distinguishes an explicit opt-out from an
 	// older caller that still relies on the system default.
 	AntiHoneypotEnabled         bool
+	RunWindow *TaskRunWindow `json:"run_window,omitempty"`
+	RunWindowRevision int64 `json:"run_window_revision"`
 	AntiHoneypotEnabledOverride *bool
 	// A nil provider list retains the behavior of tasks created before per-task selection.
 	CyberspaceProviderIDs []string
@@ -211,12 +206,6 @@ type TaskCreateOptions struct {
 	CyberspaceAuthorizationScopes    []string
 	// InterceptRules 是任务级资产拦截规则,创建时随任务在同一事务内写入 task_intercept_rules。
 	InterceptRules []TaskInterceptRuleInput
-<<<<<<< ours
-	// CyberspaceProviderIDs 红队专项选定的搜索供应商；nil=任务未使用网络空间搜索。
-	CyberspaceProviderIDs []string
-	// CyberspaceAuthorizationConfirmed 记录建任务时的授权确认。
-	CyberspaceAuthorizationConfirmed bool
-	CyberspaceAuthorizationScopes    []string
 	// 【二开·P-INTENT·D7】起 —— TaskCreateOptions 五新字段（00 册 D7；pre_agent 种子 executor + planner 快照/模板 + worker 池）
 	// PreAgent 种子意图 executor_key（01 册 S10：种子落 open 时写 payload.executor；空=默认 worker）。
 	PreAgent string
@@ -241,9 +230,6 @@ type TaskCreateOptions struct {
 	// CopyFindingChain 仅复制 DispatchFindingID 的血缘祖先，不建立来源任务关系。
 	CopyFindingChain bool
 	// 【二开·P-INTENT·D7】止
-=======
-	RunWindow      *TaskRunWindow
->>>>>>> theirs
 }
 
 // CreateTaskWithOptions creates an exploration, task, direct source relations,
@@ -319,18 +305,12 @@ VALUES ($1, 'fact', $2, 0, 'origin', 'system')`, expID, string(originPayload)); 
 		portScope = `{"state":"pending"}`
 	}
 	t := &Task{
-<<<<<<< ours
 		Name: opts.Name, CategoryID: opts.CategoryID, CategoryName: categoryName, CategoryNKey: categoryNKey,
-=======
-		WorkspaceKey: workspaceKey,
-		Name:         opts.Name, CategoryID: opts.CategoryID, CategoryName: categoryName,
->>>>>>> theirs
 		Description: description, Goal: goal, ExplorationID: expID,
 		LLMProfileID: active, ActiveLLMProfileID: active,
 		LLMProfileIDs:  append([]int64(nil), opts.LLMProfileIDs...),
 		SourceTaskIDs:  append([]int64(nil), opts.SourceTaskIDs...),
 		CompanyIDs:     append([]int64(nil), opts.CompanyIDs...),
-<<<<<<< ours
 		TimeoutSeconds: opts.TimeoutSeconds, PlanHeartbeatSeconds: opts.PlanHeartbeatSeconds,
 		CoverageEnabled: coverageEnabled,
 		// 【二开·P-INTENT·D7】透传：prompt 快照优先于模板 id（K22）；WorkerCount 原样落列
@@ -359,32 +339,6 @@ RETURNING id, status, paused, created_at`, opts.Name, opts.CategoryID, descripti
 		if err := copyFindingChainTx(tx, expID, opts.DispatchFindingID); err != nil {
 			return nil, err
 		}
-=======
-		TimeoutSeconds: opts.TimeoutSeconds, TokenLimit: opts.TokenLimit, PlanHeartbeatSeconds: opts.PlanHeartbeatSeconds,
-		CoverageEnabled: coverageEnabled, AntiHoneypotEnabled: opts.AntiHoneypotEnabled,
-		RunWindow: window,
-	}
-	if err := tx.QueryRow(`
-	INSERT INTO tasks(name, category_id, description, goal, exploration_id, llm_profile_id, active_llm_profile_id, timeout_seconds, token_limit, plan_heartbeat_seconds, coverage_enabled, anti_honeypot_enabled, cyberspace_provider_ids, workspace_key, port_scope)
-	VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11,$12::text[],$13,$14::jsonb)
-	RETURNING id, status, paused, created_at`, opts.Name, opts.CategoryID, description, goal, expID, active, opts.TimeoutSeconds, opts.TokenLimit, opts.PlanHeartbeatSeconds, coverageEnabled, opts.AntiHoneypotEnabled, opts.CyberspaceProviderIDs, workspaceKey, portScope).
-		Scan(&t.ID, &t.Status, &t.Paused, &t.CreatedAt); err != nil {
-		return nil, err
-	}
-	if window != nil {
-		data, err := json.Marshal(window)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(`UPDATE tasks SET run_window=$2::jsonb, run_window_revision=1 WHERE id=$1`, t.ID, string(data)); err != nil {
-			return nil, err
-		}
-		if _, err := tx.Exec(`
-INSERT INTO task_run_window_audit(task_id,revision,actor,next_window) VALUES ($1,1,'ARTEX',$2::jsonb)`, t.ID, string(data)); err != nil {
-			return nil, err
-		}
-		t.RunWindowRevision = 1
->>>>>>> theirs
 	}
 	if err := insertTaskRelations(tx, t.ID, opts.SourceTaskIDs); err != nil {
 		return nil, err
@@ -424,11 +378,7 @@ func insertTaskCyberspaceAuthorizationScopes(tx *sql.Tx, d *DB, taskID int64, in
 		if err != nil {
 			return fmt.Errorf("红队专项授权范围无效：%w", err)
 		}
-<<<<<<< ours
 		scope := TaskScope{TaskID: taskID, Source: "manual", Reason: cyberspaceAuthorizationReason}
-=======
-		scope := TaskScope{TaskID: taskID, Source: "cyberspace", Reason: cyberspaceAuthorizationReason}
->>>>>>> theirs
 		var authorizationKind, authorizationDomain, authorizationNet string
 		switch parsed.Kind {
 		case "domain":
@@ -556,26 +506,12 @@ func insertTaskLLMProfiles(tx *sql.Tx, taskID int64, profileIDs []int64) error {
 
 const taskCols = `id, COALESCE(workspace_key,''), COALESCE(name,''), category_id,
 COALESCE((SELECT category.name FROM task_categories category WHERE category.id=tasks.category_id),''),
-<<<<<<< ours
 COALESCE((SELECT category.nkey FROM task_categories category WHERE category.id=tasks.category_id),''),
 description, goal, exploration_id, status, paused, queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,300), COALESCE(coverage_enabled,true), first_run_at, deadline_at, COALESCE(planner_prompt_override,''), COALESCE(worker_prompt_override,''), COALESCE(worker_count,0), COALESCE(review_auto,false), COALESCE(review_enabled,false), COALESCE(asset_mode,'pentest')` // 【二开·P-TPL·D2】尾部追加两列【二开·P-REVIEW·D2b】再追加 review_auto【二开·P-REVIEW·D2c】再追加 review_enabled【二开·P-REVIEW·D12】再追加 asset_mode
 
 func scanTask(sc interface{ Scan(...any) error }) (*Task, error) {
 	var t Task
 	if err := sc.Scan(&t.ID, &t.Name, &t.CategoryID, &t.CategoryName, &t.CategoryNKey, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.FirstRunAt, &t.DeadlineAt, &t.PlannerPromptOverride, &t.WorkerPromptOverride, &t.WorkerCount, &t.ReviewAuto, &t.ReviewEnabled, &t.AssetMode); err != nil { // 【二开·P-TPL·D2】尾部追加两个 Scan 目标【二开·P-REVIEW·D2b】再追加 ReviewAuto【二开·P-REVIEW·D2c】再追加 ReviewEnabled【二开·P-REVIEW·D12】再追加 AssetMode
-=======
-description, goal, exploration_id, status, paused, queued, queued_at, COALESCE(queue_mode,''), llm_profile_id, active_llm_profile_id, COALESCE(parent_ref,''), pinned_at, created_at, completed_at, COALESCE(timeout_seconds,0), COALESCE(plan_heartbeat_seconds,300), COALESCE(coverage_enabled,true), COALESCE(anti_honeypot_enabled,false), first_run_at, deadline_at, run_window, run_window_revision, COALESCE(token_limit,0), token_pause_kind`
-
-func scanTask(sc interface{ Scan(...any) error }) (*Task, error) {
-	var t Task
-	var window []byte
-	if err := sc.Scan(&t.ID, &t.WorkspaceKey, &t.Name, &t.CategoryID, &t.CategoryName, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.AntiHoneypotEnabled, &t.FirstRunAt, &t.DeadlineAt, &window, &t.RunWindowRevision, &t.TokenLimit, &t.TokenPauseKind); err != nil {
-		return nil, err
-	}
-	var err error
-	t.RunWindow, err = decodeTaskRunWindow(window)
-	if err != nil {
->>>>>>> theirs
 		return nil, err
 	}
 	t.Pinned = t.PinnedAt != nil
@@ -945,7 +881,6 @@ DELETE FROM assets a USING deletable d WHERE a.id=d.id`, id, expID)
 	return result, tx.Commit()
 }
 
-<<<<<<< ours
 // ═══ VERMILION 二开 · [P-INTENT·D3] ═══
 // 功能介绍：TasksWithProposed——任务列表"有待审意图"徽标数据源（01 册 D3 第七法；
 //           双条件过滤与 exploration.go 的 proposedReviewFilter 一致）。
@@ -977,18 +912,3 @@ GROUP BY t.id`)
 }
 
 // 【二开·P-INTENT·D3】止
-=======
-// RaisePausedTaskTokenLimit 以旧上限作为版本，避免过期页面覆盖另一窗口确认的额度。
-func (d *DB) RaisePausedTaskTokenLimit(ctx context.Context, taskID, expected, limit int64) (bool, error) {
-	result, err := d.ExecContext(ctx, `UPDATE tasks SET token_limit=$3,
-		token_pause_kind=CASE WHEN token_pause_kind='token_limit_reached' THEN '' ELSE token_pause_kind END
-		WHERE id=$1 AND deleted_at IS NULL AND paused=true AND token_limit=$2
-		  AND token_limit > 0 AND token_limit < $3
-		  AND status NOT IN ('done','failed','timeout','stopping','stopped')`, taskID, expected, limit)
-	if err != nil {
-		return false, err
-	}
-	n, err := result.RowsAffected()
-	return n == 1, err
-}
->>>>>>> theirs

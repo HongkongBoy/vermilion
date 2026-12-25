@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/wpsec/ARTEX-local/db"
+	actool "norma/tool"
+	"vermilion/db"
 )
 
 func candidateToolResult(c *db.FindingCandidate, note string) (actool.Result, error) {

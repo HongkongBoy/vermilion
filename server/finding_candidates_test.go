@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/agent"
+	"vermilion/db"
 )
 
 func TestTriggeredRunContextCarriesTaskRunInfo(t *testing.T) {

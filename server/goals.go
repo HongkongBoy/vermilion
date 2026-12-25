@@ -375,13 +375,7 @@ func (s *Server) admitTaskLocked(t *Task, mode string, source taskAdmissionSourc
 func (s *Server) hasReadyQueuedTask(excludeID string) bool {
 	for _, task := range s.m.List() {
 		lifecycle := task.lifecycleSnapshot()
-<<<<<<< ours
 		if task.ID != excludeID && lifecycle.Queued && !lifecycle.Paused && !isTerminalStatus(lifecycle.Status) && s.engine.CanDispatch(task) {
-=======
-		if task.ID != excludeID && lifecycle.Queued && !lifecycle.Paused && task.integrityInProgress.Load() == 0 &&
-			!s.engine.integrityPausePending(task.ID) && !isTerminalStatus(lifecycle.Status) &&
-			task.windowSnapshot().allowed(time.Now()) && s.engine.ReadyFor(task) {
->>>>>>> theirs
 			return true
 		}
 	}
@@ -482,13 +476,8 @@ func (s *Server) reconcileConcurrency() {
 	if enabled {
 		for _, task := range s.m.List() {
 			lifecycle := task.lifecycleSnapshot()
-<<<<<<< ours
 			if lifecycle.Queued || lifecycle.Paused || s.engine.IsPaused(task.ID) || s.engine.IsDeleting(task.ID) ||
 				isTerminalStatus(lifecycle.Status) || s.engine.CanDispatch(task) || s.engine.ActiveLLMCalls(task.ID) > 0 {
-=======
-			if lifecycle.Queued || lifecycle.Paused || lifecycle.SandboxError != "" || s.engine.IsPaused(task.ID) || s.engine.IsDeleting(task.ID) ||
-				isTerminalStatus(lifecycle.Status) || s.engine.ReadyFor(task) || s.engine.ActiveLLMCalls(task.ID) > 0 {
->>>>>>> theirs
 				continue
 			}
 			mode := s.resumeAdmissionMode(task)
@@ -554,13 +543,7 @@ func (s *Server) reconcileConcurrency() {
 		// Keep FIFO order, but do not consume a concurrency slot for a task
 		// whose explicit chain/global provider is unavailable. It will be retried
 		// after the user configures or resets its LLM chain.
-<<<<<<< ours
 		if lifecycle.Paused || (enabled && !s.engine.CanDispatch(task)) {
-=======
-		if lifecycle.Paused || lifecycle.SandboxError != "" || s.resolvedTaskStatus(task) == "sandbox_lifecycle_error" ||
-			task.integrityInProgress.Load() > 0 || s.engine.integrityPausePending(task.ID) ||
-			!task.windowSnapshot().allowed(time.Now()) || (enabled && !s.engine.ReadyFor(task)) {
->>>>>>> theirs
 			continue
 		}
 		mode := lifecycle.QueueMode

@@ -19,18 +19,11 @@ import (
 	"strings"
 	"time"
 
-<<<<<<< ours
 	"vermilion/agent"
 	"vermilion/db"
 	"vermilion/xlog" // 【二开·P-LOG·S8】spawn_task 四参数接收 DEBUG
 	"norma/permission"
 	actool "norma/tool"
-=======
-	"github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
->>>>>>> theirs
 )
 
 // jsonResult marshals v to a JSON tool result.
@@ -61,11 +54,8 @@ func (s *Server) hostTools() ([]actool.CoreTool, map[string][]string) {
 	tools = append(tools, s.platformTools()...) // 平台操作工具(建改 skill/工具/MCP，给 Auto 用)
 	tools = append(tools, s.cyberspaceAttackSurfaceTool())
 	tools = append(tools, s.cyberspaceAttackSurfaceCandidateListTool(), s.cyberspaceAttackSurfaceReviewTool())
-<<<<<<< ours
 	tools = append(tools, s.softwareAuditTools()...)
 	tools = append(tools, s.codeAuditPipelineTools()...)
-=======
->>>>>>> theirs
 	custom, err := s.customTools()
 	if err != nil {
 		log.Printf("[custom-tool] 加载失败: %v", err)
@@ -267,7 +257,6 @@ func (s *Server) toolListLLMProfiles() actool.CoreTool {
 		})
 }
 
-<<<<<<< ours
 // resolveSpawnReview preserves an explicitly enabled parent review and otherwise
 // applies the selected scenario default. scenarioNKey is resolved for both
 // stable-nkey and legacy numeric template references before this is called.
@@ -280,10 +269,6 @@ func (s *Server) resolveSpawnReview(inherited bool, scenarioNKey string) (bool, 
 		return false, err
 	}
 	return cat != nil && cat.DefaultReviewEnabled, nil
-=======
-func tokenLimitMillionsParam() map[string]any {
-	return map[string]any{"type": "number", "minimum": 0, "description": "可选的本任务 Token 上限，单位 M。1 M 等于 1000000 个 Token，可填小数，省略或 0 表示不限。达到上限后自动暂停。"}
->>>>>>> theirs
 }
 
 func (s *Server) toolSpawnTask() actool.CoreTool {
@@ -311,13 +296,9 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 		}, "description", "goal"),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
-<<<<<<< ours
 				FindingID            int64           `json:"finding_id"`
 				TargetAsset          string          `json:"target_asset"`
 				Name                 string          `json:"name"`
-=======
-				taskTokenLimitInput
->>>>>>> theirs
 				Description          string          `json:"description"`
 				Goal                 string          `json:"goal"`
 				ParentRef            string          `json:"parent_ref"`
@@ -335,20 +316,10 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 				// 【二开·P-INTENT·U23】可选审核开关：只能加强不能减弱
 				ReviewEnabled *bool `json:"review_enabled"`
 			}
-<<<<<<< ours
 			_ = json.Unmarshal(in, &a)
 			// 【二开·P-LOG·S8】起 —— 四参数接收留痕（DEBUG 级；排障：LLM 到底传了什么）
 			xlog.Debugf("[spawn] spawn_task 收到参数：pre_agent=%q planner_template_id=%d planner_template_nkey=%q worker_count=%d planner_prompt_bytes=%d", a.PreAgent, a.PlannerTemplateID, a.PlannerTemplateNKey, a.WorkerCount, len(a.PlannerPrompt))
 			// 【二开·P-LOG·S8】止
-=======
-			if err := json.Unmarshal(in, &a); err != nil {
-				return actool.Errorf("任务参数格式无效"), nil
-			}
-			tokenLimit, err := a.tokens()
-			if err != nil {
-				return actool.Errorf(err.Error()), nil
-			}
->>>>>>> theirs
 			if strings.TrimSpace(a.Description) == "" {
 				a.Description = "未命名任务"
 			}
@@ -494,16 +465,11 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 			if pin != nil {
 				llmIDs = []int64{*pin}
 			}
-<<<<<<< ours
 			t, err := s.m.CreateTaskWithOptions(a.Description, a.Goal, db.TaskCreateOptions{
 				Name:                 resolveSpawnTaskName(scenarioNKey, a.Name, dispatchAssetKeys),
 				CategoryID:           categoryID,
 				WorkerPrompt:         workerPrompt,
 				CopyFindingChain:     a.FindingID > 0,
-=======
-			t, err := s.createTaskWithOptions(ctx, a.Description, a.Goal, db.TaskCreateOptions{
-				SourceTaskIDs:        sourceIDs,
->>>>>>> theirs
 				LLMProfileIDs:        llmIDs,
 				TimeoutSeconds:       a.TimeoutSeconds,
 				TokenLimit:           tokenLimit,
@@ -881,7 +847,6 @@ func (s *Server) seedOrchestrationTools() {
 	s.seedWorkerReadbackRebind()  // 修复旧迁移误删：把 search_all_worker_traces/get_worker_trace/node_detail 补绑回 worker(一次性)
 	s.seedAutoReportFindingBinding()
 	s.unbindGoalMetDefault()
-<<<<<<< ours
 	s.reseedGoalsPrompt()             // goals 提示词加入「抽操作约束」步 → 旧库追加一版新默认(一次性)
 	s.reseedMainAgentPrompt()         // mainagent 提示词加入「目标达成后 add_intent 反问是否建目标」(一次性)
 	s.reseedPlannerPrompt()           // planner 提示词:重写「0 意图」正当理由 + 加量化验收核对(一次性)
@@ -900,47 +865,6 @@ func (s *Server) seedOrchestrationTools() {
 	s.upgradePlannerFindingDispatch() // 关闭 dispatcher/cleaner 旧全局 Finding 入口
 	s.upgradeReporterTriggerMessage() // 老库补迁移:让 reporter 回传 evidence_version(一次性)
 	s.seedFindingTrafficTools()       // 增加可选证据参数及只读证据工具，保留用户配置
-=======
-	s.reseedGoalsPrompt()                  // goals 提示词加入「抽操作约束」步 → 旧库追加一版新默认(一次性)
-	s.reseedMainAgentPrompt()              // mainagent 提示词加入「目标达成后 add_intent 反问是否建目标」(一次性)
-	s.upgradeVerificationPrompts()         // 仅替换仍为旧默认值的提示词
-	s.seedReporterAgent()                  // 预置「报告撰写」agent + 工具绑定 + finding 触发器(一次性)
-	s.upgradeReporterDefaultPrompt()       // 老库默认 prompt 增加交付报告，保留用户自定义版本
-	s.upgradeReporterDefaultPromptV3()     // 默认报告使用真人可读内容并自动附加原始报文
-	s.upgradeReporterDeliveryTemplate()    // 默认交付报告升级为真人可读标题和链路图规范
-	s.upgradeReporterDeliveryTemplateV17() // 分离 Markdown 报告与 JSON 草稿规则，避免格式指令冲突
-	s.upgradeReporterDeliveryTemplateV18() // 统一事实整理、影响边界和攻击链顺序要求
-	s.upgradeReporterDeliveryTemplateV19() // 明确接口路径、字数检查和单一修复实现
-	s.upgradeReporterDeliveryTemplateV20() // 更新共享攻击链规范，避免旧默认提示词重复叠加
-	s.upgradeReporterDeliveryTemplateV21() // 收紧合成样本、根因和未验证影响的表述
-	s.upgradeReporterDeliveryTemplateV22() // 明确独立对照分支、原样命令和潜在影响边界
-	s.upgradeReporterDeliveryTemplateV23() // 改善 Burp 请求包、报告术语和攻击链可读性
-	s.upgradeReporterDeliveryTemplateV24() // 要求所有 HTTP 报告附 Burp 请求包
-	s.upgradeReporterDeliveryTemplateV25() // 为交付报告增加字段篇幅预算与去重要求
-	s.upgradeReporterDeliveryTemplateV26() // 区分根因证据与有依据的行为修复建议
-	s.upgradeReporterDeliveryTemplateV27() // 禁止合成内容误报泄露并收敛为单一修复措施
-	s.upgradeReporterDeliveryTemplateV28() // 禁止非 HTTP 请求包与未经确认的条件式修复结论
-	s.upgradeReporterDeliveryTemplateV29() // 收敛常见修复措施并核对每次请求结果
-	s.upgradeReporterDeliveryTemplateV30() // 固定常见单项修复并补齐发现过程标题
-	s.upgradeReporterDeliveryTemplateV31() // 明确合成数据的潜在机密性影响表述
-	s.upgradeReporterDeliveryTemplateV32() // 确保 HTTP 报告含 Burp 请求并收敛修复措施
-	s.upgradeReporterDeliveryTemplateV33() // 禁止把合成材料写成已发生的机密性影响
-	s.upgradeReporterDeliveryTemplateV34() // 明确合成范围并整理 Burp 请求与攻击链
-	s.upgradeReporterDeliveryTemplateV35() // 固定攻击链分组节点，避免出现第二个根
-	s.upgradeReporterDeliveryTemplateV36() // 避免把合成文件称为真实敏感资产
-	s.upgradeReporterDeliveryTemplateVersion("reporter_prompt_delivery_template_v37")
-	s.upgradeReporterDeliveryTemplateVersion("reporter_prompt_delivery_template_v38")
-	s.upgradeReporterDeliveryTemplateVersion("reporter_prompt_delivery_template_v39")
-	s.upgradeReporterDeliveryTemplateVersion("reporter_prompt_delivery_template_v40")
-	s.upgradeReporterDeliveryTemplateVersion("reporter_prompt_delivery_template_v41")
-	s.upgradeReporterDeliveryTemplateVersion("reporter_prompt_delivery_template_v42")
-	s.upgradeReporterDeliveryTemplateVersion("reporter_prompt_delivery_template_v43")
-	s.upgradeReporterDeliveryTemplateVersion("reporter_prompt_delivery_template_v44")
-	s.upgradeReporterDeliveryTemplateVersion("reporter_prompt_delivery_template_v45")
-	s.upgradeReporterTriggerMessage()    // 老库触发消息同步报告版式与链路图规范
-	s.upgradeReporterTriggerMessageV11() // 移除触发消息中重复的报告写作规则
-	s.seedFindingTrafficTools()          // 增加可选证据参数及只读证据工具，保留用户配置
->>>>>>> theirs
 	s.seedFindingWorkflowTools()
 	s.upgradeFindingCandidateToolSurface() // 候选审核后编号说明同步，保留用户编辑
 	// 注：pentest 的默认工具绑定无需迁移——BuiltinToolSeeds 在全新初始化时就把
@@ -954,11 +878,7 @@ func (s *Server) seedOrchestrationTools() {
 // reaches an old DB otherwise. Preserves each tool's agent binding + enabled flag.
 // Bump the flag whenever these tools' schemas/descriptions change in code.
 func (s *Server) refreshBuiltinToolSchemas() {
-<<<<<<< ours
 	const flag = "tool_schema_refresh_v16_asset_extra" // v16：insert_assets 增加 extra 入参（合并写入资产 extra，登记主机名/OS/备注等主机信息）
-=======
-	const flag = "tool_schema_refresh_v9_cyberspace_triage"
->>>>>>> theirs
 	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
 		return
 	}
@@ -2150,7 +2070,6 @@ func (s *Server) upgradeVerificationPrompts() {
 			log.Printf("[prompts] %s 复核提示词已升级", key)
 		}
 	}
-<<<<<<< ours
 	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 无论成功与否只尝试一次
 	a, err := s.m.pg.GetAgentByKey("planner")
 	if err != nil || a == nil {
@@ -2199,8 +2118,6 @@ func (s *Server) reseedWorkerPrompt() {
 		return
 	}
 	log.Printf("[prompts] worker 提示词已追加新默认版本(v6:vulnclass 归类规范+严重档证据门槛,一次性)")
-=======
->>>>>>> theirs
 }
 
 // reporterToolCallMessage 必须无条件要求先读一次 get_finding_traffic 再写报告。

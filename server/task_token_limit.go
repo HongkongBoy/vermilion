@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/norma/llm"
-	"github.com/wpsec/ARTEX-local/agent"
-	"github.com/wpsec/ARTEX-local/db"
+	"norma/llm"
+	"vermilion/agent"
+	"vermilion/db"
 )
 
 const maxExactTaskTokens = 1<<53 - 1

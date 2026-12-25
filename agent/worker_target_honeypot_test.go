@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/wpsec/ARTEX-local/db"
-	runnerpkg "github.com/wpsec/ARTEX-local/runner"
+	"vermilion/db"
+	runnerpkg "vermilion/runner"
 )
 
 type targetHoneypotHTTPProbeFake struct {

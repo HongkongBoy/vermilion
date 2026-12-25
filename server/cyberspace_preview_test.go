@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/wpsec/ARTEX-local/db"
+	"vermilion/db"
 )
 
 func TestCyberspacePreviewDomain(t *testing.T) {
