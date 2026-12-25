@@ -26,6 +26,15 @@ type Input struct {
 	Findings    []*db.Node
 	AssetMode   string // 场景（pentest/vuln_research/code_audit/binary_audit），决定报告标题与结构
 	HoneypotWarningSignals map[int64]string
+	TaskID                     int64
+	FirstRunAt                 int64
+	IsolationEnabled           bool
+	SuppressedHoneypotFindings []*db.Node
+	UnlistedFindingCount       int
+	HasOlderFindings           bool
+	HoneypotWarningLabels      map[int64]string
+	HoneypotSignals            []HoneypotSignal
+	HoneypotCaptures           []HoneypotCapture
 }
 
 // sceneTitles 把资产模式映射到报告标题。

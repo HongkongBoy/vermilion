@@ -41,9 +41,17 @@ import (
 	actool "norma/tool"
 	"norma/transcript"
 	"vermilion/runner"
+	"norma/harness"
 )
 
 // BuildVersion is the backend application version, injected from cmd/vermilion at
+
+// A Docker daemon restart can briefly remove the Supervisor DNS record while its services recover.
+const (
+	antiHoneypotRunnerCheckTimeout       = 30 * time.Second
+	antiHoneypotRunnerAttemptTimeout     = 3 * time.Second
+	antiHoneypotRunnerCheckRetryInterval = 500 * time.Millisecond
+)
 // startup (which in turn gets it from -ldflags "-X main.version=<tag>").
 // Defaults to the current release for local builds. Exposed to the frontend via GET /api/health.
 var BuildVersion = "1.0.3"
@@ -1917,6 +1925,7 @@ type createTaskReq struct {
 	CyberspaceSearchEnabled          bool     `json:"cyberspace_search_enabled,omitempty"`
 	CyberspaceAuthorizationConfirmed bool     `json:"cyberspace_authorization_confirmed,omitempty"`
 	CyberspaceAuthorizationScopes    []string `json:"cyberspace_authorization_scopes,omitempty"`
+	RunWindow *db.TaskRunWindow `json:"run_window,omitempty"`
 }
 
 func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
@@ -2154,7 +2163,7 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		ReviewEnabled: reviewEnabled, AssetMode: assetMode,
 		CyberspaceProviderIDs:            req.CyberspaceProviderIDs,
 		CyberspaceAuthorizationConfirmed: req.CyberspaceAuthorizationConfirmed,
-		CyberspaceAuthorizationScopes:    req.CyberspaceAuthorizationScopes,
+		CyberspaceAuthorizationScopes:    automaticCyberspaceScopes,
 	})
 	if err != nil {
 		if errors.Is(err, errAntiHoneypotDisabled) {
@@ -4288,6 +4297,8 @@ func (s *Server) settingsPayload() map[string]any {
 	}
 	return map[string]any{
 		"traffic_capture":          s.m.TrafficEnabled(),
+		"low_yield_minutes":         lowYield.Minutes,
+		"low_yield_auto_pause":      lowYield.AutoPause,
 		"agent_traffic_binding":    s.m.pg.GetBool(settingAgentTrafficBinding, false),
 		"llm_record":               s.m.LLMRecordEnabled(),
 		"web_search_enabled":       on,
@@ -4384,6 +4395,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	var sandboxProfileApply *agent.SandboxProfileApplyResult
 	var req struct {
 		TrafficCapture      *bool `json:"traffic_capture"`
+		LowYieldMinutes    *int  `json:"low_yield_minutes"`
+		LowYieldPause      *bool `json:"low_yield_auto_pause"`
 		AgentTrafficBinding *bool `json:"agent_traffic_binding"`
 		LLMRecord           *bool `json:"llm_record"` // LLM 录制开关（默认关）；即时生效，无需重建 agent
 		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey
@@ -4913,7 +4926,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 			agentMsg := composeAgentMessage(agentMessage, req.Attachments, taskDir)
 			s.engine.BeginLLMCall(t.ID)
 			defer s.engine.EndLLMCall(t.ID)
-			_, err := ma.Chat(ctx, maTaskID, mainSeg, s.m.Assets(), t.Store, t.Goal, agentMsg, emit, t.Notify, resume, t.NotifyGoal, t.NotifyHint)
+			_, err := ma.Chat(ctx, maTaskID, mainSeg, s.m.Assets(), t.Store, t.Goal, agentMsg, hooks, emit, t.Notify, resume, t.NotifyGoal, t.NotifyHint)
 			if err != nil && ctx.Err() == nil {
 				s.engine.emitActivity(t, db.Activity{Worker: "mainagent", Kind: "text", IsError: true, Summary: "（主 Agent 出错：" + err.Error() + "）", MainSeg: segPtr})
 			}
@@ -4926,6 +4939,9 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 202, map[string]any{"status": "accepted", "mode": "llm"})
 		return
 	}
+	window := t.windowSnapshot()
+	now := time.Now()
+	pausedChat := t.lifecycleSnapshot().Paused || !window.allowed(now)
 	var reply string
 	if pausedChat {
 		reply = s.pausedFallbackChat(t)
@@ -5084,7 +5100,12 @@ func (s *Server) getReport(w http.ResponseWriter, r *http.Request) {
 	}
 	md := report.Markdown(report.Input{
 		Title: t.Description, Goal: t.Goal, GeneratedAt: time.Now(),
-		AssetCounts: counts, Findings: findings, AssetMode: t.AssetMode,
+		TaskID: taskID, FirstRunAt: t.lifecycleSnapshot().FirstRunAt, IsolationEnabled: t.AntiHoneypotEnabled,
+		AssetCounts: counts, Findings: findings, SuppressedHoneypotFindings: suppressedHoneypotFindings,
+		UnlistedFindingCount:   len(allFindings) - len(findings) - len(suppressedHoneypotFindings),
+		HasOlderFindings:       hasOlderFindings,
+		HoneypotWarningSignals: warnings, HoneypotWarningLabels: warningLabels,
+		HoneypotSignals: honeypotSignals, HoneypotCaptures: honeypotCaptures,
 	})
 	pending, err := t.Store.PendingFindingCandidates(r.Context())
 	if err != nil {

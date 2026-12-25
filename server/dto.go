@@ -74,6 +74,22 @@ type TaskDTO struct {
 	AssetMode          string             `json:"asset_mode"`       // 【二开·P-REVIEW·D12】资产图模式标签（m04039）
 	RunWindowStatus string             `json:"run_window_status,omitempty"`
 	RunWindowNextAt string             `json:"run_window_next_at,omitempty"`
+	SandboxError        string             `json:"sandbox_lifecycle_error,omitempty"`
+	RunnerExists        bool               `json:"runner_exists"`
+	RunnerActive        bool               `json:"runner_active"` // 容器存在且未冻结
+	RunnerPaused        bool               `json:"runner_paused,omitempty"`
+	RunnerReleased      bool               `json:"runner_released,omitempty"`
+	TokenLimit          int64              `json:"token_limit"`
+	TokenPauseKind      string             `json:"token_pause_kind,omitempty"`
+	HoneypotAvoidance   bool               `json:"honeypot_avoidance_enabled"` // 蜜罐识别与规避策略快照(创建时定)
+	AntiHoneypotEnabled bool               `json:"anti_honeypot_enabled"`      // 兼容旧客户端；与 honeypot_avoidance_enabled 保持一致
+	RunWindow           *db.TaskRunWindow  `json:"run_window,omitempty"`
+	RunWindowRevision   int64              `json:"run_window_revision"`
+	DeadlineAt          string             `json:"deadline_at,omitempty"`
+	ReportStatus        string             `json:"report_status,omitempty"` // writing | complete; scheduled pause only
+	MetricsUnavailable    bool `json:"metrics_unavailable,omitempty"`
+	TokenUsageUnavailable bool `json:"token_usage_unavailable,omitempty"`
+	RunnerReleasePending  bool `json:"runner_release_pending,omitempty"`
 }
 
 // FindingSeverityDTO 是任务列表里按严重度分档的漏洞计数（严重/高/中/低）。
@@ -461,8 +477,15 @@ func findingDTO(n *db.Node) FindingDTO {
 // per-task view shows the same triage state and anchored assets as the global page;
 // nodes with no row keep the 'pending' default and no finding_id (not editable).
 // assets pre-resolves the anchored asset rows for label rendering.
-func findingDTOsForTask(t *Task, in []*db.Node, meta map[int64]db.FindingMeta, assets map[int64]*db.Asset) []FindingDTO {
-	return findingDTOsForOwner(t.ID, t.Name, t.Description, in, meta, assets)
+func findingDTOsForTask(t *Task, in []*db.Node, meta map[int64]db.FindingMeta, assets map[int64]*db.Asset, warnings map[int64]string) []FindingDTO {
+	out := findingDTOsForOwner(t.ID, t.Name, t.Description, in, meta, assets)
+	for index, node := range in {
+		if signal, ok := warnings[node.ID]; ok {
+			out[index].HoneypotSuspected = true
+			out[index].HoneypotSignal = signal
+		}
+	}
+	return out
 }
 
 func findingDTOsForOwner(taskID, name, description string, in []*db.Node, meta map[int64]db.FindingMeta, assets map[int64]*db.Asset) []FindingDTO {

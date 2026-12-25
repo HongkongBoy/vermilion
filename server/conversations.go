@@ -14,7 +14,6 @@ import (
 	"math"
 	"net/http"
 	"path/filepath"
-	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
@@ -23,7 +22,6 @@ import (
 	"vermilion/agent"
 	"vermilion/db"
 	"vermilion/intercept"
-	"vermilion/sidequestion"
 	"vermilion/llmrec"
 )
 

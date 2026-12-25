@@ -20,6 +20,7 @@ import (
 	"vermilion/agent"
 	"vermilion/db"
 	"vermilion/xlog" // 【P-LOG·M1】step 吞错修复
+	"vermilion/notify"
 )
 
 // Scheduler drives P3 triggers: on each tick it fires due interval triggers and
@@ -40,6 +41,10 @@ const (
 	schedKeyLastTimeout    = "last_timeout_id"    // watermark: max task id fired for task timeout
 	schedKeyLastToolCall   = "last_toolcall_id"   // watermark: max activity id fired for tool call
 	schedKeyLastTaskCreate = "last_taskcreate_id" // watermark: max task id fired for task create
+	triggerDispatchBatch   = 100
+	triggerDispatchLease   = 30 * time.Second
+	candidateApprovalLease = 2 * time.Minute
+	reportRecoveryLease    = 20 * time.Minute
 
 	findingInvocationRetryAfter = 10 * time.Minute
 	findingInvocationSweepLimit = 50
