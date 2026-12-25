@@ -296,6 +296,7 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 		}, "description", "goal"),
 		func(ctx context.Context, in json.RawMessage) (actool.Result, error) {
 			var a struct {
+				taskTokenLimitInput
 				FindingID            int64           `json:"finding_id"`
 				TargetAsset          string          `json:"target_asset"`
 				Name                 string          `json:"name"`
@@ -317,6 +318,10 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 				ReviewEnabled *bool `json:"review_enabled"`
 			}
 			_ = json.Unmarshal(in, &a)
+			tokenLimit, err := a.tokens()
+			if err != nil {
+				return actool.Errorf(err.Error()), nil
+			}
 			// 【二开·P-LOG·S8】起 —— 四参数接收留痕（DEBUG 级；排障：LLM 到底传了什么）
 			xlog.Debugf("[spawn] spawn_task 收到参数：pre_agent=%q planner_template_id=%d planner_template_nkey=%q worker_count=%d planner_prompt_bytes=%d", a.PreAgent, a.PlannerTemplateID, a.PlannerTemplateNKey, a.WorkerCount, len(a.PlannerPrompt))
 			// 【二开·P-LOG·S8】止
@@ -2070,24 +2075,6 @@ func (s *Server) upgradeVerificationPrompts() {
 			log.Printf("[prompts] %s 复核提示词已升级", key)
 		}
 	}
-	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 无论成功与否只尝试一次
-	a, err := s.m.pg.GetAgentByKey("planner")
-	if err != nil || a == nil {
-		return // 全新库尚未建 agent 行时,seedPrompts 会直接 seed 最新默认,无需此迁移
-	}
-	tmpl := agent.BuiltinPromptSeeds()["planner"]
-	if tmpl == "" {
-		return
-	}
-	// 全新库 seedPrompts 已 seed 最新默认 → 当前版本已等于代码默认,不必再追加重复版本。
-	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
-		return
-	}
-	if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
-		log.Printf("[prompts] planner 提示词重刷为新默认失败: %v", err)
-		return
-	}
-	log.Printf("[prompts] planner 提示词已追加新默认版本(精简重构+克制降级去重+深度优先+否定复核上界,一次性)")
 }
 
 // reseedWorkerPrompt 把 worker 提示词刷成【当前代码默认】——v6 在 v5（中性化重写）基础上
@@ -2704,4 +2691,29 @@ func (s *Server) plannerTemplateList() string {
 
 func tokenLimitMillionsParam() map[string]any {
 	return map[string]any{"type": "number", "minimum": 0, "description": "可选的本任务 Token 上限，单位 M。1 M 等于 1000000 个 Token，可填小数，省略或 0 表示不限。达到上限后自动暂停。"}
+}
+
+func (s *Server) reseedPlannerPrompt() {
+	const flag = "planner_prompt_compact_realistic_v2"
+	if v, _, _ := s.m.pg.GetSetting(flag); v == "true" {
+		return
+	}
+	defer func() { _ = s.m.pg.SetSetting(flag, "true") }() // 无论成功与否只尝试一次
+	a, err := s.m.pg.GetAgentByKey("planner")
+	if err != nil || a == nil {
+		return // 全新库尚未建 agent 行时,seedPrompts 会直接 seed 最新默认,无需此迁移
+	}
+	tmpl := agent.BuiltinPromptSeeds()["planner"]
+	if tmpl == "" {
+		return
+	}
+	// 全新库 seedPrompts 已 seed 最新默认 → 当前版本已等于代码默认,不必再追加重复版本。
+	if cur, err := s.m.pg.CurrentPrompt(a.ID); err == nil && cur == tmpl {
+		return
+	}
+	if _, err := s.m.pg.ResetPromptToDefault(a.ID, tmpl); err != nil {
+		log.Printf("[prompts] planner 提示词重刷为新默认失败: %v", err)
+		return
+	}
+	log.Printf("[prompts] planner 提示词已追加新默认版本(精简重构+克制降级去重+深度优先+否定复核上界,一次性)")
 }

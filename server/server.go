@@ -224,8 +224,9 @@ func NewWithOptions(ctx context.Context, m *Manager, skillDir string, dataDir st
 		chatCancel: map[string]context.CancelCauseFunc{}, triggerQ: map[string][]triggeredRun{},
 		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{},
 		profChatAgents: map[int64]*agent.ChatAgent{},
-		provByProfile:  map[int64]*provEntry{}, llmHealth: newLLMHealthRegistry(m.pg),
+		provByProfile:  map[int64]*provEntry{},
 		taskAgents: map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1)}
+	s.llmHealth = newLLMHealthRegistry(m.pg, s.goBackground)
 	// 【二开·P-EXEC·S1】engine.providerFn：执行器 agent 的 LLM 装配回调（走 providerForProfile 缓存链）
 	// 非零 id 先调用 providerForProfile 且 ok 才返回；id=0 或构建失败回退全局 Provider。
 	s.engine.providerFn = func(profileID int64) (llm.Provider, agent.Config, bool) {
@@ -383,7 +384,7 @@ func NewWithOptions(ctx context.Context, m *Manager, skillDir string, dataDir st
 		// Fill the tool cache for any enabled MCP that has none yet (notably the
 		// seeded browser MCP on first run). Async so it never blocks startup.
 		go s.discoverEmptyMCPsOnStartup()
-		logSink.SetDB(ctx, m.pg) // restore last 100 log rows and enable async persistence
+		logSink.SetDB(s.ctx, m.pg, s.goBackground) // restore last 100 log rows and enable async persistence
 		// 【P-LOG·M0】日志级别热切换：DB 设置 > 环境变量（xlog 包默认值）。
 		if v, ok, _ := m.pg.GetSetting(settingLogLevel); ok {
 			xlog.SetLevel(v)
