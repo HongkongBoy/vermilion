@@ -53,6 +53,15 @@ export interface Task {
   review_enabled?: boolean; // 【二开·P-REVIEW·D2c】任务级审核总开关（m03934：默认关；开=审核 tab+runner+端点启用，LLM 随任务）
   asset_mode?: string; // 【二开·P-REVIEW·D12】资产图模式标签（m04039：pentest/vuln_research/code_audit）
   // 【二开·P-INTENT·U5】止
+  // ---- 沙箱隔离 + 蜜罐识别与规避（ARTEX-Pro 移植）----
+  honeypot_avoidance_enabled?: boolean;
+  anti_honeypot_enabled?: boolean;
+  runner_exists?: boolean;
+  runner_active?: boolean;
+  runner_paused?: boolean | null;
+  runner_released?: boolean | null;
+  sandbox_lifecycle_error?: string;
+
 }
 
 export interface TaskCategory {
@@ -1015,6 +1024,29 @@ export interface TrafficHost {
   count: number;
 }
 
+// ---- 沙箱隔离 + 蜜罐识别与规避（ARTEX-Pro 移植）----
+export interface HoneypotAvoidanceTaskMetric {
+  task_id: number;
+  created_at?: string;
+  creation_millis?: number;
+  runtime_seconds?: number;
+  cpu_percent_peak?: number;
+  memory_bytes_peak?: number;
+}
+
+export interface HoneypotAvoidanceMetrics {
+  active_runners: number;
+  available: boolean;
+  circuit_breaker_count?: number;
+  collected_at?: string;
+  cpu_percent_peak?: number;
+  memory_bytes_peak?: number;
+  network_denied_count?: number;
+  oldest_queue_wait_seconds?: number;
+  queued_tasks?: number;
+  tasks?: HoneypotAvoidanceTaskMetric[] | null;
+}
+
 // ---- App settings (runtime toggles) ----
 export interface Settings {
   traffic_capture: boolean;
@@ -1062,6 +1094,13 @@ export interface Settings {
   notify_enabled?: boolean; // 推送总开关，默认开；用于维护期一键止血
   notify_public_base_url?: string; // 漏洞详情回链的外部访问地址；空=消息不带回链
   notify_digest_interval_min?: number; // 汇总模式周期（分钟），默认 30
+  // ---- 沙箱隔离 + 蜜罐识别与规避 ----
+  honeypot_avoidance_enabled?: boolean;
+  anti_honeypot_enabled?: boolean;
+  honeypot_avoidance_runner_available?: boolean;
+  honeypot_avoidance_metrics?: HoneypotAvoidanceMetrics;
+  sandbox_profile?: Record<string, unknown>;
+
 }
 
 // ---- 漏洞 IM 推送 ----

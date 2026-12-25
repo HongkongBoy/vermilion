@@ -8,6 +8,8 @@
 
 ### 新增
 
+- **沙箱镜像自动构建**：`ensure-sandbox.ps1` 在 `vermilion-sandbox:1.0.3` 缺失时自动 `docker build docker/sandbox`（Dockerfile + linux 二进制随仓库/部署目录 `docker/sandbox/` 提供）；新电脑双击 `启动.bat` 可自动拉基础镜像并构建。
+- **新 UI 页面「沙箱与蜜罐」**（`/system/sandbox`，侧栏系统组）：全局 `honeypot_avoidance_enabled` 开关（PUT /api/settings）、Runner 可用性 + 实时指标、活跃 Runner 列表、任务策略快照表（蜜罐标记 / Runner 状态 / 沙箱错误）。
 - **沙箱隔离 + 蜜罐识别与规避（ARTEX-Pro 0.3.21 移植）**：三方合并（base ARTEX 0.3.15）+ 控制面接线；`sandbox/`、`runner/`、`transporttls/`、`honeypotrules/` 包，`-runner` / `-sandbox-supervisor` / `-sandbox-egress-proxy` 三模式；Windows（Docker Desktop）部署：`docker/sandbox/Dockerfile`（vermilion-sandbox:1.0.3）、`sandbox/ensure-sandbox-tls.ps1`、`sandbox/ensure-sandbox.ps1`、`启动.bat` 第 9 段自动保证 egress/supervisor 容器并带 flags 启动；`sandbox/hostbind.go` 做 Docker Desktop VM 路径映射。实测：启用 honeypot 的任务在隔离 Runner 容器执行（UID 65532、只读 rootfs、独立任务网络、capdrop ALL），任务 done 后回收。
 - **OWASP ZAP MCP 预置（Docker）**：`mcp_servers` 预置 `OWASP ZAP`（http://127.0.0.1:8282，全部 agent 可见）；MCP env 支持 `${VERMILION_MCP_SECRET_***}` 从进程环境变量解析；`启动.bat` 第 8 段调 `zap/ensure-zap.ps1` 生成 key/配置并构建启动 Docker 镜像 `vermilion-zap:2.17.0`（zaproxy 2.17.0 + MCP addon）。
 - **独立 Burp 数据包导出**：漏洞详情「关联流量」头部「下载 Burp 包」→ zip（index.md + 每条绑定 request/response .http，按复现顺序，HTTP/1.1 报文）。

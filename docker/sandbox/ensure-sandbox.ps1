@@ -33,6 +33,21 @@ try {
     docker network create --driver bridge --subnet 172.30.0.0/24 --gateway 172.30.0.1 $netName *> $null
   }
 
+  # 2.5) 沙箱镜像（不存在则自动构建：docker/sandbox/Dockerfile + vermilion-linux-amd64）
+  $imgExists = (docker images --format '{{.Repository}}:{{.Tag}}' | Select-String -SimpleMatch $imgTag)
+  if (-not $imgExists) {
+    $buildDir = Join-Path $root 'docker\sandbox'
+    if (Test-Path (Join-Path $buildDir 'Dockerfile')) {
+      Write-Host "  [..] 构建沙箱镜像 $imgTag（首次要拉 python-slim / docker-cli，较慢）..."
+      & docker build -t $imgTag $buildDir *> $null
+    } else {
+      Write-Host "  [warn] 缺少 $buildDir\Dockerfile，无法构建沙箱镜像，跳过沙箱"
+      exit 0
+    }
+    $imgExists = (docker images --format '{{.Repository}}:{{.Tag}}' | Select-String -SimpleMatch $imgTag)
+    if (-not $imgExists) { Write-Host "  [warn] 沙箱镜像构建失败，跳过沙箱"; exit 0 }
+  }
+
   # 3) egress 容器（172.30.0.2）
   $egRun = (docker ps --filter "name=$egressName" --format '{{.Names}}' | Select-String -SimpleMatch $egressName)
   if (-not $egRun) {

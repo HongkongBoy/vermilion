@@ -404,10 +404,11 @@ OpenSandbox 需要部署注入或 UI 显式配置。裸二进制或无部署注�
 
 **部署（Windows，Docker Desktop）**
 
-1. 构建镜像：交叉编译 `vermilion-linux-amd64` 放 `docker/sandbox/` → `docker build -t vermilion-sandbox:1.0.3 docker/sandbox`（python:3.12-slim-bookworm + 常用工具 + docker CLI + 二进制在 `/app/artex`）。
+1. 构建镜像：`docker/sandbox/`（`Dockerfile` + `vermilion-linux-amd64`）已随仓库与部署目录提供；`ensure-sandbox.ps1` 在镜像缺失时会自动 `docker build -t vermilion-sandbox:1.0.3 docker/sandbox`（首次要拉 python:3.12-slim-bookworm / docker:29.10.1-cli，需联网）。也可手工：`docker build -t vermilion-sandbox:1.0.3 docker/sandbox`。
 2. `sandbox/ensure-sandbox-tls.ps1`（首次）：生成内部 CA、3 张服务端证书（SAN sandbox-supervisor/sandbox-egress/artex）、3 张客户端证书、2 个 token，放 `sandbox/{certs,secrets}`。
 3. `启动.bat` 第 9 段调用 `sandbox/ensure-sandbox.ps1`：确保 `vermilion_control` 网络（172.30.0.0/24）、`sandbox-egress`(172.30.0.2)、`sandbox-supervisor`(172.30.0.4) 容器在跑，写 `sandbox/vermilion.args`；随后 `vermilion.exe %SANDBOX_ARGS%` 带 flags 启动。
 4. 设置里 `honeypot_avoidance_enabled=true`（默认 false）；新建任务 `honeypot_avoidance_enabled: true` 即启用（任务快照位 `anti_honeypot_enabled`）。
+5. UI：侧栏「系统 → 沙箱与蜜罐」（`/system/sandbox`）——全局开关、Runner 可用性/实时指标、任务策略快照表（honeypot 标记 + runner 状态 + 沙箱错误）。
 
 **实测（2026-12-25）**：启用 honeypot 的测试任务 → Worker 经 Runner 执行 → Supervisor 创建 runner 容器（User 65532、只读 rootfs、独立网络 172.28.x、pids 256/1g/capdrop ALL）→ 任务 done 后由 terminalRunnerReleaseLoop 回收（容器消失）。之前修的合并遗留：`taskFromPG` 漏拷 AntiHoneypotEnabled、createTask 漏传 AntiHoneypotEnabledOverride、`requireAuth` 漏豁免 sandbox-egress 路由、runner 关闭循环未启动等。
 
