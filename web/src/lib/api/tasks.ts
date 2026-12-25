@@ -131,6 +131,7 @@ export const tasksApi = {
     workerCount?: number; // 任务级 worker 池：0=跟随全局，1~16 专属
     reviewEnabled?: boolean; // 【二开·P-REVIEW·D2c】任务级意图审核总开关（m03934；默认关）
     assetMode?: string; // 【二开·P-REVIEW·D12】资产图模式（m04039；空=分类带出）
+    honeypotAvoidanceEnabled?: boolean; // 沙箱隔离 + 蜜罐识别与规避（缺省=跟随系统配置）
     // 【二开·P-INTENT·U1】止
     // 网络空间搜索引擎（红队专项）
     cyberspace_provider_ids?: string[];
@@ -150,6 +151,7 @@ export const tasksApi = {
       seed_first_intent: input.seedFirstIntent ?? false,
       plan_heartbeat_seconds: input.planHeartbeatSeconds ?? 0, // 0 = 后端归一到默认 600(10min)
       coverage_enabled: input.coverageEnabled ?? true, // 默认开;false=关闭资产覆盖度功能
+      honeypot_avoidance_enabled: input.honeypotAvoidanceEnabled,
       intercept_rules: input.interceptRules ?? [], // 任务级资产拦截规则
       // 【二开·P-INTENT·U1】透传四新字段（00 册 S7）
       // biome-ignore lint/nursery/useNullishCoalescing: 空字符串需归一为 undefined（省略字段），?? 会保留空串。

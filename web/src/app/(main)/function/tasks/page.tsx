@@ -3464,6 +3464,10 @@ function CreateTaskSheet({
   const [executorAgents, setExecutorAgents] = React.useState<Agent[]>([]);
   // 【二开·P-INTENT·U2】止
   const [coverageEnabled, setCoverageEnabled] = React.useState(true); // 资产覆盖度功能;默认开。关闭=不计算/展示覆盖度、不累积范围、隐藏范围类工具(company 关联不受影响)
+  // 沙箱隔离 + 蜜罐识别与规避（任务级开关；初始值来自系统配置的全局默认 honeypot_avoidance_enabled）
+  const [honeypotAvoidanceEnabled, setHoneypotAvoidanceEnabled] = React.useState(false);
+  const [honeypotDefault, setHoneypotDefault] = React.useState(false);
+  const [honeypotRunnerAvailable, setHoneypotRunnerAvailable] = React.useState<boolean | null>(null);
   const [interceptRules, setInterceptRules] = React.useState<AssetInterceptRuleInput[]>([]); // 任务级资产拦截规则(仅本任务生效,不进全局表)
   // 方式1 文件上传:建任务前把文件暂存到 drafts/<draftId>/uploads/,拿回绝对路径追加进描述。
   const [uploading, setUploading] = React.useState(false);
@@ -3490,6 +3494,19 @@ function CreateTaskSheet({
       .then((r) => {
         const m = r.find((s) => s.name === "minihunt");
         if (m) setMinihuntMcpId(m.id);
+      })
+      .catch(() => {});
+  }, []);
+
+  // 创建任务：沙箱与蜜罐开关默认跟随系统配置的全局默认值。
+  React.useEffect(() => {
+    api
+      .settings()
+      .then((s) => {
+        const enabled = Boolean(s.honeypot_avoidance_enabled ?? s.anti_honeypot_enabled);
+        setHoneypotDefault(enabled);
+        setHoneypotAvoidanceEnabled(enabled);
+        setHoneypotRunnerAvailable(Boolean(s.honeypot_avoidance_runner_available));
       })
       .catch(() => {});
   }, []);
@@ -3663,6 +3680,7 @@ function CreateTaskSheet({
         // 【二开·P-INTENT·U2】止
         planHeartbeatSeconds: heartbeatSec,
         coverageEnabled,
+        honeypotAvoidanceEnabled,
         // 【二开·P-TPL·U2】起
         plannerPrompt: plannerPrompt.trim(),
         plannerTemplateId: plannerTemplateID ?? 0,
@@ -3711,6 +3729,7 @@ function CreateTaskSheet({
       setPreAgent("");
       setExecMode("worker");
       setCoverageEnabled(true);
+      setHoneypotAvoidanceEnabled(honeypotDefault);
       setInterceptRules([]);
       setUploadCount(0);
       draftIdRef.current = "";
@@ -4264,7 +4283,25 @@ function CreateTaskSheet({
                     态势图仅展示资产不显示进度，agent 也不再获得范围类工具。关闭不影响「关联企业资产范围」。
                   </p>
                 </div>
-              </CollapsibleContent>
+                              <div className="grid gap-2">
+                  <label htmlFor="honeypot-avoidance-enabled" className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      id="honeypot-avoidance-enabled"
+                      checked={honeypotAvoidanceEnabled}
+                      onCheckedChange={(v) => setHoneypotAvoidanceEnabled(!!v)}
+                    />
+                    沙箱隔离 + 蜜罐识别与规避
+                  </label>
+                  <p className="text-muted-foreground text-xs">
+                    开启后：本任务的 Bash/网络探测在一次性隔离 Runner 容器内执行（非 root、只读 rootfs、独立网络、出口白名单），并启用蜜罐识别与规避（疑似蜜罐目标记录线索并绕开）。
+                    关闭则直接在宿主执行——代码审计 / 软件安全审计等不需要沙箱的任务可以关掉，省资源。
+                    默认跟随「系统配置」里的全局开关（当前：{honeypotDefault ? "开" : "关"}）。
+                    {honeypotRunnerAvailable === false
+                      ? " ⚠ 沙箱 Runner 当前不可用，开启后任务会被拒绝创建。"
+                      : ""}
+                  </p>
+                </div>
+</CollapsibleContent>
             </Collapsible>
           </div>
         </div>
