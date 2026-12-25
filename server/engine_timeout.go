@@ -314,6 +314,8 @@ func (e *Engine) runFinalPlannerRoundWithin(ctx context.Context, t *Task, readyT
 			"[deadline] task %s 超时收尾跳过终局规划：存在未完成的免规划自定义 intent", t.ID)
 		return false
 	}
+	readyCtx, stopWaiting := context.WithTimeout(ctx, readyTimeout)
+	defer stopWaiting()
 	planner, _ := e.snapshotFor(t)
 	for planner == nil {
 		if sleepCtx(readyCtx, deadlinePollInterval) {

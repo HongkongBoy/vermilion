@@ -18,6 +18,7 @@ import (
 )
 
 type cyberspaceSearch struct {
+	resolver cyberspaceDNSResolver
 	db                 *db.DB
 	keyPath            string
 	client             *http.Client

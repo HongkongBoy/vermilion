@@ -29,6 +29,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"norma/harness"
 	"norma/llm"
+	"vermilion/runner"
 )
 
 // isFKViolation reports whether err is a Postgres foreign-key violation (SQLSTATE
@@ -1446,6 +1447,11 @@ func (e *Engine) plannerLoopWithInterval(ctx context.Context, t *Task, interval 
 		// 【二开·审核流 PR5/§4.2.4】rejected 例外：无 open 目标但存在被驳回待修订意图时，
 		// 放行 planner 轮（revision_requested 事件需要 planner 用 update_intent 修订原稿重送），
 		// 否则 goalless 分支永远提前 return，修订永远无人做。
+		pending, pendingErr := t.Store.PendingFindingCandidates(ctx)
+		if pendingErr != nil {
+			log.Printf("[planner] task %s 读取待审候选失败: %v", t.ID, pendingErr)
+			pending = 0
+		}
 		hasRejected, rjErr := t.Store.HasRejectedIntent()
 		if open, err := t.Store.HasOpenGoal(); err == nil && !open && !(rjErr == nil && hasRejected) {
 			t.drainTriggers() // 丢弃累积的 done/finding 触发，避免 goalless 长会话里无界增长

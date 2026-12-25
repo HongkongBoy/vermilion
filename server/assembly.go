@@ -450,7 +450,6 @@ func wireTools(pg *db.DB, domainReg map[string]actool.CoreTool) {
 		for _, t := range rows {
 			byKey[t.Key] = t
 		}
-		runInfo := agent.RunInfoFrom(ctx)
 		// 【二开·P-CLEAN】触发运行携带 taskID（RunInfo）时，懒建一个任务绑定的领域工具
 		// 注册表：注入的 record_fact 等探索图工具落到该任务的图上，而不是撞上 server 级
 		// 注册表的 nil store 被拒。查找失败→taskReg 为 nil→回退 domainReg（旧行为）。

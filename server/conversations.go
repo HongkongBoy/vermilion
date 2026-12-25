@@ -24,6 +24,7 @@ import (
 	"vermilion/db"
 	"vermilion/intercept"
 	"vermilion/sidequestion"
+	"vermilion/llmrec"
 )
 
 const (
@@ -658,7 +659,21 @@ func (s *Server) runConversation(parent context.Context, c *db.Conversation, msg
 	if len(userMessage) == 1 {
 		ctx = intercept.WithReviewContext(ctx, "", intercept.ReviewBackground{Source: intercept.BackgroundUserMessage, Text: userMessage[0]})
 	}
-	go s.runConversationTurn(ctx, cancel, c, msg, busyKey, 0)
+	if !s.goBackground(func() {
+		if finish != nil {
+			defer finish()
+		}
+		s.runConversationTurn(ctx, cancel, c, msg, busyKey)
+	}) {
+		cancel(agent.AbortShutdown)
+		s.chatMu.Lock()
+		delete(s.chatBusy, busyKey)
+		delete(s.chatCancel, busyKey)
+		s.chatMu.Unlock()
+		if finish != nil {
+			finish()
+		}
+	}
 }
 
 // runConversationSync runs ONE agent turn on a conversation and BLOCKS until the
@@ -667,9 +682,9 @@ func (s *Server) runConversation(parent context.Context, c *db.Conversation, msg
 // for completion before starting the next queued fire for the same agent.
 // taskID>0 marks a trigger run: the turn's tools then resolve against that task's
 // exploration graph (record_fact & friends become usable for custom agents).
-func (s *Server) runConversationSync(c *db.Conversation, msg, busyKey string, taskID int64) {
-	ctx, cancel := s.conversationRunContext(c.ID, busyKey)
-	s.runConversationTurn(ctx, cancel, c, msg, busyKey, taskID)
+func (s *Server) runConversationSync(parent context.Context, c *db.Conversation, msg, busyKey string) {
+	ctx, cancel := s.conversationRunContext(parent, c.ID, busyKey)
+	s.runConversationTurn(ctx, cancel, c, msg, busyKey)
 }
 
 // Register cancellation before returning 202, so an immediate stop/delete cannot
@@ -689,22 +704,14 @@ func (s *Server) conversationRunContext(parent context.Context, id int64, busyKe
 	return ctx, cancel
 }
 
-func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelCauseFunc, c *db.Conversation, msg, busyKey string, taskID int64) {
+func (s *Server) runConversationTurn(ctx context.Context, cancel context.CancelCauseFunc, c *db.Conversation, msg, busyKey string) {
 	defer func() {
-		if r := recover(); r != nil {
-			log.Printf("[conversation] turn PANIC conv=%d: %v\n%s", c.ID, r, debug.Stack())
-		}
 		cancel(agent.AbortChatTurnFinished)
 		s.chatMu.Lock()
 		delete(s.chatBusy, busyKey)
 		delete(s.chatCancel, busyKey)
 		s.chatMu.Unlock()
 	}()
-	// Trigger runs (taskID>0) carry the task id into tool assembly so injected
-	// domain tools bind to the task's exploration store instead of refusing.
-	if taskID > 0 {
-		ctx = agent.WithRunInfo(ctx, agent.RunInfo{TaskID: taskID})
-	}
 	// Only the first turn executes a historical retest. Follow-up conversation
 	// turns may explain the sealed result; the result tool refuses to overwrite it.
 	finishStatus, finishReason := "failed", "复测未能启动"
@@ -828,48 +835,11 @@ func (s *Server) readTriggerBehavior(agentKey string) triggerBehavior {
 // conversation up to trigger_max_parallel. Distinct agents always run concurrently.
 // The return value reports queue admission, not Conversation creation or Agent completion.
 func (s *Server) StartTriggeredRun(agentKey, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string) bool {
-	return s.startTriggeredRun(agentKey, title, message, taskID, mergeable, taskDesc, taskGoal, nil)
+	return s.startTriggeredRun(triggeredRun{agentKey: agentKey, title: title, message: message, taskID: taskID, taskDesc: taskDesc, taskGoal: taskGoal, mergeable: mergeable})
 }
 
-func (s *Server) startTriggeredRun(agentKey, title, message string, taskID int64, mergeable bool, taskDesc, taskGoal string, invocations []findingInvocationRef) bool {
-	if s.m.pg == nil || s.chatAgentRef() == nil {
-		return false
-	}
-	cfg := s.readTriggerBehavior(agentKey) // DB read BEFORE the lock (never under queueMu)
-	s.queueMu.Lock()
-	defer s.queueMu.Unlock()
-	cfg.reportParents = s.triggerCfg[agentKey].reportParents
-	cfg.recovering = s.triggerCfg[agentKey].recovering
-	if manual != nil {
-		release := s.reserveReportLocked(&cfg, manual)
-		if release == nil {
-			return false
-		}
-		finish := item.afterRun
-		item.afterRun = func() {
-			defer release()
-			finish()
-		}
-	}
-	if parent != nil {
-		if reportExecutionCancelled(parent) || s.reportPaused(item.taskID) {
-			return false
-		}
-		if cfg.reportParents == nil {
-			cfg.reportParents = make(map[int64]context.Context)
-		}
-		if old := cfg.reportParents[item.taskID]; old != nil && reportExecutionCancelled(old) {
-			s.dropQueuedReportsLocked(agentKey, item.taskID)
-		}
-		cfg.reportParents[item.taskID] = parent
-	}
-	s.triggerCfg[agentKey] = cfg
-	s.triggerQ[agentKey] = append(s.triggerQ[agentKey], triggeredRun{agentKey: agentKey, title: title, message: message, taskID: taskID, taskDesc: taskDesc, taskGoal: taskGoal, mergeable: mergeable, invocations: invocations})
-	// 【二开·P-LOG·O3】INFO 记触发入队（排障：触发器收到没有、排队还是立即跑）。
-	log.Printf("[trigger] 触发入队：agent %s task#%d（%s，队列 %d 条）", agentKey, taskID, firstLine(title, 40), len(s.triggerQ[agentKey]))
-	s.pumpLocked(agentKey)
-	s.queueMu.Unlock()
-	return true
+func (s *Server) startTriggeredRun(item triggeredRun) bool {
+	return s.enqueueTrigger(item, nil)
 }
 
 // pumpLocked launches queued fires for one agent up to its concurrency limit, then
@@ -1098,27 +1068,18 @@ func (s *Server) runTriggeredRun(execution context.Context, item triggeredRun) {
 			log.Printf("[trigger] run for %s panicked: %v", item.agentKey, r)
 		}
 	}()
-	// 【二开·P-LOG·O3】INFO 记会话启动（排障：触发器起来了没有）。
-	log.Printf("[trigger] 触发自定义 agent 启动：%s task#%d（%s）", item.agentKey, item.taskID, firstLine(item.title, 40))
-	pg := s.m.pg
-	c, err := pg.CreateConversation(item.agentKey, firstLine(item.title, 60), nil)
-	if err != nil {
-		log.Printf("[trigger] create conversation for %s failed: %v", item.agentKey, err)
+	if s.ctx.Err() != nil {
 		return
 	}
-	// 【会话分组】记录会话属于哪些任务（多任务合并触发的会话挂到每个相关任务）
-	linkIDs := item.taskIDs
-	if len(linkIDs) == 0 && item.taskID > 0 {
-		linkIDs = []int64{item.taskID}
+	ctx, finish, ok := s.registerTaskBoundRun(s.ctx, item.taskID, execution)
+	if !ok {
+		return
 	}
-	if err := pg.LinkConversationTasks(c.ID, linkIDs); err != nil {
-		log.Printf("[trigger] link conversation tasks failed: %v", err)
+	defer finish()
+	if ctx.Err() != nil {
+		return
 	}
-	for _, in := range item.invocations {
-		if err := pg.SetFindingInvocationConversation(in.agentKey, in.findingID, c.ID); err != nil {
-			log.Printf("[finding-dispatch] backfill conversation failed: agent=%s finding=%d conversation=%d err=%v", in.agentKey, in.findingID, c.ID, err)
-		}
-	}
+	ctx = triggeredRunContext(ctx, item)
 	msg := finalTriggerMessage(item) // prepend the task-context header for single (non-merged) fires
 	pg := s.m.pg
 	var c *db.Conversation
@@ -1153,7 +1114,7 @@ func (s *Server) runTriggeredRun(execution context.Context, item triggeredRun) {
 	}
 	s.chatBusy[busyKey] = true
 	s.chatMu.Unlock()
-	s.runConversationSync(c, msg, busyKey, item.taskID)
+	s.runConversationSync(ctx, c, msg, busyKey)
 }
 
 // firstLine returns a single-line, length-capped preview (shared with summaries).

@@ -72,6 +72,8 @@ type TaskDTO struct {
 	ReviewAuto         bool               `json:"review_auto"`      // 【二开·P-REVIEW·D2b】自动审核开关（审核面板 Switch 读写）
 	ReviewEnabled      bool               `json:"review_enabled"`   // 【二开·P-REVIEW·D2c】任务级审核总开关（m03934）
 	AssetMode          string             `json:"asset_mode"`       // 【二开·P-REVIEW·D12】资产图模式标签（m04039）
+	RunWindowStatus string             `json:"run_window_status,omitempty"`
+	RunWindowNextAt string             `json:"run_window_next_at,omitempty"`
 }
 
 // FindingSeverityDTO 是任务列表里按严重度分档的漏洞计数（严重/高/中/低）。
@@ -164,6 +166,8 @@ func taskDTO(t *Task, status string) TaskDTO {
 		SourceTaskIDs:      sourceIDs,
 		CompanyIDs:         lifecycle.CompanyIDs,
 		CoverageEnabled:    t.CoverageEnabled,
+		RunWindowStatus: windowStatus,
+		RunWindowNextAt: nextAt,
 	}
 }
 

@@ -205,6 +205,8 @@ type triggeredRun struct {
 	taskGoal    string // 任务目标(任务级,同任务相同);合并时只渲染一次
 	mergeable   bool   // true for finding/goal event triggers (merge by taskID)
 	invocations []findingInvocationRef
+	dispatchIDs []int64
+	afterRun func()
 }
 
 func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDir string) *Server {
@@ -2406,21 +2408,13 @@ func (s *Server) seed(t *Task, text string) int64 {
 // 未指定 pre_agent 时继续 AddIntent 创建 open（与原行为一致）。
 // 保留 origin fact 的 derived_from 链接，确保种子意图能追溯回任务根事实。
 // 日志明确区分「custom proposed 等待执行器领取」与「普通 open 种子」。
-func (s *Server) seedFirstIntent(t *Task) {
+func (s *Server) seedFirstIntent(t *Task, seedAssetID int64) int64 {
 	summary := fmt.Sprintf("完成任务目标：%s（任务：%s）", t.Goal, t.Description)
-	payload := map[string]any{"summary": summary}
-	var id int64
-	var err error
-	if t.PreAgent != "" {
-		// pre_agent 种子保持 custom proposed，由 exec:<executor_key> 原子领取。
-		// 是否受 Planner 控制由 Agent 当前 planner_controlled 决定，对所有 custom intent 生效。
-		payload["executor"] = t.PreAgent
-		id, err = t.Store.AddNode(db.KindIntent, payload, 8, "proposed", "seed", nil)
-		log.Printf("[seed] task %s: 已下发 custom proposed 种子意图（预选执行器 %q，等待执行器领取）", t.ID, t.PreAgent)
-	} else {
-		// 未指定 pre_agent 时继续创建 open。
-		id, err = t.Store.AddIntent(payload, 8, nil, "seed")
+	var anchors []int64
+	if seedAssetID > 0 {
+		anchors = []int64{seedAssetID}
 	}
+	id, err := t.Store.AddIntent(map[string]any{"summary": summary}, 8, anchors, "seed")
 	if err != nil {
 		log.Printf("[seed] task %s: 下发种子意图失败: %v", t.ID, err)
 		return 0
@@ -2428,9 +2422,8 @@ func (s *Server) seedFirstIntent(t *Task) {
 	if origin, _ := t.Store.OriginFactID(); origin > 0 {
 		_ = t.Store.Link(origin, db.RelDerivedFrom, id)
 	}
-	if t.PreAgent == "" {
-		log.Printf("[seed] task %s: 已下发种子意图 #%d", t.ID, id)
-	}
+	log.Printf("[seed] task %s: 已下发种子意图 #%d", t.ID, id)
+	return id
 }
 
 func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {

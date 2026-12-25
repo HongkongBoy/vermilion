@@ -154,6 +154,9 @@ func (s *Server) enqueueFindingInvocation(inv db.FindingInvocation) (bool, error
 		mode, finding.ID, finding.VulnClass, finding.Severity, trunc(finding.Summary, 1000), assetIDs,
 		finding.EvidenceVersion, trunc(inv.Reason, 2000), trunc(finding.Evidence, 12000))
 	title := fmt.Sprintf("planner finding 派发 · task#%d · finding#%d", inv.TaskID, inv.FindingID)
-	return s.startTriggeredRun(inv.AgentKey, title, message.String(), inv.TaskID, true, task.Description, task.Goal,
-		[]findingInvocationRef{{agentKey: inv.AgentKey, findingID: inv.FindingID}}), nil
+	return s.startTriggeredRun(triggeredRun{
+		agentKey: inv.AgentKey, title: title, message: message.String(), taskID: inv.TaskID,
+		mergeable: true, taskDesc: task.Description, taskGoal: task.Goal,
+		invocations: []findingInvocationRef{{agentKey: inv.AgentKey, findingID: inv.FindingID}},
+	}), nil
 }

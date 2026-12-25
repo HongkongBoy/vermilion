@@ -36,6 +36,15 @@ import (
 // sharing the process-wide asset store. ID is the PG task id as a string; ExpID
 // is the exploration the task owns.
 type Task struct {
+	TokenLimit           int64                  `json:"token_limit"`
+	TokenPauseKind       string                 `json:"token_pause_kind,omitempty"`
+	AntiHoneypotEnabled  bool                   `json:"anti_honeypot_enabled"`  // 兼容字段：蜜罐识别与规避策略快照(创建时定)
+	portScopeMu          sync.Mutex
+	startupPauseFailedAt time.Time
+	runWindowMu          sync.RWMutex
+	integrityInProgress  atomic.Int32
+	runWindow            taskRunWindowState
+	cancelFinalPlanner   context.CancelCauseFunc
 	// A delayed terminal cleanup must finish before admission can revive this task.
 	runnerReleaseMu sync.Mutex
 
@@ -1855,11 +1864,34 @@ type managedFileDeleteStage struct {
 // a same-filesystem staging directory. The trailing dash in the transcript
 // prefix is significant: exploration 12 must not match exploration 123
 // (target enumeration is shared in taskWorkspaceTargets).
-func stageTaskFiles(dataDir, taskID string, explorationID int64) (*taskFileDeleteStage, error) {
-	stage := &taskFileDeleteStage{}
-	targets, err := taskWorkspaceTargets(dataDir, taskID, explorationID)
-	if err != nil {
+func stageTaskFiles(dataDir, taskID string, explorationID int64, workspaceKeys ...string) (*managedFileDeleteStage, error) {
+	var targets []string
+	prefix := fmt.Sprintf("exp%d-", explorationID)
+	workspaceKey := ""
+	if len(workspaceKeys) > 0 {
+		workspaceKey = workspaceKeys[0]
+	}
+	taskDir := taskWorkspaceDir(dataDir, taskID, workspaceKey)
+	if _, err := os.Lstat(taskDir); err == nil {
+		targets = append(targets, taskDir)
+	} else if !os.IsNotExist(err) {
 		return nil, err
+	}
+
+	transcriptDir := filepath.Join(dataDir, "transcripts")
+	entries, err := os.ReadDir(transcriptDir)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return nil, err
+		}
+		entries = nil
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, prefix) || (!entry.IsDir() && !strings.HasSuffix(name, ".jsonl")) {
+			continue
+		}
+		targets = append(targets, filepath.Join(transcriptDir, name))
 	}
 
 	noaDir := filepath.Join(dataDir, "noa")
