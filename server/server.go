@@ -40,6 +40,7 @@ import (
 	"norma/llm"
 	actool "norma/tool"
 	"norma/transcript"
+	"vermilion/runner"
 )
 
 // BuildVersion is the backend application version, injected from cmd/vermilion at
@@ -50,6 +51,15 @@ var BuildVersion = "1.0.3"
 // Server exposes the VERMILION backend over a JSON HTTP API for the shadcn/ui
 // frontend.
 type Server struct {
+	lifecycleMu  sync.Mutex
+	closing      bool
+	closeOnce    sync.Once
+	jwtKeyMu     sync.RWMutex
+	jwtKeyPath   string
+	authChangeMu sync.RWMutex
+	conversationDeleting map[string]bool
+	conversationFileOps  map[string]int
+
 	m      *Manager
 	engine *Engine
 	ctx    context.Context
@@ -401,24 +411,7 @@ func NewWithOptions(ctx context.Context, m *Manager, skillDir string, dataDir st
 	return s
 }
 
-// goBackground 启动一个后台任务；服务正在关闭时返回 false。用于网络空间连接测试等
-// 短命后台工作，Close 时 backgroundWG.Wait() 会等待在途任务收尾。
-func (s *Server) goBackground(fn func()) bool {
-	if s.ctx == nil || s.ctx.Err() != nil {
-		return false
-	}
-	s.backgroundWG.Add(1)
-	go func() {
-		defer s.backgroundWG.Done()
-		fn()
-	}()
-	return true
-}
 
-// jwtKeySnapshot 返回当前 JWT 签名密钥（arl-ld 启动后固定加载，无需锁）。
-func (s *Server) jwtKeySnapshot() []byte {
-	return s.jwtKey
-}
 
 // Restored deadline and worker loops must inherit the same context as new tasks,
 // including the side-question checkpoint publisher installed during startup.
@@ -4933,7 +4926,9 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 				s.engine.emitActivity(t, db.Activity{Worker: "mainagent", Kind: "text", IsError: true, Summary: "（主 Agent 本轮超时已终止，可重发消息）", MainSeg: segPtr})
 			}
-		}()
+		}) {
+			s.finishTaskChat(t.ID, cancel)
+		}
 		writeJSON(w, 202, map[string]any{"status": "accepted", "mode": "llm"})
 		return
 	}

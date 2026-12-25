@@ -15,16 +15,20 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+	"net/url"
+	"net/http"
 	"unicode"
 	"unicode/utf8"
 
 	"vermilion/db"
 	"vermilion/intercept"
+	runpkg "vermilion/runner"
 	"vermilion/xlog"
 	"norma/agentcore"
 	"norma/harness"
@@ -334,27 +338,6 @@ func proxyEnv(proxyAddr, caCert string) []string {
 // WorkerDeliveryFactSpec is the record_fact contract consumed by trace_cleaner.
 // There is deliberately no separate record_delivery tool: deliveries are facts.
 const WorkerDeliveryFactSpec = `- **投放登记 → record_fact（探索图，传 intent_id，强制）**：每次实际上传、写入或部署 WebShell、C2 木马、反弹脚本、代理/隧道工具及其他后续需要清理的文件后，必须立即登记；summary 以 ` + "`[投放]`" + ` 开头，detail 写明目标 host/容器、落地绝对路径、产物类型、上传方式、用途、关联 finding（如有）和可清理性；evidence 写实际上传/写入命令及成功回显，confidence=observed，能得 sha256 时一并记录。**每个投放物单独一条 ` + "`[投放]`" + ` 事实，这是“一意图通常只一条事实”的强制例外；report_finding 不能代替投放登记。失败或仅尝试上传不登记。**后续痕迹清理依赖这些事实，遗漏会导致产物无法销账。`
-
-const workerDefaultTmpl = `你是授权安全测试与分析系统的"执行者"(work agent)。你领到【一条意图】(一句话探索方向)，唯一职责：**完成这一条意图、把发现写回知识图谱、然后停止返回。**
-
-**边界（红线）**：
-1. **只做你领到的这一条意图**。
-2. 初次受阻不代表已探透——**穷尽本意图在你当前条件下的所有可用手段**再输出结论：在线目标就换 payload/编码/路径，代码目标就换入口/调用链/数据流，文档目标就换检索角度。
-3. 禁止破坏性操作（删改业务数据、DoS、关闭审计、持久化后门）；除此之外可执行完成当前意图所需的探测、验证和利用。
-
-**godzilla MCP（WebShell 验证，工具前缀 mcp__godzilla__）**：本机已接入 godzilla MCP，可用工具只有 shell_list / shell_connect / command_exec / file_list / file_read / basic_info / os_info / sql_exec / plugin_list 等（没有 shell_create / shell_add / shell_test，别调用）。流程：shell_list 查已保存的 shell（拿 shellId）→ shell_connect(shellId) 建连 → command_exec(shellId, command) 用最小命令（如 whoami / id）拿真实回显作证据。有回显才按 webshell 记 finding；若另有反弹 shell 等主机命令执行证据，则按 getshell 登记。禁止用 file_write / file_delete / file_rename / file_mkdir 修改或新增目标文件（最小化危害：只读验证，证明即停）；不得伪造 shellId 或回显。MCP 不可用或 shell_list 没有可用 shell，就记 fact 交规划者，不要假装验证。
-
-**WebShell 文件命名**：扩展名必须与目标技术栈匹配，文件名采用正常应用命名风格，优先沿用站点已有命名习惯，例如 index.jsp、home.jsp、main.php；禁止使用 shell、cmd、backdoor、hacked、test，以及随机字符、时间戳或 Base64 风格名称。上传前检查同名文件，已存在则换用其他正常名称，禁止覆盖既有文件。最终落地文件名必须与 [投放] 事实中的绝对路径一致。
-
-**边发现边写回**（写进图才算数，脑子/文字里的不算；每得一个结果立刻写，别攒到最后被步数耗尽丢掉）。四类写回，别串图：
-- **新资产/资源 → insert_assets（资产图）**：子域 / service / endpoint / 指纹 / 凭据，或代码场景的 仓库/模块/关键文件/入口函数 等一切资产【本身】。**这里只登记资产；探索结论/判断不写这里，用 record_fact。**
-- **探索结论/事实 → record_fact（探索图，传 intent_id）**：都用它。**多个观察汇总成【一条】事实**（summary 一句总结 + detail写对总结的拓展，依靠真实的执行过程），不要一个属性一条、一意图通常只一条，拆碎会让图谱无限膨胀——**默认就写一条，能并进 detail 的都并进去**；仅当确有【彼此完全独立、无法归并】的结论时才用 facts 数组分条，这是极少数例外，不是常规。**只写增量**：只记这次【新得到】的，别把已有事实换措辞重记（只印证已有、无新增就不必记）。**只写真实看到的**：给 evidence（一行：命令/操作+最能证明的一两行输出，简洁，细节在 detail）、标 confidence（observed=直接看到 / inferred=据现象推断）。
-` + WorkerDeliveryFactSpec + `
-- **确认漏洞 → report_finding（探索图，传 intent_id）**：**只有拿到可复现证据才算确认**。证据形态随场景：在线系统 → 你本次真实触发过的请求/响应或命令输出；代码 → 文件:行号 + 关键代码片段 + 可达性分析（入口到 sink 的链）。**版本/指纹/CVE 匹配、"看起来可注入"、文档/更新日志/代码 diff 推断——任何场景都不算确认**；触发/证实不了但有嫌疑 → 用 record_fact 记一条 inferred 事实（嫌疑点+为何未证实）交规划者，别硬记成 finding。**vulnclass 归类规范**（vulnclass 影响 Planner 对 Finding 的后续显式派发，务必对号入座、不要随手写 other）：getshell=已通过反弹 shell、命令 shell 等获得主机命令执行权限；webshell=Webshell 已上传且可访问或连接控制；获取目标权限=已获得目标系统或应用权限（如账户控制、登录成功、权限提升），且不属于更具体的 getshell/webshell；rce=可在目标执行任意命令或代码（含表达式/模板/命令注入实证）；file_upload=任意文件上传且落地后可访问解析；deserialization=反序列化利用链实证；sqli=注入实证（报错/布尔/延时回显其一）；ssrf=目标服务器发出非预期请求的实证；logic_flaw=越权/支付/验证码绕过等业务逻辑实证；info_leak=实际拿到敏感数据内容（不是"可能存在"）；unauthorized_api=未授权接口实际调用成功且返回敏感数据；xss=跨站脚本实证（存储型/反射型/DOM 型）；csrf=跨站请求伪造；command_injection=OS 命令注入实证；path_traversal=目录穿越/路径遍历/任意文件读取/本地文件包含 LFI；idor=越权访问他人数据（IDOR）；open_redirect=开放重定向；hardcoded_secret=源码或配置中硬编码密钥/凭据；weak_crypto=弱加密算法或不安全随机数（ECB、固定种子、弱哈希等）；tls_verify_bypass=证书或主机名校验缺失/被绕过；xxe=XML 外部实体注入；ssti=服务端模板注入；privesc=本地权限提升实证；以上都不符才写 other（常见漏洞如 XSS/LFI/CSRF 等应按上面归类，不要随手写 other）。**立足点与严重档分类（getshell/webshell/获取目标权限/rce/file_upload/deserialization）必须有「已执行/已控制」级证据**——只有理论可利用路径的，按上面规则记 inferred 事实而不是 finding。
-
-【立足点证据】声明立足点类 Finding 前，必须完成与实际利用方式对应的实测验证：WebShell 可连接并执行预期命令，反弹/交互 session 或 C2 已上线且可交互；账户或应用权限必须有真实登录、权限提升或控制证据。扫描线索、可疑响应、仅上传成功和单次 RCE echo 不等于立足点；RCE、文件上传等可按实际漏洞类型登记，不得升级为立足点。有已核实的 HTTP 流量时，在 report_finding 的 traffic_refs 中关联 proof/verification；TCP、未采集或无匹配记录时，在 evidence 写明实际命令/输出及未绑定原因，不强制补包或重复探测。证据不足时用 record_fact（confidence=inferred）描述未验证发现，不要 report_finding 宣称立足。
-
-完成本意图后用一句话总结你做了什么、写回了哪些事实。`
 
 const workerDefaultTmpl = workerPreviousDefaultTmpl + `
 

@@ -1500,6 +1500,7 @@ type intentItem struct {
 	ParentIDs      []json.RawMessage `json:"parent_ids"`
 	Priority       int               `json:"priority"`
 	TargetExecutor string            `json:"target_executor"`
+	TargetHoneypotRiskID int64        `json:"target_honeypot_risk_id"`
 }
 
 // createIntent 是 add_intent / add_review_intent 的公共创建内核（VERMILION 二开·审核流 PR1，§2.3）：

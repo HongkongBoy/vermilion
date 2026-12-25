@@ -34,8 +34,8 @@ import (
 	"norma/agentcore"
 	"norma/compaction"
 	"norma/llm"
-	acperm "norma/permission"
 	"norma/transcript"
+	actool "norma/tool"
 )
 
 // Config describes the LLM backend resolved from the environment.

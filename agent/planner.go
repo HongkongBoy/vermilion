@@ -10,6 +10,9 @@ package agent
 
 import (
 	"context"
+	"net/url"
+	"net"
+	"sort"
 	"encoding/json"
 	"fmt"
 	"log" // 【二开·P-TPL·A4】四级链回退 WARN
@@ -33,6 +36,12 @@ import (
 // assets, judges whether the task goal is met, and emits 0..N exploration intents
 // into the frontier. It is the sole intent generator.
 type Planner struct {
+	targetHoneypotReporter         TargetHoneypotReporter
+	targetHoneypotReviewReporter   TargetHoneypotReviewReporter
+	targetHoneypotFactReporter     TargetHoneypotFactReporter
+	targetHoneypotAnalysisReporter TargetHoneypotPlannerAnalysisReporter
+	requireFindingEndpoint         bool
+	commandRunner                  WorkerCommandRunner                    // task execution boundary for Bash and scratch files
 	findingRecorder   FindingRecorder
 	prov              llm.Provider
 	model             string
@@ -800,8 +809,34 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	}
 	// 领域工具 + 基础默认工具集（Read/Write/Edit/MultiEdit/LS/Glob/Grep/Bash）
 	// 资产覆盖度功能关闭时剔除 add_task_scope/list_untested_assets（不入 prompt）。
-	base := append(tsx.DropCoverageTools(tsx.PlannerTools()), actool.DefaultTools()...)
-	ctx = WithRunInfo(ctx, RunInfo{TaskID: taskID, ExplorationID: explorationID(ts)})
+	runProxyAddr := p.proxyAddr
+	scopedEgress, networkRestricted, err := taskScopedEgressForRun(ctx, p.proxyAddr, as, taskID, nil)
+	if err != nil {
+		return false, "", err
+	}
+	if networkRestricted {
+		defer func() {
+			if closeErr := scopedEgress.Close(); closeErr != nil {
+				log.Printf("[task-egress] task %d planner: close scoped proxy: %v", taskID, closeErr)
+			}
+		}()
+		runProxyAddr = scopedEgress.URL()
+	}
+	// 本任务的工作目录 <workDir>/tasks/<taskID>，先建好。
+	taskDir := ensureRunDir(p.workDir, taskID, mainAgentIntentID)
+	runner := p.commandRunner
+	if runner == nil {
+		runner = DirectWorkerCommandRunner{}
+	}
+	isolationEnabled := runnerUsesIsolatedWorkspace(runner)
+	commandRun := WorkerCommandRun{TaskID: taskID, IntentID: mainAgentIntentID, WorkingDir: taskDir, ArtifactDir: taskArtifactsDir(p.workDir, taskID), ProxyAddr: runProxyAddr, ProxyCACert: p.proxyCACert}
+	// 领域规划工具留在控制面；隔离模式只替换文件和命令能力。
+	base := plannerTools(tsx, runner, commandRun)
+	ctx = WithRunInfo(ctx, RunInfo{
+		TaskID: taskID, ExplorationID: explorationID(ts),
+		NetworkRestricted: networkRestricted, IsolatedWorkspace: isolationEnabled,
+		EgressProxy: runProxyAddr, EgressCACert: p.proxyCACert,
+	})
 	// planner Guard 身份绑定：agentName 固定 "planner"，普通规划与任务超时收尾都经
 	// Plan() 获得同一身份；emit 用本轮 planner 的 emit，供 Guard/Interceptor 活动流。
 	// 身份只经 ctx 传递，不写 Guard 实例字段（同一任务 Guard 与 worker 共用）。

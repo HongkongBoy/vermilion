@@ -24,6 +24,7 @@ import (
 	"vermilion/intercept"
 	"vermilion/llmrec"
 	"norma/llm"
+	"vermilion/agent"
 )
 
 // judgeWorkerLane is the usage-ledger "worker" label for intercept fallback-judge

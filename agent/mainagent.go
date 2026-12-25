@@ -15,6 +15,7 @@ import (
 	"vermilion/db"
 	"vermilion/intercept"
 	"norma/agentcore"
+	"norma/harness"
 	"norma/llm"
 	"norma/permission"
 	actool "norma/tool"
