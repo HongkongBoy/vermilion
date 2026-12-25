@@ -280,6 +280,9 @@ func NewWithOptions(ctx context.Context, m *Manager, skillDir string, dataDir st
 	if _, ok := options.WorkerCommandRunner.(agent.DedicatedWorkerRunnerMetrics); ok {
 		s.goBackground(s.collectSandboxMetricsLoop)
 	}
+	if m.pg != nil && (hasCloserWithCause || hasCloser) {
+		s.goBackground(s.terminalRunnerReleaseLoop)
+	}
 	// 熔断阈值/冷却是失败路径上的热参数，启动时把全局重试策略推给 Registry 一次；
 	// 之后每次保存策略再推一次（saveLLMRetryPolicy）。
 	s.applyRetryPolicy()
