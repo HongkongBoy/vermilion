@@ -153,7 +153,7 @@ export default function CtfTaskPage() {
     setSelectedNode(id);
     setEvidence(null);
     try {
-      const rev = graph?.publication?.revision || "";
+      const rev = pub?.revision || graph?.graph?.publication?.revision || graph?.publication?.revision || "";
       const rec = await ctf<Json>(
         `/node-evidence/${encodeURIComponent(code)}?node=${encodeURIComponent(id)}&project=${encodeURIComponent(project)}&revision=${encodeURIComponent(rev)}`,
       );
@@ -167,11 +167,14 @@ export default function CtfTaskPage() {
   const job = progress?.job || {};
   const tokens = progress?.tokens || {};
   const lines: any[] = Array.isArray(progress?.lines) ? progress.lines : [];
-  const nodes: Json[] = graph?.view?.nodes || graph?.nodes || [];
-  const edges: Json[] = graph?.view?.edges || graph?.edges || [];
-  const pub = graph?.publication;
-  const W = Math.max(800, num(graph?.width), ...nodes.map((n) => num(n.x) + num(n.width) + 40));
-  const H = Math.max(420, num(graph?.height), ...nodes.map((n) => num(n.y) + num(n.height) + 40));
+  // Heimdall 发布后返回 { code, graph: { view: { nodes, edges }, publication, width, height }, published: true }
+  // （预热阶段返回 { warming_up, published:false }）。两种形状都兼容。
+  const gr: Json = graph?.graph || graph || {};
+  const nodes: Json[] = gr?.view?.nodes || graph?.view?.nodes || [];
+  const edges: Json[] = gr?.view?.edges || graph?.view?.edges || [];
+  const pub = gr?.publication || graph?.publication;
+  const W = Math.max(800, num(gr?.width), ...nodes.map((n) => num(n.x) + num(n.width) + 40));
+  const H = Math.max(420, num(gr?.height), ...nodes.map((n) => num(n.y) + num(n.height) + 40));
   const byId = new Map<string, Json>();
   for (const n of nodes) byId.set(String(n.id), n);
   const url = String(job?.url || "");
