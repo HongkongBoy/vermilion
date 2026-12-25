@@ -16,4 +16,6 @@ COPY entrypoint.sh /usr/local/bin/vermilion-zap-entrypoint.sh
 RUN chmod 0755 /usr/local/bin/vermilion-zap-entrypoint.sh
 
 USER zap
+# 基础镜像自带 HEALTHCHECK 查 8080，而本容器 ZAP API 走 8090；禁用以免显示误导的 unhealthy。
+HEALTHCHECK NONE
 ENTRYPOINT ["/usr/local/bin/vermilion-zap-entrypoint.sh"]
