@@ -19,13 +19,16 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
 	"vermilion/agent"
 	"vermilion/config"
 	"vermilion/selfupdate"
+	"vermilion/sandbox"
 	"vermilion/server"
+	"vermilion/transporttls"
 )
 
 // version is the build version, injected at release time via
@@ -61,8 +64,152 @@ func run() int {
 		addr    = flag.String("addr", ":8787", "HTTP listen address")
 		dataDir = flag.String("data", filepath.Join(config.BaseDir(), "data"), "data directory for SQLite stores (default: data/ next to the executable)")
 		proxy   = flag.String("proxy", "127.0.0.1:8788", "traffic recording proxy address (empty to disable)")
+
+runnerMode                     = flag.Bool("runner", false, "run the isolated Worker Runner service")
+		runnerAddr                     = flag.String("runner-addr", "127.0.0.1:8790", "isolated Worker Runner listen address")
+		runnerPublicKey                = flag.String("runner-public-key", "", "Runner capability public-key file")
+		runnerWorkspace                = flag.String("runner-workspace", "/workspace", "isolated Worker Runner scratch root")
+		runnerProxy                    = flag.String("runner-proxy", "", "egress proxy reachable from the Worker Runner")
+		runnerSocksProxy               = flag.String("runner-socks-proxy", "", "task-authorized SOCKS5 TCP proxy reachable from the Worker Runner")
+		runnerEgressCapabilityProxy    = flag.Bool("runner-egress-capability-proxy", false, "enable signed egress capability headers for the Sandbox egress proxy")
+		runnerProxyCA                  = flag.String("runner-proxy-ca", "", "CA certificate path inside the Worker Runner")
+		runnerSkillsDir                = flag.String("runner-skills-dir", "", "read-only skills snapshot path inside the Worker Runner")
+		runnerURL                      = flag.String("runner-url", strings.TrimSpace(os.Getenv("ARTEX_RUNNER_URL")), "dedicated Worker Runner endpoint")
+		runnerPublicOut                = flag.String("runner-public-key-out", strings.TrimSpace(os.Getenv("ARTEX_RUNNER_PUBLIC_KEY")), "public-key path shared read-only with Worker Runner")
+		runnerTLSCA                    = flag.String("runner-tls-ca", "", "Runner endpoint TLS CA certificate file")
+		runnerTLSCert                  = flag.String("runner-tls-cert", "", "Runner endpoint mTLS client certificate file")
+		runnerTLSKey                   = flag.String("runner-tls-key", "", "Runner endpoint mTLS client private-key file")
+		runnerTLSServerName            = flag.String("runner-tls-server-name", "", "Runner endpoint TLS server name")
+		sandboxMode                    = flag.Bool("sandbox-supervisor", false, "run the disposable Worker Sandbox Supervisor")
+		sandboxAddr                    = flag.String("sandbox-addr", "127.0.0.1:8791", "Sandbox Supervisor listen address")
+		sandboxInstance                = flag.String("sandbox-instance", "artex-supervisor", "unique Sandbox Supervisor instance name on this Docker host")
+		sandboxPublicKey               = flag.String("sandbox-public-key", "", "capability public-key file shared read-only with Sandbox Supervisor")
+		sandboxImage                   = flag.String("sandbox-image", "", "digest-pinned Worker Runner image for Sandbox Supervisor")
+		sandboxNetwork                 = flag.String("sandbox-network", "", "egress-enforced Docker network for task sandboxes")
+		sandboxTaskNetworkPool         = flag.String("sandbox-task-network-pool", "", "private IPv4 address pool for per-task sandbox networks")
+		sandboxEgressContainer         = flag.String("sandbox-egress-container", "", "Docker container name of this deployment's sandbox egress gateway")
+		sandboxProxy                   = flag.String("sandbox-egress-proxy-url", "", "egress proxy URL reachable from task sandboxes")
+		sandboxSocksProxy              = flag.String("sandbox-egress-socks-proxy-url", "", "task-authorized SOCKS5 TCP proxy URL")
+		sandboxProxyCA                 = flag.String("sandbox-egress-proxy-ca", "", "traffic recording MITM CA file on the Supervisor host")
+		sandboxEgressAdminURL          = flag.String("sandbox-egress-admin-url", "", "protected Sandbox egress gateway admin URL")
+		sandboxEgressAdminTokenFile    = flag.String("sandbox-egress-admin-token-file", "", "Sandbox egress gateway admin token file")
+		sandboxSkills                  = flag.String("sandbox-skills-source", "", "read-only source skills directory copied per task sandbox")
+		sandboxSkillRoot               = flag.String("sandbox-skills-snapshot-root", "", "Supervisor-owned root for per-task skills snapshots")
+		sandboxCPU                     = flag.String("sandbox-cpus", "1.0", "CPU limit per task sandbox")
+		sandboxMemory                  = flag.String("sandbox-memory", "1g", "memory limit per task sandbox")
+		sandboxPIDs                    = flag.Int("sandbox-pids", 256, "process limit per task sandbox")
+		sandboxTLSCert                 = flag.String("sandbox-tls-cert", "", "Sandbox Supervisor TLS certificate file")
+		sandboxTLSKey                  = flag.String("sandbox-tls-key", "", "Sandbox Supervisor TLS private-key file")
+		sandboxTLSClientCA             = flag.String("sandbox-tls-client-ca", "", "optional client CA for Sandbox Supervisor mTLS")
+		sandboxEgressAdminCA           = flag.String("sandbox-egress-admin-tls-ca", "", "Sandbox egress admin TLS CA certificate file")
+		sandboxEgressAdminCert         = flag.String("sandbox-egress-admin-tls-cert", "", "Sandbox egress admin mTLS client certificate file")
+		sandboxEgressAdminKey          = flag.String("sandbox-egress-admin-tls-key", "", "Sandbox egress admin mTLS client private-key file")
+		sandboxEgressAdminServerName   = flag.String("sandbox-egress-admin-tls-server-name", "", "Sandbox egress admin TLS server name")
+		sandboxEgressMode              = flag.Bool("sandbox-egress-proxy", false, "run the Sandbox egress gateway")
+		sandboxEgressAddr              = flag.String("sandbox-egress-addr", ":8792", "Sandbox egress gateway data-plane listen address")
+		sandboxEgressSocksAddr         = flag.String("sandbox-egress-socks-addr", "", "Sandbox egress SOCKS5 TCP data-plane listen address")
+		sandboxEgressAdminAddr         = flag.String("sandbox-egress-admin-addr", "127.0.0.1:8793", "Sandbox egress gateway admin-plane listen address")
+		sandboxEgressUpstreamAddr      = flag.String("sandbox-egress-upstream-addr", "", "Sandbox egress gateway signed-upstream listen address")
+		sandboxEgressUpstreamProxy     = flag.String("sandbox-egress-upstream-proxy", "", "Sandbox egress proxy URL reachable only from the traffic recorder")
+		sandboxEgressPolicyURL         = flag.String("sandbox-egress-policy-url", "", "control-plane Sandbox egress policy endpoint")
+		sandboxEgressTrafficProxyURL   = flag.String("sandbox-egress-traffic-proxy-url", "", "fixed control-plane traffic recording proxy URL")
+		sandboxEgressPolicyTokenFile   = flag.String("sandbox-egress-policy-token-file", "", "control-plane Sandbox egress policy token file")
+		sandboxEgressPolicyAddr        = flag.String("sandbox-egress-policy-addr", "", "dedicated Sandbox egress policy mTLS listen address")
+		sandboxEgressPolicyTLSCert     = flag.String("sandbox-egress-policy-server-tls-cert", "", "Sandbox egress policy mTLS certificate file")
+		sandboxEgressPolicyTLSKey      = flag.String("sandbox-egress-policy-server-tls-key", "", "Sandbox egress policy mTLS private-key file")
+		sandboxEgressPolicyTLSClientCA = flag.String("sandbox-egress-policy-server-tls-client-ca", "", "Sandbox egress policy mTLS client CA file")
+		sandboxEgressProtectedCIDRs    = flag.String("sandbox-egress-protected-cidrs", "", "comma-separated protected control-plane, database, metadata CIDRs")
+		sandboxEgressAdminTLSCert      = flag.String("sandbox-egress-admin-server-tls-cert", "", "Sandbox egress admin TLS certificate file")
+		sandboxEgressAdminTLSKey       = flag.String("sandbox-egress-admin-server-tls-key", "", "Sandbox egress admin TLS private-key file")
+		sandboxEgressAdminTLSClientCA  = flag.String("sandbox-egress-admin-server-tls-client-ca", "", "optional client CA for Sandbox egress admin mTLS")
+		sandboxEgressPolicyCA          = flag.String("sandbox-egress-policy-tls-ca", "", "Sandbox egress policy TLS CA certificate file")
+		sandboxEgressPolicyCert        = flag.String("sandbox-egress-policy-tls-cert", "", "Sandbox egress policy mTLS client certificate file")
+		sandboxEgressPolicyKey         = flag.String("sandbox-egress-policy-tls-key", "", "Sandbox egress policy mTLS client private-key file")
+		sandboxEgressPolicyServerName  = flag.String("sandbox-egress-policy-tls-server-name", "", "Sandbox egress policy TLS server name")
+		sandboxEgressRunnerPublicKey   = flag.String("sandbox-egress-runner-public-key", "", "Runner capability public-key file shared read-only with Sandbox egress")
+	
 	)
 	flag.Parse()
+	// sandbox/runner 控制面参数（server 接线用），先引用避免未使用。
+	_ = []any{runnerURL, runnerPublicOut, runnerTLSCA, runnerTLSCert, runnerTLSKey, runnerTLSServerName, sandboxEgressUpstreamProxy, sandboxEgressPolicyAddr, sandboxEgressPolicyTLSCert, sandboxEgressPolicyTLSKey, sandboxEgressPolicyTLSClientCA}
+	modeCount := 0
+	for _, enabled := range []bool{*runnerMode, *sandboxMode, *sandboxEgressMode} {
+		if enabled {
+			modeCount++
+		}
+	}
+	if modeCount > 1 {
+		log.Printf("[sandbox] -runner、-sandbox-supervisor 与 -sandbox-egress-proxy 不能在同一进程运行")
+		return 1
+	}
+	if *runnerMode {
+		return runWorkerRunner(*runnerAddr, *runnerPublicKey, *runnerWorkspace, *runnerProxy, *runnerProxyCA, *runnerSkillsDir, *runnerSocksProxy, *runnerEgressCapabilityProxy)
+	}
+	if *sandboxMode {
+		if strings.TrimSpace(*sandboxTaskNetworkPool) == "" || strings.TrimSpace(*sandboxEgressContainer) == "" {
+			log.Printf("[sandbox] 启动失败: 必须配置任务网络地址池和出口容器")
+			return 1
+		}
+		supervisorContainer, err := os.Hostname()
+		if err != nil || strings.TrimSpace(supervisorContainer) == "" {
+			log.Printf("[sandbox] 启动失败: 无法确定 Supervisor 容器身份")
+			return 1
+		}
+		adminToken, err := readRequiredSandboxSecret(*sandboxEgressAdminTokenFile, "Sandbox egress 管理令牌")
+		if err != nil {
+			log.Printf("[sandbox] 启动失败: %v", err)
+			return 1
+		}
+		supervisorTLS, err := (transporttls.ServerFiles{CertFile: *sandboxTLSCert, KeyFile: *sandboxTLSKey, ClientCAFile: *sandboxTLSClientCA}).Config()
+		if err != nil {
+			log.Printf("[sandbox] TLS 配置失败: %v", err)
+			return 1
+		}
+		egressAdminTLS, err := (transporttls.ClientFiles{CAFile: *sandboxEgressAdminCA, CertFile: *sandboxEgressAdminCert, KeyFile: *sandboxEgressAdminKey, ServerName: *sandboxEgressAdminServerName}).Config()
+		if err != nil {
+			log.Printf("[sandbox] egress 管理 TLS 配置失败: %v", err)
+			return 1
+		}
+		return runSandboxSupervisor(*sandboxAddr, sandbox.Config{
+			Instance: *sandboxInstance, Image: *sandboxImage, Network: *sandboxNetwork, PublicKeyPath: *sandboxPublicKey,
+			RunnerRuntime:   os.Getenv("ARTEX_SANDBOX_RUNNER_RUNTIME"),
+			TaskNetworkPool: *sandboxTaskNetworkPool, SupervisorContainer: supervisorContainer, EgressContainer: *sandboxEgressContainer,
+			EgressProxyURL: *sandboxProxy, EgressSocksProxyURL: *sandboxSocksProxy, EgressProxyCAPath: *sandboxProxyCA,
+			EgressAdminURL: *sandboxEgressAdminURL, EgressAdminToken: adminToken, EgressAdminTLS: egressAdminTLS,
+			SkillsSourcePath: *sandboxSkills, SkillsSnapshotRoot: *sandboxSkillRoot,
+			CPU: *sandboxCPU, Memory: *sandboxMemory, PIDs: *sandboxPIDs,
+		}, supervisorTLS)
+	}
+	if *sandboxEgressMode {
+		adminToken, err := readRequiredSandboxSecret(*sandboxEgressAdminTokenFile, "Sandbox egress 管理令牌")
+		if err != nil {
+			log.Printf("[sandbox-egress] 启动失败: %v", err)
+			return 1
+		}
+		policyToken, err := readRequiredSandboxSecret(*sandboxEgressPolicyTokenFile, "Sandbox egress 策略令牌")
+		if err != nil {
+			log.Printf("[sandbox-egress] 启动失败: %v", err)
+			return 1
+		}
+		adminTLS, err := (transporttls.ServerFiles{CertFile: *sandboxEgressAdminTLSCert, KeyFile: *sandboxEgressAdminTLSKey, ClientCAFile: *sandboxEgressAdminTLSClientCA}).Config()
+		if err != nil {
+			log.Printf("[sandbox-egress] 管理 TLS 配置失败: %v", err)
+			return 1
+		}
+		policyTLS, err := (transporttls.ClientFiles{CAFile: *sandboxEgressPolicyCA, CertFile: *sandboxEgressPolicyCert, KeyFile: *sandboxEgressPolicyKey, ServerName: *sandboxEgressPolicyServerName}).Config()
+		if err != nil {
+			log.Printf("[sandbox-egress] 策略 TLS 配置失败: %v", err)
+			return 1
+		}
+		return runSandboxEgressProxy(sandbox.EgressProxyConfig{
+			ListenAddr: *sandboxEgressAddr, SocksAddr: *sandboxEgressSocksAddr, AdminAddr: *sandboxEgressAdminAddr, UpstreamAddr: *sandboxEgressUpstreamAddr,
+			AdminToken: adminToken, PolicyEndpoint: *sandboxEgressPolicyURL,
+			PolicyToken: policyToken, TrafficProxyURL: *sandboxEgressTrafficProxyURL,
+			ProtectedCIDRs: splitSandboxEgressCIDRs(*sandboxEgressProtectedCIDRs), PolicyTLS: policyTLS, AdminTLS: adminTLS,
+			RunnerPublicKeyPath: *sandboxEgressRunnerPublicKey,
+		})
+	}
+
 
 	// hand the build version to the server package so GET /api/health can report it
 	// to the frontend top bar.

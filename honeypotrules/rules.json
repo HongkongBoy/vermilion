@@ -1,0 +1,1066 @@
+[
+  {
+    "id": "h1_cnrstar_domain_url_1",
+    "type": 4,
+    "reason": "敏感域名请求: ITPUB技术论坛",
+    "pattern": "itpub.net",
+    "flags": "im"
+  },
+  {
+    "id": "h2_cnrstar_domain_url_2",
+    "type": 4,
+    "reason": "敏感域名请求: 携程旅行",
+    "pattern": "ctrip.com",
+    "flags": "im"
+  },
+  {
+    "id": "h3_cnrstar_domain_url_3",
+    "type": 4,
+    "reason": "敏感域名请求: 携程旅行接口",
+    "pattern": "c-ctrip.com",
+    "flags": "im"
+  },
+  {
+    "id": "h4_cnrstar_domain_url_4",
+    "type": 4,
+    "reason": "敏感域名请求: 千图网",
+    "pattern": "58pic.com",
+    "flags": "im"
+  },
+  {
+    "id": "h5_cnrstar_domain_url_5",
+    "type": 4,
+    "reason": "敏感域名请求: CSDN",
+    "pattern": "csdn.net",
+    "flags": "im"
+  },
+  {
+    "id": "h6_cnrstar_domain_url_6",
+    "type": 4,
+    "reason": "敏感域名请求: IP.sb接口",
+    "pattern": "api.ip.sb",
+    "flags": "im"
+  },
+  {
+    "id": "h7_cnrstar_domain_url_7",
+    "type": 4,
+    "reason": "敏感域名请求: 聚力PPTV网络电视",
+    "pattern": "pptv.com",
+    "flags": "im"
+  },
+  {
+    "id": "h8_cnrstar_domain_url_8",
+    "type": 4,
+    "reason": "敏感域名请求: 直播吧",
+    "pattern": "zhibo8.cc",
+    "flags": "im"
+  },
+  {
+    "id": "h9_cnrstar_domain_url_9",
+    "type": 4,
+    "reason": "敏感域名请求: bit.ly短链接服务",
+    "pattern": "bit.ly",
+    "flags": "im"
+  },
+  {
+    "id": "h10_cnrstar_domain_url_10",
+    "type": 4,
+    "reason": "敏感域名请求: 腾讯NOW直播平台",
+    "pattern": "now.qq.com",
+    "flags": "im"
+  },
+  {
+    "id": "h11_cnrstar_domain_url_11",
+    "type": 4,
+    "reason": "敏感域名请求: 腾讯QQ接口1-c.v.qq.com",
+    "pattern": "c.v.qq.com",
+    "flags": "im"
+  },
+  {
+    "id": "h12_cnrstar_domain_url_12",
+    "type": 4,
+    "reason": "敏感域名请求: 腾讯QQ接口2-node.video.qq.com",
+    "pattern": "node.video.qq.com",
+    "flags": "im"
+  },
+  {
+    "id": "h13_cnrstar_domain_url_13",
+    "type": 4,
+    "reason": "敏感域名请求: ChinaUnix IT技术博客",
+    "pattern": "chinaunix.net",
+    "flags": "im"
+  },
+  {
+    "id": "h14_cnrstar_domain_url_14",
+    "type": 4,
+    "reason": "敏感域名请求: 优酷接口1-cmstool.youku.com",
+    "pattern": "cmstool.youku.com",
+    "flags": "im"
+  },
+  {
+    "id": "h15_cnrstar_domain_url_15",
+    "type": 4,
+    "reason": "敏感域名请求: 优酷接口2-hudong.vip.youku.com",
+    "pattern": "hudong.vip.youku.com",
+    "flags": "im"
+  },
+  {
+    "id": "h16_cnrstar_domain_url_16",
+    "type": 4,
+    "reason": "敏感域名请求: 网易跟帖",
+    "pattern": "tie.163.com",
+    "flags": "im"
+  },
+  {
+    "id": "h17_cnrstar_domain_url_17",
+    "type": 4,
+    "reason": "敏感域名请求: 网易163接口1-comment.api.163.com",
+    "pattern": "comment.api.163.com",
+    "flags": "im"
+  },
+  {
+    "id": "h18_cnrstar_domain_url_18",
+    "type": 4,
+    "reason": "敏感域名请求: 网易163接口2-comment.money.163.com",
+    "pattern": "comment.money.163.com",
+    "flags": "im"
+  },
+  {
+    "id": "h19_cnrstar_domain_url_19",
+    "type": 4,
+    "reason": "敏感域名请求: 当当网",
+    "pattern": "dangdang.com",
+    "flags": "im"
+  },
+  {
+    "id": "h20_cnrstar_domain_url_20",
+    "type": 4,
+    "reason": "敏感域名请求: UC浏览器",
+    "pattern": "down2.uc.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h21_cnrstar_domain_url_21",
+    "type": 4,
+    "reason": "敏感域名请求: Github",
+    "pattern": "github.com",
+    "flags": "im"
+  },
+  {
+    "id": "h22_cnrstar_domain_url_22",
+    "type": 4,
+    "reason": "敏感域名请求: Github接口1-mozilla.github.io",
+    "pattern": "mozilla.github.io",
+    "flags": "im"
+  },
+  {
+    "id": "h23_cnrstar_domain_url_23",
+    "type": 4,
+    "reason": "敏感域名请求: 虎牙直播",
+    "pattern": "huya.com",
+    "flags": "im"
+  },
+  {
+    "id": "h24_cnrstar_domain_url_24",
+    "type": 4,
+    "reason": "敏感域名请求: 51CTO接口1-home.51cto.com",
+    "pattern": "home.51cto.com",
+    "flags": "im"
+  },
+  {
+    "id": "h25_cnrstar_domain_url_25",
+    "type": 4,
+    "reason": "敏感域名请求: 51CTO接口2-ucenter.51cto.com",
+    "pattern": "ucenter.51cto.com",
+    "flags": "im"
+  },
+  {
+    "id": "h26_cnrstar_domain_url_26",
+    "type": 4,
+    "reason": "敏感域名请求: 城通网盘",
+    "pattern": "ctfile.com",
+    "flags": "im"
+  },
+  {
+    "id": "h27_cnrstar_domain_url_27",
+    "type": 4,
+    "reason": "敏感域名请求: 金融界财经金融门户",
+    "pattern": "jrj.com.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h28_cnrstar_domain_url_28",
+    "type": 4,
+    "reason": "敏感域名请求: 新浪爱问知识人问答平台",
+    "pattern": "iask.sina.com.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h29_cnrstar_domain_url_29",
+    "type": 4,
+    "reason": "敏感域名请求: 新浪接口1-ka.sina.com.cn",
+    "pattern": "ka.sina.com.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h30_cnrstar_domain_url_30",
+    "type": 4,
+    "reason": "敏感域名请求: 新浪接口2-新浪用户接口",
+    "pattern": "login.sina.com.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h31_cnrstar_domain_url_31",
+    "type": 4,
+    "reason": "敏感域名请求: 苹果itunes接口",
+    "pattern": "itunes.apple.com",
+    "flags": "im"
+  },
+  {
+    "id": "h32_cnrstar_domain_url_32",
+    "type": 4,
+    "reason": "敏感域名请求: 新浪微博接口1-m.game.weibo.cn",
+    "pattern": "m.game.weibo.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h33_cnrstar_domain_url_33",
+    "type": 4,
+    "reason": "敏感域名请求: 新浪微博接口2-i.qr.weibo.cn",
+    "pattern": "i.qr.weibo.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h34_cnrstar_domain_url_34",
+    "type": 4,
+    "reason": "敏感域名请求: 新浪微博",
+    "pattern": "weibo.com",
+    "flags": "im"
+  },
+  {
+    "id": "h35_cnrstar_domain_url_35",
+    "type": 4,
+    "reason": "敏感域名请求: ZOL中关村在线",
+    "pattern": "my.zol.com.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h36_cnrstar_domain_url_36",
+    "type": 4,
+    "reason": "敏感域名请求: 人人网",
+    "pattern": "renren.com",
+    "flags": "im"
+  },
+  {
+    "id": "h37_cnrstar_domain_url_37",
+    "type": 4,
+    "reason": "敏感域名请求: 爱奇艺",
+    "pattern": "iqiyi.com",
+    "flags": "im"
+  },
+  {
+    "id": "h38_cnrstar_domain_url_38",
+    "type": 4,
+    "reason": "敏感域名请求: 爱奇艺接口1-stc.iqiyipic.com",
+    "pattern": "stc.iqiyipic.com",
+    "flags": "im"
+  },
+  {
+    "id": "h39_cnrstar_domain_url_39",
+    "type": 4,
+    "reason": "敏感域名请求: 芒果TV",
+    "pattern": "playbill.api.mgtv.com",
+    "flags": "im"
+  },
+  {
+    "id": "h40_cnrstar_domain_url_40",
+    "type": 4,
+    "reason": "敏感域名请求: skylink即时通讯和视频聊天",
+    "pattern": "skylink.io",
+    "flags": "im"
+  },
+  {
+    "id": "h41_cnrstar_domain_url_41",
+    "type": 4,
+    "reason": "敏感域名请求: 飞卢小说接口1-s.faloo.com",
+    "pattern": "s.faloo.com",
+    "flags": "im"
+  },
+  {
+    "id": "h42_cnrstar_domain_url_42",
+    "type": 4,
+    "reason": "敏感域名请求: 飞卢小说接口2-u.faloo.com",
+    "pattern": "u.faloo.com",
+    "flags": "im"
+  },
+  {
+    "id": "h43_cnrstar_domain_url_43",
+    "type": 4,
+    "reason": "敏感域名请求: 搜狐网",
+    "pattern": "v2.sohu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h44_cnrstar_domain_url_44",
+    "type": 4,
+    "reason": "敏感域名请求: 搜狐号",
+    "pattern": "uis.i.sohu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h45_cnrstar_domain_url_45",
+    "type": 4,
+    "reason": "敏感域名请求: 搜狗搜索",
+    "pattern": "wap.sogou.com",
+    "flags": "im"
+  },
+  {
+    "id": "h46_cnrstar_domain_url_46",
+    "type": 4,
+    "reason": "敏感域名请求: ITeye软件开发交流社区",
+    "pattern": "www.iteye.com",
+    "flags": "im"
+  },
+  {
+    "id": "h47_cnrstar_domain_url_47",
+    "type": 4,
+    "reason": "敏感域名请求: 猪八戒网外包平台",
+    "pattern": "www.zbj.com",
+    "flags": "im"
+  },
+  {
+    "id": "h48_cnrstar_domain_url_48",
+    "type": 4,
+    "reason": "敏感域名请求: 美橙互联：域名注册、VPS、企业网站服务",
+    "pattern": "cndns.com",
+    "flags": "im"
+  },
+  {
+    "id": "h49_cnrstar_domain_url_49",
+    "type": 4,
+    "reason": "敏感域名请求: 美橙互联：建站之星",
+    "pattern": "sitestar.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h50_cnrstar_domain_url_50",
+    "type": 4,
+    "reason": "敏感域名请求: FastAdmin后台开发框架官网接口",
+    "pattern": "api.fastadmin.net",
+    "flags": "im"
+  },
+  {
+    "id": "h51_cnrstar_domain_url_51",
+    "type": 4,
+    "reason": "敏感域名请求: 百度接口1-m.site.baidu.com",
+    "pattern": "m.site.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h52_cnrstar_domain_url_52",
+    "type": 4,
+    "reason": "敏感域名请求: 百度接口2-账号接口",
+    "pattern": "passport.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h53_cnrstar_domain_url_53",
+    "type": 4,
+    "reason": "敏感域名请求: 百度接口3-wappassalltest.baidu.com",
+    "pattern": "wappassalltest.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h54_cnrstar_domain_url_54",
+    "type": 4,
+    "reason": "敏感域名请求: 百度百科",
+    "pattern": "baike.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h55_cnrstar_domain_url_55",
+    "type": 4,
+    "reason": "敏感域名请求: 百度商桥企业营销及在线客服接口",
+    "pattern": "p.qiao.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h56_cnrstar_domain_url_56",
+    "type": 4,
+    "reason": "敏感域名请求: 百度地图",
+    "pattern": "map.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h57_cnrstar_domain_url_57",
+    "type": 4,
+    "reason": "敏感域名请求: 百度接口4-datax.baidu.com",
+    "pattern": "datax.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h58_cnrstar_domain_url_58",
+    "type": 4,
+    "reason": "敏感域名请求: 百度贴吧",
+    "pattern": "tieba.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h59_cnrstar_domain_url_59",
+    "type": 4,
+    "reason": "敏感域名请求: 百度支付：度小满钱包",
+    "pattern": "zhifu.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h60_cnrstar_domain_url_60",
+    "type": 4,
+    "reason": "敏感域名请求: 高德地图RESTful接口",
+    "pattern": "restapi.amap.com",
+    "flags": "im"
+  },
+  {
+    "id": "h61_cnrstar_domain_url_61",
+    "type": 4,
+    "reason": "敏感域名请求: 千千静听",
+    "pattern": "musicapi.taihe.com",
+    "flags": "im"
+  },
+  {
+    "id": "h62_cnrstar_domain_url_62",
+    "type": 4,
+    "reason": "敏感域名请求: 京东商城",
+    "pattern": "api.m.jd.com",
+    "flags": "im"
+  },
+  {
+    "id": "h63_cnrstar_domain_url_63",
+    "type": 4,
+    "reason": "敏感域名请求: 凤凰网接口1-so.v.ifeng.com",
+    "pattern": "so.v.ifeng.com",
+    "flags": "im"
+  },
+  {
+    "id": "h64_cnrstar_domain_url_64",
+    "type": 4,
+    "reason": "敏感域名请求: 凤凰网接口2-stadig.ifeng.com",
+    "pattern": "stadig.ifeng.com",
+    "flags": "im"
+  },
+  {
+    "id": "h65_cnrstar_domain_url_65",
+    "type": 4,
+    "reason": "敏感域名请求: 博客园接口1-wz.cnblogs.com",
+    "pattern": "wz.cnblogs.com",
+    "flags": "im"
+  },
+  {
+    "id": "h66_cnrstar_domain_url_66",
+    "type": 4,
+    "reason": "敏感域名请求: 博客园接口2-passport.cnblogs.com",
+    "pattern": "passport.cnblogs.com",
+    "flags": "im"
+  },
+  {
+    "id": "h67_cnrstar_domain_url_67",
+    "type": 4,
+    "reason": "敏感域名请求: 博客园接口3-account.cnblogs.com",
+    "pattern": "account.cnblogs.com",
+    "flags": "im"
+  },
+  {
+    "id": "h68_cnrstar_domain_url_68",
+    "type": 4,
+    "reason": "敏感域名请求: 疑似开发人员博客-mths.be",
+    "pattern": "mths.be",
+    "flags": "im"
+  },
+  {
+    "id": "h69_cnrstar_domain_url_69",
+    "type": 5,
+    "reason": "敏感域名请求: 疑似表单验证和密码加密框架",
+    "pattern": "validity.thatscaptaintoyou.com",
+    "flags": "im"
+  },
+  {
+    "id": "h70_cnrstar_domain_url_70",
+    "type": 4,
+    "reason": "敏感域名请求: ScorecardResearch互联网行为分析",
+    "pattern": "sb.scorecardresearch.com",
+    "flags": "im"
+  },
+  {
+    "id": "h71_cnrstar_domain_url_71",
+    "type": 4,
+    "reason": "敏感域名请求: Growing企业级数据接口(多个社交网站使用)",
+    "pattern": "assets.growingio.com",
+    "flags": "im"
+  },
+  {
+    "id": "h72_cnrstar_domain_url_72",
+    "type": 4,
+    "reason": "敏感域名请求: GNU操作系统",
+    "pattern": "gnu.org",
+    "flags": "im"
+  },
+  {
+    "id": "h73_cnrstar_domain_url_73",
+    "type": 4,
+    "reason": "敏感域名请求: 阿里短链接平台接口",
+    "pattern": "g.alicdn.com",
+    "flags": "im"
+  },
+  {
+    "id": "h74_cnrstar_domain_url_74",
+    "type": 4,
+    "reason": "敏感域名请求: 爱奇艺接口2-msg.qy.net",
+    "pattern": "msg.qy.net",
+    "flags": "im"
+  },
+  {
+    "id": "h75_cnrstar_domain_url_75",
+    "type": 4,
+    "reason": "敏感域名请求: 电动志趣享",
+    "pattern": "github.comgithub.com",
+    "flags": "im"
+  },
+  {
+    "id": "h76_cnrstar_domain_url_76",
+    "type": 4,
+    "reason": "敏感域名请求: 天涯论坛",
+    "pattern": "tianya.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h77_cnrstar_domain_url_77",
+    "type": 4,
+    "reason": "敏感域名请求: 猫扑网",
+    "pattern": "passport.mop.com",
+    "flags": "im"
+  },
+  {
+    "id": "h78_cnrstar_domain_url_78",
+    "type": 4,
+    "reason": "敏感域名请求: 1616上网导航",
+    "pattern": "chaxun.1616.net",
+    "flags": "im"
+  },
+  {
+    "id": "h79_cnrstar_domain_url_79",
+    "type": 4,
+    "reason": "敏感域名请求: 虎扑论坛",
+    "pattern": "remind.hupu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h80_cnrstar_domain_url_80",
+    "type": 4,
+    "reason": "敏感域名请求: 哔哩哔哩动画",
+    "pattern": "bilibili.com",
+    "flags": "im"
+  },
+  {
+    "id": "h81_cnrstar_domain_url_81",
+    "type": 4,
+    "reason": "敏感域名请求: 阿里接口极有家装修平台",
+    "pattern": "jiyoujia.com",
+    "flags": "im"
+  },
+  {
+    "id": "h82_monyer_domain_url_1",
+    "type": 4,
+    "reason": "敏感域名请求: 360天御企业安全平台",
+    "pattern": "appscan.360.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h83_monyer_domain_url_2",
+    "type": 4,
+    "reason": "敏感域名请求: 小米手机服务",
+    "pattern": "m.mi.com",
+    "flags": "im"
+  },
+  {
+    "id": "h84_monyer_domain_url_3",
+    "type": 4,
+    "reason": "敏感域名请求: 百度支付：度小满钱包2",
+    "pattern": "zhifu.duxiaoman.com",
+    "flags": "im"
+  },
+  {
+    "id": "h85_monyer_domain_url_4",
+    "type": 4,
+    "reason": "敏感域名请求: 小米账户",
+    "pattern": "account.xiaomi.com",
+    "flags": "im"
+  },
+  {
+    "id": "h86_monyer_domain_url_5",
+    "type": 4,
+    "reason": "敏感域名请求: 阿里淘宝网接口1-log.mmstat.com",
+    "pattern": "log.mmstat.com",
+    "flags": "im"
+  },
+  {
+    "id": "h87_monyer_domain_url_6",
+    "type": 4,
+    "reason": "敏感域名请求: 小米接口1-s1.mi.com",
+    "pattern": "s1.mi.com",
+    "flags": "im"
+  },
+  {
+    "id": "h88_monyer_domain_url_7",
+    "type": 4,
+    "reason": "敏感域名请求: 阿里淘宝网接口2-fourier.taobao.com",
+    "pattern": "fourier.taobao.com",
+    "flags": "im"
+  },
+  {
+    "id": "h89_monyer_domain_url_8",
+    "type": 4,
+    "reason": "敏感域名请求: Fingerprints设备识别",
+    "pattern": "api.fpjs.io",
+    "flags": "im"
+  },
+  {
+    "id": "h90_monyer_domain_url_9",
+    "type": 4,
+    "reason": "敏感域名请求: Fingerprints设备识别2",
+    "pattern": "api.sjpf.io",
+    "flags": "im"
+  },
+  {
+    "id": "h91_monyer_websitestatistical_10",
+    "type": 5,
+    "reason": "网站流量分析与跟踪请求: 百度统计",
+    "pattern": "hm\\.baidu\\.com",
+    "flags": "im"
+  },
+  {
+    "id": "h92_monyer_websitestatistical_11",
+    "type": 5,
+    "reason": "网站流量分析与跟踪请求: 友盟CNZZ网站流量统计",
+    "pattern": "cnzz\\.com",
+    "flags": "im"
+  },
+  {
+    "id": "h93_monyer_websitestatistical_12",
+    "type": 5,
+    "reason": "网站流量分析与跟踪请求: 51LA网站统计与数据分析",
+    "pattern": "51\\.la",
+    "flags": "im"
+  },
+  {
+    "id": "h94_monyer_websitestatistical_13",
+    "type": 5,
+    "reason": "网站流量分析与跟踪请求: 谷歌分析统计",
+    "pattern": "google\\-analytics\\.com",
+    "flags": "im"
+  },
+  {
+    "id": "h95_monyer_websitestatistical_14",
+    "type": 5,
+    "reason": "网站流量分析与跟踪请求: 谷歌访问跟踪器",
+    "pattern": "googletagservices\\.com",
+    "flags": "im"
+  },
+  {
+    "id": "h96_fuckjsonp_domain_url_1",
+    "type": 4,
+    "reason": "敏感域名请求: 腾讯视频接口",
+    "pattern": "access.video.qq.com",
+    "flags": "im"
+  },
+  {
+    "id": "h97_fuckjsonp_domain_url_2",
+    "type": 4,
+    "reason": "敏感域名请求: 腾讯视频支付接口",
+    "pattern": "pay.video.qq.com",
+    "flags": "im"
+  },
+  {
+    "id": "h98_fuckjsonp_domain_url_3",
+    "type": 4,
+    "reason": "敏感域名请求: 苏宁易购接口",
+    "pattern": "myjr.suning.com",
+    "flags": "im"
+  },
+  {
+    "id": "h99_fuckjsonp_domain_url_4",
+    "type": 4,
+    "reason": "敏感域名请求: 苏宁易购登录接口",
+    "pattern": "loginst.suning.com",
+    "flags": "im"
+  },
+  {
+    "id": "h100_fuckjsonp_domain_url_5",
+    "type": 4,
+    "reason": "敏感域名请求: 凤凰游戏域名接口",
+    "pattern": "www.fhyx.com",
+    "flags": "im"
+  },
+  {
+    "id": "h101_fuckjsonp_domain_url_6",
+    "type": 4,
+    "reason": "敏感域名请求: 有妖气原创漫画搜索接口",
+    "pattern": "so.u17.com",
+    "flags": "im"
+  },
+  {
+    "id": "h102_fuckjsonp_domain_url_7",
+    "type": 4,
+    "reason": "敏感域名请求: 爱学术域名接口",
+    "pattern": "www.ixueshu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h103_fuckjsonp_domain_url_8",
+    "type": 4,
+    "reason": "敏感域名请求: 豆瓣网接口",
+    "pattern": "www.douban.com",
+    "flags": "im"
+  },
+  {
+    "id": "h104_fuckjsonp_domain_url_9",
+    "type": 4,
+    "reason": "敏感域名请求: 迅雷下载接口",
+    "pattern": "yuancheng.xunlei.com",
+    "flags": "im"
+  },
+  {
+    "id": "h105_fuckjsonp_domain_url_10",
+    "type": 4,
+    "reason": "敏感域名请求: 百度招商接口",
+    "pattern": "istats.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h106_fuckjsonp_domain_url_11",
+    "type": 4,
+    "reason": "敏感域名请求: 运营商[联通]接口",
+    "pattern": "10010.com",
+    "flags": "im"
+  },
+  {
+    "id": "h107_fuckjsonp_domain_url_12",
+    "type": 4,
+    "reason": "敏感域名请求: 运营商[移动]接口",
+    "pattern": "10086.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h108_fuckjsonp_domain_url_13",
+    "type": 4,
+    "reason": "敏感域名请求: 运营商[电信]接口1",
+    "pattern": "189.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h109_fuckjsonp_domain_url_14",
+    "type": 4,
+    "reason": "敏感域名请求: 运营商[电信]接口2",
+    "pattern": "chinatelecom.com.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h110_heimdallr_js_url_1",
+    "type": 5,
+    "reason": "敏感关键词: 请求URL参数中存在jsonp常用关键词callback",
+    "pattern": "\\?.+callback\\=",
+    "flags": "im"
+  },
+  {
+    "id": "h111_heimdallr_js_url_2",
+    "type": 5,
+    "reason": "敏感关键词: 请求URL参数中存在jsonp常用关键词eval和atob",
+    "pattern": "\\?.+eval\\(atob",
+    "flags": "im"
+  },
+  {
+    "id": "h112_heimdallr_js_url_3",
+    "type": 5,
+    "reason": "敏感关键词: 请求URL参数中存在jsonp常用关键词jsonp",
+    "pattern": "\\?.+jsonp",
+    "flags": "im"
+  },
+  {
+    "id": "h113_heimdallr_domain_url_4",
+    "type": 4,
+    "reason": "敏感域名请求: 超星用户接口",
+    "pattern": "passport2.chaoxing.com",
+    "flags": "im"
+  },
+  {
+    "id": "h114_heimdallr_domain_url_5",
+    "type": 4,
+    "reason": "敏感域名请求: 百度接口5-百度账号及设备信息接口",
+    "pattern": "sofire.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h115_heimdallr_domain_url_6",
+    "type": 4,
+    "reason": "敏感域名请求: 百度接口6-百度教育接口",
+    "pattern": "easylearn.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h116_heimdallr_domain_url_7",
+    "type": 4,
+    "reason": "敏感域名请求: 百度接口7-百度读书接口",
+    "pattern": "yuedu.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h117_heimdallr_domain_url_8",
+    "type": 4,
+    "reason": "敏感域名请求: 58同城账号接口",
+    "pattern": "employer.58.com",
+    "flags": "im"
+  },
+  {
+    "id": "h118_heimdallr_domain_url_9",
+    "type": 4,
+    "reason": "敏感域名请求: 腾讯QQ接口3-u.y.qq.com",
+    "pattern": "u.y.qq.com",
+    "flags": "im"
+  },
+  {
+    "id": "h119_heimdallr_domain_url_10",
+    "type": 4,
+    "reason": "敏感域名请求: 超星慕课接口",
+    "pattern": "mooc1-1.chaoxing.com",
+    "flags": "im"
+  },
+  {
+    "id": "h120_heimdallr_domain_url_11",
+    "type": 4,
+    "reason": "敏感域名请求: 58同城账号接口2",
+    "pattern": "passport.58.com",
+    "flags": "im"
+  },
+  {
+    "id": "h121_heimdallr_domain_url_12",
+    "type": 4,
+    "reason": "敏感域名请求: 优酷接口3-download.youku.com",
+    "pattern": "download.youku.com",
+    "flags": "im"
+  },
+  {
+    "id": "h122_heimdallr_domain_url_13",
+    "type": 4,
+    "reason": "敏感域名请求: 新浪爱问知识人接口2",
+    "pattern": "static.iask.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h123_heimdallr_domain_url_14",
+    "type": 4,
+    "reason": "敏感域名请求: 苏宁易购账号接口",
+    "pattern": "passport.suning.com",
+    "flags": "im"
+  },
+  {
+    "id": "h124_heimdallr_domain_url_15",
+    "type": 4,
+    "reason": "敏感域名请求: 百度接口8-百度资源服务器接口",
+    "pattern": "sofire.bdstatic.com",
+    "flags": "im"
+  },
+  {
+    "id": "h125_heimdallr_domain_url_16",
+    "type": 4,
+    "reason": "敏感域名请求: 百度接口9-百度网盟推广接口",
+    "pattern": "cbjs.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h126_heimdallr_domain_url_17",
+    "type": 4,
+    "reason": "敏感域名请求: 新浪爱问知识人接口3",
+    "pattern": "static3.iask.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h127_heimdallr_domain_url_18",
+    "type": 4,
+    "reason": "敏感域名请求: 百度接口10-百度系移动端接口",
+    "pattern": "sfp.safe.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h128_heimdallr_domain_url_19",
+    "type": 4,
+    "reason": "敏感域名请求: 新浪爱问知识人接口4-IP及归属地信息接口",
+    "pattern": "ipip.iask.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h129_heimdallr_js_url_20",
+    "type": 3,
+    "reason": "蜜罐资源特征: 加载HFish特征资源[w-logo-blue.png]",
+    "pattern": "w\\-logo\\-blue\\.png\\?ver",
+    "flags": "im"
+  },
+  {
+    "id": "h130_heimdallr_domain_url_21",
+    "type": 4,
+    "reason": "敏感域名请求: 百度接口11-百度hao123接口",
+    "pattern": "wapsite.baidu.com",
+    "flags": "im"
+  },
+  {
+    "id": "h131_heimdallr_js_url_22",
+    "type": 3,
+    "reason": "敏感脚本调用: 加载特征识别脚本[fingerprint.js]",
+    "pattern": "fingerprint2\\.min\\.js",
+    "flags": "im"
+  },
+  {
+    "id": "h132_heimdallr_js_url_23",
+    "type": 5,
+    "reason": "敏感脚本调用: Url检测到敏感脚本关键字[fingerprintjs]",
+    "pattern": "fingerprintjs",
+    "flags": "im"
+  },
+  {
+    "id": "h133_heimdallr_js_url_24",
+    "type": 3,
+    "reason": "敏感脚本调用: 加载蜜罐热点溯源jsonp脚本",
+    "pattern": "monitordevinfo\\/common\\.js",
+    "flags": "im"
+  },
+  {
+    "id": "h134_heimdallr_domain_url_25",
+    "type": 4,
+    "reason": "敏感域名请求: 访问蜜罐子框架请求域名hackit.me",
+    "pattern": "hackit.me",
+    "flags": "im"
+  },
+  {
+    "id": "h135_heimdallr_domain_url_26",
+    "type": 4,
+    "reason": "敏感域名请求: 访问蜜罐JS脚本资源域名sloss.xyz",
+    "pattern": "sloss.xyz",
+    "flags": "im"
+  },
+  {
+    "id": "h136_heimdallr_domain_url_27",
+    "type": 3,
+    "reason": "敏感域名请求: 网站请求Burpsuite自带浏览器静态资源特征",
+    "pattern": "burp",
+    "flags": "im"
+  },
+  {
+    "id": "h137_heimdallr_domain_url_28",
+    "type": 4,
+    "reason": "敏感域名请求: 移动认证接口-可用于热点溯源手机号",
+    "pattern": "cmpassport.com",
+    "flags": "im"
+  },
+  {
+    "id": "h138_heimdallr_domain_url_29",
+    "type": 4,
+    "reason": "敏感域名请求: 电信天翼认证接口-可用于热点溯源手机号",
+    "pattern": "id6.me",
+    "flags": "im"
+  },
+  {
+    "id": "h139_heimdallr_domain_url_30",
+    "type": 4,
+    "reason": "敏感域名请求: 电信认证接口2-可用于热点溯源手机号",
+    "pattern": "open.e.189.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h140_heimdallr_domain_url_31",
+    "type": 4,
+    "reason": "敏感域名请求: 联通认证接口-可用于热点溯源手机号",
+    "pattern": "wostore.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h141_heimdallr_domain_url_32",
+    "type": 4,
+    "reason": "敏感域名请求: 联通开发者平台接口-可用于热点溯源手机号",
+    "pattern": "mdn.open.wo.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h142_heimdallr_domain_url_33",
+    "type": 4,
+    "reason": "敏感域名请求: 联通认证接口2-可用于热点溯源手机号",
+    "pattern": "enrichgw.10010.com",
+    "flags": "im"
+  },
+  {
+    "id": "h143_heimdallr_domain_url_34",
+    "type": 4,
+    "reason": "敏感域名请求: 联通认证接口3-可用于热点溯源手机号",
+    "pattern": "auth.wosms.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h144_heimdallr_domain_url_35",
+    "type": 4,
+    "reason": "敏感域名请求: 联通认证接口4-可用于热点溯源手机号",
+    "pattern": "id.mail.wo.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h145_heimdallr_domain_url_36",
+    "type": 4,
+    "reason": "敏感域名请求: 联通认证接口5-可用于热点溯源手机号",
+    "pattern": "hmrz.wo.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h146_heimdallr_domain_url_37",
+    "type": 4,
+    "reason": "敏感域名请求: 联通认证接口6-可用于热点溯源手机号",
+    "pattern": "nisportal.10010.com",
+    "flags": "im"
+  },
+  {
+    "id": "h147_heimdallr_domain_url_38",
+    "type": 4,
+    "reason": "敏感域名请求: 联通认证接口7-可用于热点溯源手机号",
+    "pattern": "nishub1.10010.com",
+    "flags": "im"
+  },
+  {
+    "id": "h148_heimdallr_domain_url_39",
+    "type": 4,
+    "reason": "敏感域名请求: 中卓信移动认证接口-可用于热点溯源手机号",
+    "pattern": "zzx9.cn",
+    "flags": "im"
+  },
+  {
+    "id": "h149_heimdallr_domain_url_40",
+    "type": 4,
+    "reason": "敏感域名请求: 阿里淘宝网接口3-淘宝官网接口",
+    "pattern": "www.taobao.com",
+    "flags": "im"
+  },
+  {
+    "id": "h150_heimdallr_domain_url_41",
+    "type": 4,
+    "reason": "敏感域名请求: 起点中文网",
+    "pattern": "qidian.com",
+    "flags": "im"
+  },
+  {
+    "id": "h151_heimdallr_domain_url_42",
+    "type": 4,
+    "reason": "敏感域名请求: YY直播",
+    "pattern": "yy.com",
+    "flags": "im"
+  },
+  {
+    "id": "h152_heimdallr_domain_url_43",
+    "type": 4,
+    "reason": "敏感域名请求: 新浪接口3-mix.sina.com.cn",
+    "pattern": "mix.sina.com.cn",
+    "flags": "im"
+  }
+]
