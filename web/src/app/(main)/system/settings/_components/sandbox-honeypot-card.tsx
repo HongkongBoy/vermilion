@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 沙箱与蜜罐（ARTEX-Pro 移植）：全局开关 + Runner 状态/指标 + 任务策略快照。
+ * 沙箱与蜜罐（ARTEX-Pro 移植）— 直接嵌在「系统配置」页里的卡片组。
  * 数据源：GET /api/settings（honeypot_avoidance_*）、GET /api/tasks（任务 DTO 的
  * honeypot_avoidance_enabled / anti_honeypot_enabled / runner_* 字段）。
  * 开关：PUT /api/settings { honeypot_avoidance_enabled: boolean }。
@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
-import { Loader2Icon, RefreshCwIcon, ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
+import { RefreshCwIcon, ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -39,7 +39,18 @@ function isHoneypotTask(t: Task): boolean {
   return Boolean(t.honeypot_avoidance_enabled ?? t.anti_honeypot_enabled);
 }
 
-export default function SandboxHoneypotPage() {
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div className="bg-muted/40 rounded-md border px-3 py-2">
+      <div className="text-muted-foreground text-xs">{label}</div>
+      <div className="mt-0.5 truncate text-sm font-medium" title={String(value)}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+export function SandboxHoneypotCards() {
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,7 +63,7 @@ export default function SandboxHoneypotPage() {
       setSettings(s as unknown as Record<string, unknown>);
       setTasks(t.tasks);
     } catch (e) {
-      toast.error(`加载失败：${e instanceof Error ? e.message : String(e)}`);
+      toast.error(`加载沙箱与蜜罐信息失败：${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -88,30 +99,9 @@ export default function SandboxHoneypotPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4 md:gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">沙箱与蜜罐</h1>
-          <p className="text-muted-foreground text-sm">
-            蜜罐识别与规避（ARTEX-Pro 移植）：隔离 Runner 状态、全局开关与任务策略快照
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setRefreshing(true);
-            void load();
-          }}
-          disabled={refreshing}
-        >
-          <RefreshCwIcon className={refreshing ? "size-4 animate-spin" : "size-4"} />
-          刷新
-        </Button>
-      </div>
-
+    <>
       {!loading && !available ? (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="mb-4 md:mb-6">
           <TriangleAlertIcon />
           <AlertTitle>沙箱 Runner 未就绪</AlertTitle>
           <AlertDescription>
@@ -121,16 +111,17 @@ export default function SandboxHoneypotPage() {
         </Alert>
       ) : null}
 
-      <Card>
+      <Card className="mb-4 break-inside-avoid md:mb-6">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <ShieldCheckIcon className="size-4" />
-            蜜罐识别与规避（全局默认）
+            沙箱与蜜罐 — 蜜罐识别与规避（全局默认）
           </CardTitle>
           <CardDescription>
-            开启后，新任务默认启用沙箱隔离与蜜罐识别规避策略：任务在一次性隔离 Runner 容器中执行（非 root 65532、只读 rootfs、
-            独立任务网络、cap-drop ALL、no-new-privileges、CPU/内存/进程数限制），出口流量经 Egress 网关按策略放行。
-            新建任务时可单独覆盖（honeypot_avoidance_enabled 字段）。切换只影响之后新建的任务，不重启正在运行的任务。
+            开启后，新任务默认启用沙箱隔离与蜜罐识别规避策略：任务在一次性隔离 Runner 容器中执行（非 root 65532、只读
+            rootfs、独立任务网络、cap-drop ALL、no-new-privileges、CPU/内存/进程数限制），出口流量经 Egress
+            网关按策略放行；识别到疑似蜜罐的目标会记录线索并规避。新建任务时可单独覆盖（honeypot_avoidance_enabled
+            字段）。切换只影响之后新建的任务，不重启正在运行的任务。
           </CardDescription>
         </CardHeader>
         <CardContent className="flex items-center justify-between gap-4">
@@ -152,9 +143,12 @@ export default function SandboxHoneypotPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="mb-4 break-inside-avoid md:mb-6">
         <CardHeader>
-          <CardTitle className="text-base">Runner 状态</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldCheckIcon className="size-4" />
+            沙箱 Runner 状态
+          </CardTitle>
           <CardDescription>控制面从沙箱 Supervisor 采集的实时指标</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -163,6 +157,19 @@ export default function SandboxHoneypotPage() {
             {metrics?.collected_at ? (
               <span className="text-muted-foreground text-xs">采样时间 {metrics.collected_at}</span>
             ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-auto"
+              onClick={() => {
+                setRefreshing(true);
+                void load();
+              }}
+              disabled={refreshing}
+            >
+              <RefreshCwIcon className={refreshing ? "size-4 animate-spin" : "size-4"} />
+              刷新
+            </Button>
           </div>
 
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -172,7 +179,10 @@ export default function SandboxHoneypotPage() {
             <Stat label="熔断次数" value={metrics?.circuit_breaker_count ?? "—"} />
             <Stat label="CPU 峰值" value={metrics?.cpu_percent_peak != null ? `${metrics.cpu_percent_peak}%` : "—"} />
             <Stat label="内存峰值" value={fmtBytes(metrics?.memory_bytes_peak)} />
-            <Stat label="最久排队" value={metrics?.oldest_queue_wait_seconds != null ? `${metrics.oldest_queue_wait_seconds}s` : "—"} />
+            <Stat
+              label="最久排队"
+              value={metrics?.oldest_queue_wait_seconds != null ? `${metrics.oldest_queue_wait_seconds}s` : "—"}
+            />
             <Stat label="沙箱规格" value={profile ? JSON.stringify(profile) : "—"} />
           </div>
 
@@ -205,11 +215,15 @@ export default function SandboxHoneypotPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="mb-4 break-inside-avoid md:mb-6">
         <CardHeader>
-          <CardTitle className="text-base">任务策略快照</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldCheckIcon className="size-4" />
+            沙箱与蜜罐 — 任务策略快照
+          </CardTitle>
           <CardDescription>
-            创建时定格的策略（快照）：{honeypotTasks.length} 个任务启用了沙箱隔离与蜜罐识别规避，{otherTasks.length} 个未启用。
+            创建时定格的策略（快照）：{honeypotTasks.length} 个任务启用了沙箱隔离与蜜罐识别规避，{otherTasks.length}
+            个未启用。
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -267,23 +281,6 @@ export default function SandboxHoneypotPage() {
           )}
         </CardContent>
       </Card>
-
-      {loading ? (
-        <div className="text-muted-foreground flex items-center gap-2 text-sm">
-          <Loader2Icon className="size-4 animate-spin" /> 加载中…
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="bg-muted/40 rounded-md border px-3 py-2">
-      <div className="text-muted-foreground text-xs">{label}</div>
-      <div className="mt-0.5 truncate text-sm font-medium" title={String(value)}>
-        {value}
-      </div>
-    </div>
+    </>
   );
 }

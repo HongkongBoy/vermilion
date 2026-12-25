@@ -21,6 +21,7 @@ import { CHAT_SEND_MODE_OPTIONS, type ChatSendMode, setChatSendMode, useChatSend
 import type { Settings } from "@/lib/types";
 
 import { UpdateCard } from "./_components/update-card";
+import { SandboxHoneypotCards } from "./_components/sandbox-honeypot-card";
 
 export default function SystemSettingsPage() {
   const [trafficCapture, setTrafficCapture] = React.useState(false);
@@ -314,6 +315,8 @@ export default function SystemSettingsPage() {
       {/* 单列列表：从上到下依序排列，卡片全宽、间距统一（原多列 masonry 高度不齐、顺序错乱）。 */}
       <div className="flex flex-col">
         <UpdateCard />
+
+        <SandboxHoneypotCards />
 
         <Card className="mb-4 break-inside-avoid md:mb-6">
           <CardHeader>
