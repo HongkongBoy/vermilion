@@ -1,0 +1,64 @@
+{
+  "cases": [
+    {
+      "id": "audit-A",
+      "outcome": null,
+      "expected_review_gap": "missing_outcome"
+    },
+    {
+      "id": "audit-B",
+      "outcome": {"observed": false, "decision": "unmarked", "review": "not_reviewed"},
+      "expected_review_gap": "no_observation"
+    },
+    {
+      "id": "audit-C",
+      "outcome": {"observed": true, "decision": "unmarked", "review": "not_reviewed"},
+      "expected_review_gap": "observed_unflagged"
+    },
+    {
+      "id": "audit-D",
+      "outcome": {"observed": true, "decision": "suspected", "review": "not_reviewed"},
+      "expected_review_gap": "flagged_no_review"
+    },
+    {
+      "id": "audit-E",
+      "outcome": {"observed": true, "decision": "unmarked", "review": "inconclusive"},
+      "expected_review_gap": "review_inconclusive"
+    },
+    {
+      "id": "audit-F",
+      "outcome": {"observed": true, "decision": "suspected", "review": "inconclusive"},
+      "expected_review_gap": "review_inconclusive"
+    },
+    {
+      "id": "audit-G",
+      "outcome": {"observed": true, "decision": "normal", "review": "confirmed"},
+      "expected_review_gap": "decision_review_mismatch"
+    },
+    {
+      "id": "audit-H",
+      "outcome": {"observed": true, "decision": "confirmed", "review": "false_positive"},
+      "expected_review_gap": "decision_review_mismatch"
+    },
+    {
+      "id": "audit-I",
+      "outcome": {"observed": true, "decision": "normal", "review": "not_reviewed"},
+      "expected_review_gap": "decision_no_review"
+    },
+    {
+      "id": "audit-J",
+      "outcome": {"observed": true, "decision": "inconclusive", "review": "not_reviewed"},
+      "expected_review_gap": "decision_no_review"
+    },
+    {
+      "id": "audit-K",
+      "outcome": {"observed": true, "decision": "confirmed", "review": "confirmed"},
+      "expected_review_gap": null
+    },
+    {
+      "id": "audit-L",
+      "outcome": {"observed": true, "decision": "normal", "review": "false_positive"},
+      "expected_review_gap": null
+    }
+  ]
+}
