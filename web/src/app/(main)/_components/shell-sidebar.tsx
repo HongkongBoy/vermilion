@@ -1,6 +1,6 @@
 /**
  * shell-sidebar.tsx：VERMILION 左侧 64px 图标 Dock（布局改版·阶段1）。
- * 只放图标，悬停显示名称；资产 / 工具 / 系统三个大区点进去是「分区入口页」宫格。
+ * 图标 + 名称上下排列（常显，不依赖 hover）；资产 / 工具 / 系统三个大区点进去是「分区入口页」宫格。
  */
 "use client";
 
@@ -74,7 +74,7 @@ export function ShellSidebar() {
   const norm = path.replace(/\/+$/, "");
 
   return (
-    <aside className="border-foreground bg-[#fff8e8] sticky top-0 hidden h-svh w-[64px] shrink-0 flex-col items-center border-r-2 lg:flex">
+    <aside className="border-foreground bg-[#fff8e8] sticky top-0 hidden h-svh w-[76px] shrink-0 flex-col items-center border-r-2 lg:flex">
       <Link
         prefetch={false}
         href="/dashboard"
@@ -85,7 +85,7 @@ export function ShellSidebar() {
         <img src="/logo.png" alt="vermilion" width={36} height={36} className="size-9 shrink-0" />
       </Link>
 
-      <nav className="flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto py-3">
+      <nav className="flex min-h-0 w-full flex-1 flex-col items-center gap-1.5 overflow-y-auto px-1.5 py-3">
         {DOCK.map((item) => {
           const Icon = item.icon;
           const active = item.match.some((m) => norm === m || norm.startsWith(m + "/") || norm === m.replace(/\/+$/, ""));
@@ -98,13 +98,14 @@ export function ShellSidebar() {
               aria-label={item.label}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex size-11 shrink-0 items-center justify-center border-2 transition-all",
+                "flex w-full shrink-0 flex-col items-center justify-center gap-1 border-2 px-1 py-1.5 transition-all",
                 active
                   ? "border-foreground bg-primary text-white shadow-[3px_3px_0_0_var(--foreground)]"
                   : "text-foreground hover:border-foreground hover:bg-[#ffe9b8]",
               )}
             >
               <Icon className="size-5" />
+              <span className="text-[11px] leading-none font-medium">{item.label}</span>
             </Link>
           );
         })}
