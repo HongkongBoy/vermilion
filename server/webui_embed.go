@@ -44,8 +44,23 @@ func (s *Server) webuiHandler() http.Handler {
 				return
 			}
 		}
+		setWebUICacheHeaders(w, "index.html")
 		http.ServeFileFS(w, r, root, "index.html")
 	})
+}
+
+// setWebUICacheHeaders: HTML 每次都必须拿最新的（否则改版后普通刷新仍走旧 JS），
+// 带内容哈希的 _next/static 资源可长期缓存。
+func setWebUICacheHeaders(w http.ResponseWriter, name string) {
+	if strings.HasSuffix(name, ".html") {
+		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+		w.Header().Set("Pragma", "no-cache")
+		w.Header().Set("Expires", "0")
+		return
+	}
+	if strings.HasPrefix(name, "_next/static/") {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	}
 }
 
 // serveFileIfExists serves name from fsys when it exists as a regular file.
@@ -59,6 +74,7 @@ func serveFileIfExists(w http.ResponseWriter, r *http.Request, fsys fs.FS, name 
 	if statErr != nil || st.IsDir() {
 		return false
 	}
+	setWebUICacheHeaders(w, name)
 	http.ServeFileFS(w, r, fsys, name)
 	return true
 }
