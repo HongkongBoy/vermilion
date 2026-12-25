@@ -284,6 +284,14 @@ func NewWithOptions(ctx context.Context, m *Manager, skillDir string, dataDir st
 	if m.pg != nil && (hasCloserWithCause || hasCloser) {
 		s.goBackground(s.terminalRunnerReleaseLoop)
 	}
+	if m.pg != nil {
+		s.goBackground(s.resumeInterruptedTargetHoneypotLLMAssessments)
+	}
+	if m.pg != nil {
+		s.goBackground(func() { s.runWindowGuard(s.ctx) })
+	}
+	s.goBackground(s.sampleSystemMonitor)
+	s.goBackground(s.sampleSystemWorkspace)
 	// 熔断阈值/冷却是失败路径上的热参数，启动时把全局重试策略推给 Registry 一次；
 	// 之后每次保存策略再推一次（saveLLMRetryPolicy）。
 	s.applyRetryPolicy()
@@ -2446,6 +2454,7 @@ func (s *Server) getTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dto := taskDTO(t, s.resolvedTaskStatus(t))
+	s.applyTaskRunnerLifecycle(&dto, t, time.Now())
 	// 与 listTasks 一致：补上列表聚合指标（漏洞按严重度计数 / Token / 目标进度 / 在途 Worker），
 	// 否则详情页左侧的「严重/高危/中危/低危」统计全是 0。
 	if metrics, err := s.m.PG().TaskListMetricsAll(); err == nil {
@@ -4427,6 +4436,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// 新字段表达产品语义；旧字段保留给升级前客户端。
 		HoneypotAvoidanceEnabled *bool `json:"honeypot_avoidance_enabled"`
 		AntiHoneypotEnabled      *bool `json:"anti_honeypot_enabled"`
+		SandboxProfile           *runner.SandboxProfile `json:"sandbox_profile"`
 		// 漏洞 IM 推送的全局项。三者都由投递引擎每轮读一次，改完即时生效，
 		// 不需要重建 agent 或重启。
 		NotifyEnabled    *bool   `json:"notify_enabled"`
@@ -4442,6 +4452,18 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, 400, err.Error())
 		return
+	}
+	if req.SandboxProfile != nil {
+		if err := req.SandboxProfile.Validate(); err != nil {
+			writeErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		var err error
+		sandboxProfileApply, err = s.saveSandboxProfile(r.Context(), *req.SandboxProfile)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, "保存沙箱配置失败: "+err.Error())
+			return
+		}
 	}
 	if req.LogLevel != nil {
 		// 【P-LOG·M0】先校验再落库再热切换；非法值 400。

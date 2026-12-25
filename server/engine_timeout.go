@@ -307,6 +307,14 @@ func (e *Engine) runFinalPlannerRoundWithin(ctx context.Context, t *Task, readyT
 	if e.IsDeleting(t.ID) || !window.allowed(time.Now()) {
 		return false
 	}
+	if window.policy != nil {
+		ctx = e.execContextFor(ctx, t.ID)
+	}
+	ctx, cancel := t.finalPlannerWindowContext(ctx, window.revision)
+	defer cancel()
+	if ctx.Err() != nil {
+		return false
+	}
 	// 不受 Planner 控制契约在超时收尾同样有效：未完成的自定义种子不再做终局规划，
 	// 由 settleTask 按 timeout 收尾，避免超时成为绕过 Planner 隔离的旁路。
 	if e.shouldHoldPlannerForUncontrolledAgent(t) {
