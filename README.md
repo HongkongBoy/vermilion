@@ -8,7 +8,7 @@
 > **1.0.3 亮点**：发布包清理——不再携带任何个人配置/运行数据（minihunt 的 LLM 配置、会话记录、artifacts 等已移除）；对话页任务状态改为实时（运行中）并对齐；仪表盘左右卡片上下对齐。完整变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 > [!IMPORTANT]
-> **文档与源码差异（2026-12-25 核对）**：当前源码**没有** Sandbox/OpenSandbox（§3.2、§5.1.x）与「Worker 反蜜罐」（§3.1.4）的实现——这两部分是历史设计文档，当前部署不会生效，勿据此做安全假设。沙箱隔离与蜜罐识别与规避正在按 ARTEX-Pro 方案移植（Windows 兼容），完成后会更新本节；移植评估与阻断点见 [docs/sandbox-port-assessment.md](docs/sandbox-port-assessment.md)。已实现：OWASP ZAP MCP 预置（Docker 容器 `vermilion-zap`，127.0.0.1:8282，Authorization 头直接是密钥（来自 `VERMILION_MCP_SECRET_ZAP_KEY`，**无 Bearer 前缀**，ZAP 的 MCP addon 是精确比较 Authorization 头））。
+> **沙箱/蜜罐（2026-12-25 已按 ARTEX-Pro 0.3.21 移植并实测）**：当前源码包含「沙箱隔离 + 蜜罐识别与规避」实现——`sandbox/`、`runner/`、`transporttls/`、`honeypotrules/` 包，cmd 的 `-runner` / `-sandbox-supervisor` / `-sandbox-egress-proxy` 模式与控制面接线；`启动.bat` 第 9 段自动确保 `sandbox-egress` / `sandbox-supervisor` 容器并给 vermilion 传沙箱 flags。**Windows 部署见 §3.3**。⚠️ 下文 §3.2 与 §5.1.3~5.1.5 的 OpenSandbox 章节是早期设计文档（OpenSandbox 代码不在本仓库），与现在的实现（ARTEX-Pro Supervisor / Egress / Runner）不同，**以 §3.3 为准**。OWASP ZAP MCP 预置（Docker 容器 `vermilion-zap`，127.0.0.1:8282，Authorization 头直接是密钥，来自 `VERMILION_MCP_SECRET_ZAP_KEY`，**无 Bearer 前缀**）与独立 Burp 数据包导出见 §2.7、§4.6。
 
 ## 目录
 
@@ -30,14 +30,14 @@
 | 版本 | 发布状态 | 范围 |
 | --- | --- | --- |
 | **0.1.2～0.1.7** | 已发布 | 意图审核、场景与模板、自定义执行器、Finding 编排、内网拓扑、任务轨迹、资产与凭据重构、Guard 规则管理及独立更新源等能力 |
-| **0.1.8** | 已发布 | 场景独立组件、Guard `judge` 与 ask 模型预审、Traffic 私有入口（⚠️ Sandbox/OpenSandbox 与 Worker 反蜜罐的实现未随本仓库提供，见顶部差异说明） |
+| **0.1.8** | 已发布 | 场景独立组件、Guard `judge` 与 ask 模型预审、Traffic 私有入口（历史发行说明；沙箱/反蜜罐当前实现见 §3.3） |
 | **1.0.3** | 最新发布 | 发布包清理（不含个人配置/运行数据）；对话页状态实时显示「运行中」并对齐；仪表盘左右卡片上下对齐 |
 | **1.0.2** | 已发布 | 默认主题恢复「朱红粗野」并迁移旧主题设置；系统配置页单列列表；Windows 发布包与本地部署对齐（minihunt / 启动.bat 等），资产命名 vermilion-版本号.zip |
 | **1.0.1** | 已发布 | 任务发现页状态列对齐与新建任务入口修复、流量按任务归属分组与筛选、发现状态样式统一及其他界面体验优化 |
 
 **默认值（部署前确认）**
 
-- **执行后端**：裸二进制或无部署注入时默认 `host/disabled`；`./deploy.sh` 默认注入 Sandbox 配置并启用 `opensandbox/experiment`。生产 `enforce` 默认关闭，需满足供应链校验与 readiness canary。
+- **执行后端**：沙箱默认关闭（设置 `anti_honeypot_enabled=false`）。启用后（设置开启，或任务 `honeypot_avoidance_enabled:true`）新任务必须在隔离的 ARTEX-Pro Runner 中执行（未就绪时 fail-closed，不回退宿主）；Windows 部署见 §3.3。旧 OpenSandbox 段落（§3.2）为历史设计文档。
 - **Guard 模型判定**：全局 LLM 判官与 ask 模型预审默认关闭；规则级 `judge`、`deny_freeze` 等按规则和设置显式启用。
 - **版本边界**：0.1.7 及更早发布包不包含 0.1.8 能力；发布包应以对应版本说明为准。
 
@@ -323,6 +323,8 @@ Planner 规则匹配的是原始工具入参文本，不是 Shell AST；混淆�
 
 ### 3.2 OpenSandbox 执行、工作区与生命周期
 
+> ⚠️ **历史设计文档**：本节 OpenSandbox 方案未随代码提供，与当前实现（ARTEX-Pro 沙箱 Sup/egress/Runner，见 §3.3）不同。
+
 OpenSandbox 需要部署注入或 UI 显式配置。裸二进制或无部署注入时默认 `host/disabled`；`./deploy.sh` 默认注入 Sandbox 配置并启用 `opensandbox/experiment`；生产 `enforce` 默认关闭。启用后，本地进程、文件和业务网络进入固定 digest 的 Sandbox，领域效果只经 pending Host Broker 回宿主；容量不足、组件准入或装载失败均 fail-closed，**不会自动回退宿主执行**。
 
 #### 3.2.1 执行模型与工具矩阵
@@ -383,6 +385,33 @@ OpenSandbox 需要部署注入或 UI 显式配置。裸二进制或无部署注�
 - 存储失败进入可观测 `degraded`，新连接和请求确定性返回 503；只有真实存储写探针成功才恢复，不自动假定恢复。
 - 流式响应（含合法 SSE）按实际接收字节记录；SSE 提前结束只落真实长度和截断标记，不写假记录。
 - `traffic_body_capture` 默认开启；关闭后不保存请求/响应正文、blob 和 FTS 正文，只保留脱敏元数据且 URL 去除查询串，强制路由不变。
+
+### 3.3 Windows 沙箱隔离 + 蜜罐识别与规避（ARTEX-Pro 移植）
+
+> 2026-12-25 按 ARTEX-Pro 0.3.21 移植（三方合并，基线 ARTEX 0.3.15），在 Windows + Docker Desktop（Linux 容器引擎）上实测通过。
+
+**架构**（与上游 ARTEX-Pro 一致，控制面在 Windows 宿主 exe）：
+
+- **控制面** `vermilion.exe -addr :8787 -proxy :8788 ...`：另起 policy mTLS 监听 `0.0.0.0:8794`（`/api/internal/sandbox-egress/{health,authorize,denied,network-pool,honeypot}`）；用 `-runner-url https://127.0.0.1:8791` + mTLS 客户端证书连 Supervisor；runner capability 签名公钥写到 `-runner-public-key-out`。
+- **Supervisor**：Docker 容器 `sandbox-supervisor`（`vermilion-sandbox:1.0.3` 镜像，--entrypoint /app/artex，-sandbox-supervisor），持有 `/var/run/docker.sock`；为每任务创建一次性 Runner 容器与独立网络 `artex-tasknet-<instance>-<taskID>`（任务网络池 172.28.0.0/16，每任务 /29）。
+- **Egress 网关**：Docker 容器 `sandbox-egress`（同一镜像，172.30.0.2）：data 8792 / socks 8796 / admin 8793 / upstream 8795；对外只放行政策允许的目标，拒绝写 task security event。
+- **Runner**：非 root `65532:65532`、只读 rootfs、cap-drop ALL、no-new-privileges、seccomp=builtin、pids 256 / memory 1g / cpu 1.0；无 docker socket、无控制面数据与令牌；只能走 egress。
+
+**Windows 版关键适配**
+
+- Supervisor 必须在容器里（task network pool 模式校验容器身份与每任务网络的 3 个成员）。容器内给的 bind mount 路径（`/run/artex/sandbox/...`）Docker Desktop daemon 认不了 → `sandbox/hostbind.go` 的 `hostBindSource()` 用 env `VERMILION_SANDBOX_HOST_DIR=/run/desktop/mnt/host/<盘>/.../sandbox` 把路径改写成 VM 可见路径（`/mnt/host/...`、`/host_mnt/...` 也可）。
+- 控制面是 Windows 宿主 exe，不在 artex 控制网里：egress 用 `--add-host artex:host-gateway` 访问宿主的 policy(8794)/traffic proxy(8788)；supervisor 通过 `127.0.0.1:8793` 访问 egress admin（`-sandbox-egress-admin-tls-server-name sandbox-egress`）。
+
+**部署（Windows，Docker Desktop）**
+
+1. 构建镜像：交叉编译 `vermilion-linux-amd64` 放 `docker/sandbox/` → `docker build -t vermilion-sandbox:1.0.3 docker/sandbox`（python:3.12-slim-bookworm + 常用工具 + docker CLI + 二进制在 `/app/artex`）。
+2. `sandbox/ensure-sandbox-tls.ps1`（首次）：生成内部 CA、3 张服务端证书（SAN sandbox-supervisor/sandbox-egress/artex）、3 张客户端证书、2 个 token，放 `sandbox/{certs,secrets}`。
+3. `启动.bat` 第 9 段调用 `sandbox/ensure-sandbox.ps1`：确保 `vermilion_control` 网络（172.30.0.0/24）、`sandbox-egress`(172.30.0.2)、`sandbox-supervisor`(172.30.0.4) 容器在跑，写 `sandbox/vermilion.args`；随后 `vermilion.exe %SANDBOX_ARGS%` 带 flags 启动。
+4. 设置里 `honeypot_avoidance_enabled=true`（默认 false）；新建任务 `honeypot_avoidance_enabled: true` 即启用（任务快照位 `anti_honeypot_enabled`）。
+
+**实测（2026-12-25）**：启用 honeypot 的测试任务 → Worker 经 Runner 执行 → Supervisor 创建 runner 容器（User 65532、只读 rootfs、独立网络 172.28.x、pids 256/1g/capdrop ALL）→ 任务 done 后由 terminalRunnerReleaseLoop 回收（容器消失）。之前修的合并遗留：`taskFromPG` 漏拷 AntiHoneypotEnabled、createTask 漏传 AntiHoneypotEnabledOverride、`requireAuth` 漏豁免 sandbox-egress 路由、runner 关闭循环未启动等。
+
+**已知限制**：要求 Docker Desktop Linux 容器引擎 + docker CLI；`sandbox/hostbind.go` 的路径映射依赖 Docker Desktop 的 VM 路径（换 Docker 后端需重配）；Windows 上容器无 IPv6；未做 gVisor 等更强运行时。
 
 ## 四、资产、证据与可观测性
 
