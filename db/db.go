@@ -293,6 +293,22 @@ VALUES ('minihunt', 'http', 'http://127.0.0.1:8801/mcp', '{}', true)
 ON CONFLICT (name) DO NOTHING`); err != nil {
 		return fmt.Errorf("seed minihunt mcp: %w", err)
 	}
+	// Seed the built-in OWASP ZAP MCP — http transport 指向本机 8282 的 ZAP MCP addon
+	// 服务（docker 容器 vermilion-zap，启动脚本拉起）。env 用 ${VERMILION_MCP_SECRET_ZAP_KEY}
+	// 在连接时从进程环境变量解析（不把 Bearer key 写进库）；新插入时给全部 agent 可见。
+	if _, err := d.Exec(`
+WITH ins AS (
+  INSERT INTO mcp_servers(name, transport, url, env, enabled)
+  VALUES ('OWASP ZAP', 'http', 'http://127.0.0.1:8282',
+          '{"Authorization":"Bearer ${VERMILION_MCP_SECRET_ZAP_KEY}"}'::jsonb, true)
+  ON CONFLICT (name) DO NOTHING
+  RETURNING id
+)
+INSERT INTO agent_visibility(agent_id, resource_kind, resource_id, mcp_tool_name, enabled)
+SELECT a.id, 'mcp', ins.id, '', true FROM ins CROSS JOIN agents a
+ON CONFLICT DO NOTHING`); err != nil {
+		return fmt.Errorf("seed OWASP ZAP mcp: %w", err)
+	}
 	// NOTE: the placeholder ScopeSentry data-source MCP (empty URL + empty X-API-Key,
 	// disabled) is seeded directly in schema.sql §F so a raw `psql < schema.sql` init
 	// also gets it. schema.sql is Exec'd on every startup, so it stays idempotent.

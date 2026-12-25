@@ -151,6 +151,7 @@ const API_KEYS = [
   "findingTrafficDetail",
   "findingTrafficBody",
   "downloadFindingTrafficBody",
+  "exportFindingBurp",
   "findingLineage",
   "setFindingStatus",
   "setFindingSeverity",

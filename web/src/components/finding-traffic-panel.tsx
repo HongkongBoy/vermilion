@@ -105,14 +105,30 @@ export function FindingTrafficPanel({
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle>关联流量 {data ? `(${data.bindings.length})` : ""}</CardTitle>
-            {!readOnly ? (
-              <Button variant="outline" size="sm" disabled={!data || busy} onClick={() => setAdding(true)}>
-                <PlusIcon data-icon="inline-start" />
-                绑定流量
-              </Button>
-            ) : (
-              <Badge variant="outline">继承证据 · 只读</Badge>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {data && data.bindings.length > 0 ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  title="按复现顺序导出已绑定流量的 Burp Repeater 可重放请求包（zip）"
+                  onClick={() =>
+                    void api
+                      .exportFindingBurp(findingId, contextTask)
+                      .catch((e: Error) => toast.error(e.message))
+                  }
+                >
+                  下载 Burp 包
+                </Button>
+              ) : null}
+              {!readOnly ? (
+                <Button variant="outline" size="sm" disabled={!data || busy} onClick={() => setAdding(true)}>
+                  <PlusIcon data-icon="inline-start" />
+                  绑定流量
+                </Button>
+              ) : (
+                <Badge variant="outline">继承证据 · 只读</Badge>
+              )}
+            </div>
           </div>
           <CardDescription>按复现顺序组织请求与响应。清理原始流量后，已绑定证据仍然保留。</CardDescription>
         </CardHeader>

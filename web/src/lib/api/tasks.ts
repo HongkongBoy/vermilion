@@ -639,6 +639,25 @@ export const tasksApi = {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
+  // 独立 Burp 数据包导出：把已绑定的流量快照按复现顺序打包成 zip 下载。
+  exportFindingBurp: async (id: string, contextTask?: string) => {
+    const token = getToken();
+    const response = await fetch(
+      `/api/exploration/findings/${id}/burp${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
+      { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+    );
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: "导出失败" }));
+      throw new Error(error.error ?? "导出失败");
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `finding-${id}-burp.zip`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
   // 漏洞链路:该漏洞节点回溯到任务初始节点的子图(节点 + 关系)。
   findingLineage: (id: string) => get<{ nodes: TaskNode[]; edges: Edge[] }>(`/exploration/findings/${id}/lineage`),
   setFindingStatus: (id: string, status: FindingStatus) => patch<Finding>(`/exploration/findings/${id}`, { status }),

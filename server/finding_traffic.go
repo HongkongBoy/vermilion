@@ -95,6 +95,8 @@ func (s *Server) registerFindingTraffic(mux *http.ServeMux) {
 	mux.HandleFunc("PUT "+base+"/order", s.editFindingTraffic)
 	mux.HandleFunc("GET "+base+"/{binding_id}", s.getFindingTrafficDetail)
 	mux.HandleFunc("GET "+base+"/{binding_id}/body", s.getFindingTrafficBody)
+	// 独立 Burp 数据包导出：已绑定流量快照 → 按复现顺序打包 zip（见 finding_burp_export.go）。
+	mux.HandleFunc("GET /api/exploration/findings/{id}/burp", s.exportFindingBurp)
 }
 
 func evidenceError(w http.ResponseWriter, err error) {

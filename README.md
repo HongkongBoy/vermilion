@@ -7,6 +7,9 @@
 > [!NOTE]
 > **1.0.3 亮点**：发布包清理——不再携带任何个人配置/运行数据（minihunt 的 LLM 配置、会话记录、artifacts 等已移除）；对话页任务状态改为实时（运行中）并对齐；仪表盘左右卡片上下对齐。完整变更见 [CHANGELOG.md](CHANGELOG.md)。
 
+> [!IMPORTANT]
+> **文档与源码差异（2026-12-25 核对）**：当前源码**没有** Sandbox/OpenSandbox（§3.2、§5.1.x）与「Worker 反蜜罐」（§3.1.4）的实现——这两部分是历史设计文档，当前部署不会生效，勿据此做安全假设。沙箱隔离与蜜罐识别与规避正在按 ARTEX-Pro 方案移植（Windows 兼容），完成后会更新本节。已实现：OWASP ZAP MCP 预置（Docker 容器 `vermilion-zap`，127.0.0.1:8282，Bearer 密钥来自 `VERMILION_MCP_SECRET_ZAP_KEY`）。
+
 ## 目录
 
 - [一、入门与项目总览](#一入门与项目总览)
@@ -27,7 +30,7 @@
 | 版本 | 发布状态 | 范围 |
 | --- | --- | --- |
 | **0.1.2～0.1.7** | 已发布 | 意图审核、场景与模板、自定义执行器、Finding 编排、内网拓扑、任务轨迹、资产与凭据重构、Guard 规则管理及独立更新源等能力 |
-| **0.1.8** | 已发布 | 场景独立组件、Guard `judge` 与 ask 模型预审、Worker 反蜜罐、OpenSandbox P3～P5、Traffic 私有入口 |
+| **0.1.8** | 已发布 | 场景独立组件、Guard `judge` 与 ask 模型预审、Traffic 私有入口（⚠️ Sandbox/OpenSandbox 与 Worker 反蜜罐的实现未随本仓库提供，见顶部差异说明） |
 | **1.0.3** | 最新发布 | 发布包清理（不含个人配置/运行数据）；对话页状态实时显示「运行中」并对齐；仪表盘左右卡片上下对齐 |
 | **1.0.2** | 已发布 | 默认主题恢复「朱红粗野」并迁移旧主题设置；系统配置页单列列表；Windows 发布包与本地部署对齐（minihunt / 启动.bat 等），资产命名 vermilion-版本号.zip |
 | **1.0.1** | 已发布 | 任务发现页状态列对齐与新建任务入口修复、流量按任务归属分组与筛选、发现状态样式统一及其他界面体验优化 |
@@ -247,6 +250,17 @@ chmod +x deploy.sh
 
 功能截图：
 ![Finding 显式派发后的痕迹清理计划与人工确认](docs/使用手册/images/Pasted%20image%2020261105084608.png)
+### 2.7 OWASP ZAP MCP 预置（Docker）
+
+内置一条 `OWASP ZAP` MCP（`mcp_servers` 行，http 传输，`http://127.0.0.1:8282`），默认启用、全部 agent 可见，凭据用 `${VERMILION_MCP_SECRET_ZAP_KEY}` 引用启动进程的环境变量（MCP `env` 会在连接时展开 `${VERMILION_MCP_SECRET_***}`，密钥不落库）。
+
+- 容器镜像：`docker/zap/Dockerfile`（基于 `ghcr.io/zaproxy/zaproxy:2.17.0`，构建时安装 `mcp` addon），镜像名 `vermilion-zap:2.17.0`
+- `启动.bat` 第 8 段调用 `zap/ensure-zap.ps1`：生成 `zap/mcp.key`（首次）与 `zap/mcp.properties`（`mcp.enabled=true`、`mcp.port=8282`、`mcp.securityKeyEnabled=true`、`mcp.securityKey=<key>`、`mcp.secureOnly=false`），镜像不存在就 `docker build`，然后
+  `docker run -d --name vermilion-zap -p 127.0.0.1:8282:8282 -v <...>\zap\mcp.properties:/zap/mcp.properties:ro vermilion-zap:2.17.0`
+- 随后 `set /p VERMILION_MCP_SECRET_ZAP_KEY=<zap\mcp.key`，供 vermilion 解析 MCP env 使用
+- 手动排查：`docker logs vermilion-zap`；镜像首次构建要拉取 zaproxy 基础镜像，较慢；构建/启动失败不影响其他功能（可选）
+- 注意：ZAP 容器占用的 8282 只绑定 `127.0.0.1`；要停掉可 `docker stop vermilion-zap`
+
 
 ## 三、安全控制与隔离执行
 
@@ -425,6 +439,15 @@ OpenSandbox 需要部署注入或 UI 显式配置。裸二进制或无部署注�
 
 功能截图：
 ![Finding 与 Agent 编排链路运行日志](docs/images/Pasted%20image%2020261027221108.png)
+
+### 4.6 Burp 数据包导出（独立）
+
+漏洞详情「关联流量」卡片头部在存在绑定流量时显示「下载 Burp 包」按钮（`GET /api/exploration/findings/{id}/burp` → `finding-<id>-burp.zip`）。
+
+- `index.md`：漏洞名称/严重等级/类型/所属任务、使用说明、复现顺序、每条绑定的 role/说明/URL/捕获时间
+- `NN-<role>-request.http`：可粘贴进 Burp Suite Repeater 的原始 HTTP/1.1 请求（Host 头保留，HTTP/2 请求行改写成 HTTP/1.1）
+- `NN-<role>-response.http`：捕获时的响应快照
+- 顺序 = 漏洞详情页「关联流量」的复现顺序；只读继承证据也可以导出
 
 ## 五、部署、升级与系统运维
 
