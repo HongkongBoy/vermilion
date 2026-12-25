@@ -1845,16 +1845,16 @@ func (s *DockerSupervisor) startArgsForNetworkWithProfile(name string, taskID in
 		"--tmpfs", "/workspace:rw,nosuid,nodev,mode=0777,size=1g",
 		// Override the shared image VOLUME so Runners get no persistent data volume.
 		"--tmpfs", runnerEmptyDataMount,
-		"--mount", "type=bind,src=" + filepath.Clean(s.cfg.PublicKeyPath) + ",dst=" + publicKeyMount + ",readonly",
+		"--mount", "type=bind,src=" + hostBindSource(s.cfg.PublicKeyPath) + ",dst=" + publicKeyMount + ",readonly",
 	}
 	if runtime := s.cfg.RunnerRuntime; runtime != "" {
 		args = append(args, "--runtime", runtime, "--label", "io.artex.runner-runtime="+runtime)
 	}
 	if s.cfg.EgressProxyCAPath != "" {
-		args = append(args, "--mount", "type=bind,src="+filepath.Clean(s.cfg.EgressProxyCAPath)+",dst="+proxyCAMount+",readonly")
+		args = append(args, "--mount", "type=bind,src="+hostBindSource(s.cfg.EgressProxyCAPath)+",dst="+proxyCAMount+",readonly")
 	}
 	if skillSnapshot != "" {
-		args = append(args, "--mount", "type=bind,src="+skillSnapshot+",dst="+skillsMount+",readonly")
+		args = append(args, "--mount", "type=bind,src="+hostBindSource(skillSnapshot)+",dst="+skillsMount+",readonly")
 	}
 	args = append(args,
 		"--entrypoint", "/app/artex",

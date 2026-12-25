@@ -157,7 +157,7 @@ func sseQueryTokenPath(path string) bool {
 func (s *Server) requireAuth(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if strings.HasPrefix(p, "/api/auth/") || p == "/api/health" || p == "/api/traffic/ingest" {
+		if strings.HasPrefix(p, "/api/auth/") || p == "/api/health" || p == "/api/traffic/ingest" || sandboxEgressPolicyRoute(p) {
 			h.ServeHTTP(w, r)
 			return
 		}

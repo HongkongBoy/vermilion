@@ -998,6 +998,10 @@ func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Inter
 		CompanyIDs:     append([]int64(nil), pt.CompanyIDs...),
 		TimeoutSeconds: pt.TimeoutSeconds, PlanHeartbeatSeconds: pt.PlanHeartbeatSeconds,
 		CoverageEnabled: pt.CoverageEnabled,
+		WorkspaceKey: pt.WorkspaceKey,
+		TokenLimit: pt.TokenLimit, TokenPauseKind: pt.TokenPauseKind,
+		AntiHoneypotEnabled: pt.AntiHoneypotEnabled,
+		runWindow: newTaskRunWindowState(pt.RunWindow, pt.RunWindowRevision),
 		// 【二开·P-INTENT·D7】镜像：db.Task → server.Task（S10 种子 executor / P3 模板快照 / 任务级 worker 池）
 		PreAgent:              pt.PreAgent,
 		PlannerPromptOverride: pt.PlannerPromptOverride,

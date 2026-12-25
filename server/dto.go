@@ -184,6 +184,12 @@ func taskDTO(t *Task, status string) TaskDTO {
 		CoverageEnabled:    t.CoverageEnabled,
 		RunWindowStatus: windowStatus,
 		RunWindowNextAt: nextAt,
+		HoneypotAvoidance:   t.AntiHoneypotEnabled,
+		AntiHoneypotEnabled: t.AntiHoneypotEnabled,
+		RunWindow:           window.policy,
+		RunWindowRevision:   window.revision,
+		RunWindowStatus:     windowStatus,
+		RunWindowNextAt:     nextAt,
 	}
 }
 
