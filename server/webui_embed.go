@@ -56,6 +56,7 @@ func setWebUICacheHeaders(w http.ResponseWriter, name string) {
 		w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 		w.Header().Set("Pragma", "no-cache")
 		w.Header().Set("Expires", "0")
+		w.Header().Set("Clear-Site-Data", "\"cache\"")
 		return
 	}
 	if strings.HasPrefix(name, "_next/static/") {
