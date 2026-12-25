@@ -4,9 +4,13 @@
 FROM ghcr.io/zaproxy/zaproxy:2.17.0
 
 USER root
+# 以 root 构建时 addoninstall 会装到 /root/.ZAP/plugin；运行时 ZAP 以 zap 用户启动，
+# home 是 /home/zap/.ZAP —— 必须把装好的 addon 复制过去（并 chown），否则 MCP addon 不加载。
 RUN zap.sh -cmd -silent -addoninstall mcp \
     && zap.sh -cmd -silent -addonlist | grep -qi mcp \
-    && cp /home/zap/.ZAP/plugin/*.zap /zap/plugin/ || true
+    && mkdir -p /home/zap/.ZAP/plugin \
+    && cp -f /root/.ZAP/plugin/* /home/zap/.ZAP/plugin/ \
+    && chown -R zap:zap /home/zap/.ZAP
 
 COPY entrypoint.sh /usr/local/bin/vermilion-zap-entrypoint.sh
 RUN chmod 0755 /usr/local/bin/vermilion-zap-entrypoint.sh

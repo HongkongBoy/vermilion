@@ -300,7 +300,7 @@ ON CONFLICT (name) DO NOTHING`); err != nil {
 WITH ins AS (
   INSERT INTO mcp_servers(name, transport, url, env, enabled)
   VALUES ('OWASP ZAP', 'http', 'http://127.0.0.1:8282',
-          '{"Authorization":"Bearer ${VERMILION_MCP_SECRET_ZAP_KEY}"}'::jsonb, true)
+          '{"Authorization":"${VERMILION_MCP_SECRET_ZAP_KEY}"}'::jsonb, true)
   ON CONFLICT (name) DO NOTHING
   RETURNING id
 )
