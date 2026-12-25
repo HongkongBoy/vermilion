@@ -8,7 +8,7 @@
 > **1.0.3 亮点**：发布包清理——不再携带任何个人配置/运行数据（minihunt 的 LLM 配置、会话记录、artifacts 等已移除）；对话页任务状态改为实时（运行中）并对齐；仪表盘左右卡片上下对齐。完整变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 > [!IMPORTANT]
-> **文档与源码差异（2026-12-25 核对）**：当前源码**没有** Sandbox/OpenSandbox（§3.2、§5.1.x）与「Worker 反蜜罐」（§3.1.4）的实现——这两部分是历史设计文档，当前部署不会生效，勿据此做安全假设。沙箱隔离与蜜罐识别与规避正在按 ARTEX-Pro 方案移植（Windows 兼容），完成后会更新本节。已实现：OWASP ZAP MCP 预置（Docker 容器 `vermilion-zap`，127.0.0.1:8282，Bearer 密钥来自 `VERMILION_MCP_SECRET_ZAP_KEY`）。
+> **文档与源码差异（2026-12-25 核对）**：当前源码**没有** Sandbox/OpenSandbox（§3.2、§5.1.x）与「Worker 反蜜罐」（§3.1.4）的实现——这两部分是历史设计文档，当前部署不会生效，勿据此做安全假设。沙箱隔离与蜜罐识别与规避正在按 ARTEX-Pro 方案移植（Windows 兼容），完成后会更新本节。已实现：OWASP ZAP MCP 预置（Docker 容器 `vermilion-zap`，127.0.0.1:8282，Authorization 头直接是密钥（来自 `VERMILION_MCP_SECRET_ZAP_KEY`，**无 Bearer 前缀**，ZAP 的 MCP addon 是精确比较 Authorization 头））。
 
 ## 目录
 
@@ -256,7 +256,7 @@ chmod +x deploy.sh
 
 - 容器镜像：`docker/zap/Dockerfile`（基于 `ghcr.io/zaproxy/zaproxy:2.17.0`，构建时安装 `mcp` addon），镜像名 `vermilion-zap:2.17.0`
 - `启动.bat` 第 8 段调用 `zap/ensure-zap.ps1`：生成 `zap/mcp.key`（首次）与 `zap/mcp.properties`（`mcp.enabled=true`、`mcp.port=8282`、`mcp.securityKeyEnabled=true`、`mcp.securityKey=<key>`、`mcp.secureOnly=false`），镜像不存在就 `docker build`，然后
-  `docker run -d --name vermilion-zap -p 127.0.0.1:8282:8282 -v <...>\zap\mcp.properties:/zap/mcp.properties:ro vermilion-zap:2.17.0`
+  `docker run -d --name vermilion-zap -p 127.0.0.1:8282:18282 -v <...>\zap\mcp.properties:/zap/mcp.properties:ro vermilion-zap:2.17.0`（MCP addon 只绑容器内 127.0.0.1:8282，entrypoint 用 python3 转发出 0.0.0.0:18282）
 - 随后 `set /p VERMILION_MCP_SECRET_ZAP_KEY=<zap\mcp.key`，供 vermilion 解析 MCP env 使用
 - 手动排查：`docker logs vermilion-zap`；镜像首次构建要拉取 zaproxy 基础镜像，较慢；构建/启动失败不影响其他功能（可选）
 - 注意：ZAP 容器占用的 8282 只绑定 `127.0.0.1`；要停掉可 `docker stop vermilion-zap`
