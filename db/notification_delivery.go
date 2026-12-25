@@ -15,6 +15,19 @@ import (
 	"time"
 )
 
+const findingNotificationReportReadySQL = `EXISTS (
+	SELECT 1
+	FROM finding_delivery_reports notify_report
+	JOIN findings notify_finding
+	  ON notify_finding.id = notify_report.finding_id
+	 AND notify_finding.task_id = notify_report.task_id
+	WHERE notify_report.finding_id = e.finding_id
+	  AND notify_finding.evidence_version = notify_report.evidence_version
+	  AND notify_report.cvss_vector LIKE 'CVSS:4.0/%'
+	  AND position(notify_report.cvss_vector in notify_report.content) > 0
+	  AND notify_report.content ~ 'CVSS[[:space:]]+4[.]0[[:space:]]*[:：][[:space:]]*CVSS:4[.]0/[^[:space:]]+[[:space:]]+评分[[:space:]]+[0-9]+([.][0-9]+)?'
+)`
+
 // 本文件是投递任务的领取与状态流转。
 //
 // 领取用「租约」而非长事务：把行置为 sending 并把 next_attempt_at 推到未来作为
@@ -56,7 +69,7 @@ type NotificationDelivery struct {
 	Snapshot      json.RawMessage `json:"snapshot,omitempty"`
 	// 联合加载的渲染上下文，不进 JSON（由 server 层组装 DTO）。
 	Channel *NotificationChannel `json:"-"`
-	// FindingID/EventKind 从事件带出，供历史列表直接跳转漏洞详情。
+	// FindingID/EventKind 从事件带出。任务级事件的 FindingID 为 0。
 	FindingID int64  `json:"finding_id,string"`
 	EventKind string `json:"event_kind"`
 	// ChannelName/ChannelKind 是列表展示用的冗余字段，省掉前端二次查询。
@@ -70,7 +83,7 @@ const notificationDeliveryCols = `d.id, d.event_id, d.channel_id, d.state, d.att
 // joinedDeliveryQuery 是投递行的统一读取形状：投递 + 事件快照 + 渠道配置。
 // 渲染一条消息三者缺一不可，分开查会写出三次往返。
 const joinedDeliveryQuery = `SELECT ` + notificationDeliveryCols + `,
-       e.snapshot, e.kind, e.finding_id,
+	       e.snapshot, e.kind, COALESCE(e.finding_id, 0),
        c.id, c.name, c.kind, c.enabled, c.config, c.mode, c.filter, c.rate_per_min
 FROM notification_deliveries d
 JOIN notification_events e ON e.id = d.event_id
@@ -134,12 +147,84 @@ func (d *DB) ClaimRealtimeDeliveries(ctx context.Context, channelID int64, limit
 	return d.claimDeliveries(ctx, lease, claimQuery{
 		sql: `SELECT dd.id FROM notification_deliveries dd
 JOIN notification_channels c ON c.id = dd.channel_id
+JOIN notification_events e ON e.id = dd.event_id
+LEFT JOIN findings f ON f.id = e.finding_id
 WHERE dd.channel_id = $1 AND dd.state IN ($2,$3) AND dd.next_attempt_at <= now()
   AND c.enabled AND c.mode = $4
+		  AND (f.id IS NULL OR ` + findingTargetHoneypotNotSuppressedSQL + `)
+		  AND (e.finding_id IS NULL OR ` + findingNotificationReportReadySQL + `)
 ORDER BY dd.next_attempt_at, dd.id
 FOR UPDATE OF dd SKIP LOCKED
 LIMIT $5`,
 		args: []any{channelID, NotifyStatePending, NotifyStateSending, NotifyModeRealtime, limit},
+	}, nil)
+}
+
+// CountReadyLLMErrorDeliveries bounds the tokens reserved for priority alerts
+// so that a small alert batch does not consume the capacity for due digests.
+func (d *DB) CountReadyLLMErrorDeliveries(ctx context.Context, channelID int64, limit int) (int, error) {
+	var count int
+	err := d.QueryRowContext(ctx, `SELECT count(*) FROM (
+SELECT 1 FROM notification_deliveries d
+JOIN notification_channels c ON c.id = d.channel_id
+JOIN notification_events e ON e.id = d.event_id
+WHERE d.channel_id=$1 AND d.state IN ($2,$3) AND d.next_attempt_at <= now()
+  AND c.enabled AND e.kind='task_llm_error'
+LIMIT $4
+) AS ready`, channelID, NotifyStatePending, NotifyStateSending, limit).Scan(&count)
+	return count, err
+}
+
+// ClaimLLMErrorDeliveries claims task LLM pause alerts for immediate delivery,
+// including channels normally configured for digest mode.
+func (d *DB) ClaimLLMErrorDeliveries(ctx context.Context, channelID int64, limit int, lease time.Duration) ([]*NotificationDelivery, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	return d.claimDeliveries(ctx, lease, claimQuery{
+		sql: `SELECT dd.id FROM notification_deliveries dd
+JOIN notification_channels c ON c.id = dd.channel_id
+JOIN notification_events e ON e.id = dd.event_id
+WHERE dd.channel_id = $1 AND dd.state IN ($2,$3) AND dd.next_attempt_at <= now()
+  AND c.enabled AND e.kind = 'task_llm_error'
+ORDER BY dd.next_attempt_at, dd.id
+FOR UPDATE OF dd SKIP LOCKED
+LIMIT $4`,
+		args: []any{channelID, NotifyStatePending, NotifyStateSending, limit},
+	}, nil)
+}
+
+// CountReadyTaskHoneypotDeliveries reserves delivery capacity for alerts that
+// confirm a target or execution environment was identified as a honeypot.
+func (d *DB) CountReadyTaskHoneypotDeliveries(ctx context.Context, channelID int64, limit int) (int, error) {
+	var count int
+	err := d.QueryRowContext(ctx, `SELECT count(*) FROM (
+	SELECT 1 FROM notification_deliveries d
+	JOIN notification_channels c ON c.id = d.channel_id
+	JOIN notification_events e ON e.id = d.event_id
+	WHERE d.channel_id=$1 AND d.state IN ($2,$3) AND d.next_attempt_at <= now()
+	  AND c.enabled AND e.kind='task_honeypot_detected'
+	LIMIT $4
+	) AS ready`, channelID, NotifyStatePending, NotifyStateSending, limit).Scan(&count)
+	return count, err
+}
+
+// ClaimTaskHoneypotDeliveries sends honeypot alerts immediately even for digest
+// channels, because delayed delivery would leave operators acting on stale risk.
+func (d *DB) ClaimTaskHoneypotDeliveries(ctx context.Context, channelID int64, limit int, lease time.Duration) ([]*NotificationDelivery, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	return d.claimDeliveries(ctx, lease, claimQuery{
+		sql: `SELECT dd.id FROM notification_deliveries dd
+	JOIN notification_channels c ON c.id = dd.channel_id
+	JOIN notification_events e ON e.id = dd.event_id
+	WHERE dd.channel_id = $1 AND dd.state IN ($2,$3) AND dd.next_attempt_at <= now()
+	  AND c.enabled AND e.kind = 'task_honeypot_detected'
+	ORDER BY dd.next_attempt_at, dd.id
+	FOR UPDATE OF dd SKIP LOCKED
+	LIMIT $4`,
+		args: []any{channelID, NotifyStatePending, NotifyStateSending, limit},
 	}, nil)
 }
 
@@ -157,7 +242,12 @@ func (d *DB) DigestBatchDue(ctx context.Context, channelID int64, minAge time.Du
 	err := d.QueryRowContext(ctx, `SELECT EXISTS (
   SELECT 1 FROM notification_deliveries d
   JOIN notification_channels c ON c.id = d.channel_id
+  JOIN notification_events e ON e.id = d.event_id
+  LEFT JOIN findings f ON f.id = e.finding_id
   WHERE d.channel_id = $1 AND d.state IN ($2,$3) AND c.enabled
+		  AND e.kind NOT IN ('task_llm_error','task_honeypot_detected')
+			  AND (f.id IS NULL OR `+findingTargetHoneypotNotSuppressedSQL+`)
+			  AND (e.finding_id IS NULL OR `+findingNotificationReportReadySQL+`)
   GROUP BY d.channel_id
   HAVING min(d.created_at) <= now() - make_interval(secs => $4)
 )`, channelID, NotifyStatePending, NotifyStateSending, int64(minAge.Seconds())).Scan(&due)
@@ -192,7 +282,12 @@ func (d *DB) ClaimDigestBatch(ctx context.Context, channelID int64, limit int, l
 	out, err := d.claimDeliveries(ctx, lease, claimQuery{
 		sql: `SELECT dd.id FROM notification_deliveries dd
 JOIN notification_channels c ON c.id = dd.channel_id
+JOIN notification_events e ON e.id = dd.event_id
+LEFT JOIN findings f ON f.id = e.finding_id
 WHERE dd.channel_id = $1 AND dd.state IN ($2,$3) AND dd.next_attempt_at <= now() AND c.enabled
+	  AND e.kind NOT IN ('task_llm_error','task_honeypot_detected')
+		  AND (f.id IS NULL OR ` + findingTargetHoneypotNotSuppressedSQL + `)
+		  AND (e.finding_id IS NULL OR ` + findingNotificationReportReadySQL + `)
 ORDER BY dd.id
 FOR UPDATE OF dd SKIP LOCKED
 LIMIT $4`,
@@ -284,30 +379,57 @@ func loadDeliveriesTx(ctx context.Context, tx *sql.Tx, ids []int64) ([]*Notifica
 	return out, rows.Err()
 }
 
-// MarkDeliveriesSent 把一批投递标记为已送达。
-func (d *DB) MarkDeliveriesSent(ctx context.Context, ids []int64) error {
-	ph, args := placeholders(2, ids)
-	if len(args) == 0 {
-		return nil
+// Attempts can be reset by manual retry or deferral. Match the exact
+// database lease as well, including when a different sender reclaimed the ID.
+const deliveryLeaseSQL = `unnest($1::bigint[], $2::integer[], $3::timestamptz[]) AS lease(delivery_id, attempt_no, expires)
+WHERE d.id=lease.delivery_id AND d.state='sending' AND d.attempts=lease.attempt_no
+  AND d.next_attempt_at=lease.expires AND d.next_attempt_at>clock_timestamp()`
+
+func deliveryClaimArgs(claims []*NotificationDelivery) []any {
+	ids := make([]int64, len(claims))
+	attempts := make([]int32, len(claims))
+	expires := make([]time.Time, len(claims))
+	for i, claim := range claims {
+		ids[i], attempts[i], expires[i] = claim.ID, int32(claim.Attempts), claim.NextAttemptAt
 	}
-	_, err := d.ExecContext(ctx, `UPDATE notification_deliveries
-SET state=$1, sent_at=now(), last_error='' WHERE id IN (`+ph+`)`, append([]any{NotifyStateSent}, args...)...)
-	return err
+	return []any{ids, attempts, expires}
+}
+
+// A digest is rendered as one message. If any row was cancelled before
+// dispatch, the remaining rows must be rendered again without it.
+func (d *DB) DeliveryClaimsCurrent(ctx context.Context, claims []*NotificationDelivery) (bool, error) {
+	if len(claims) == 0 {
+		return false, nil
+	}
+	var count int
+	err := d.QueryRowContext(ctx, `SELECT count(*) FROM notification_deliveries d
+JOIN notification_channels c ON c.id=d.channel_id, `+deliveryLeaseSQL+` AND c.enabled`, deliveryClaimArgs(claims)...).Scan(&count)
+	return count == len(claims), err
+}
+
+func (d *DB) updateDeliveryClaims(ctx context.Context, claims []*NotificationDelivery, assignments string, fields ...any) (int64, error) {
+	if len(claims) == 0 {
+		return 0, nil
+	}
+	res, err := d.ExecContext(ctx, `UPDATE notification_deliveries d SET `+assignments+` FROM `+deliveryLeaseSQL, append(deliveryClaimArgs(claims), fields...)...)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// A transport acknowledgement cannot recall an already dispatched message.
+// Return the count recorded so the caller can distinguish late acknowledgements.
+func (d *DB) MarkDeliveriesSent(ctx context.Context, claims []*NotificationDelivery) (int64, error) {
+	return d.updateDeliveryClaims(ctx, claims, `state=$4, sent_at=now(), last_error=''`, NotifyStateSent)
 }
 
 // RescheduleDeliveries 把一批投递退回 pending 并推后重试时间。
 //
 // 退回 pending 而不是引入新的中间状态，是为了让「还剩几次机会」只由一个地方
 // 表达（MaxNotifyAttempts），避免状态机的分支随重试策略膨胀。
-func (d *DB) RescheduleDeliveries(ctx context.Context, ids []int64, delay time.Duration, errMsg string) error {
-	ph, args := placeholders(4, ids)
-	if len(args) == 0 {
-		return nil
-	}
-	_, err := d.ExecContext(ctx, `UPDATE notification_deliveries
-SET state=$1, next_attempt_at=now()+make_interval(secs => $2), last_error=$3
-WHERE id IN (`+ph+`)`,
-		append([]any{NotifyStatePending, delay.Seconds(), truncateNotifyError(errMsg)}, args...)...)
+func (d *DB) RescheduleDeliveries(ctx context.Context, claims []*NotificationDelivery, delay time.Duration, errMsg string) error {
+	_, err := d.updateDeliveryClaims(ctx, claims, `state=$4, next_attempt_at=now()+make_interval(secs => $5), last_error=$6`, NotifyStatePending, delay.Seconds(), truncateNotifyError(errMsg))
 	return err
 }
 
@@ -320,27 +442,14 @@ WHERE id IN (`+ph+`)`,
 //
 // GREATEST(...,0) 兜住「有人手工重发把 attempts 清零后又走到这里」的情况，
 // 不让计数变成负数。
-func (d *DB) DeferDeliveries(ctx context.Context, ids []int64, reason string) error {
-	ph, args := placeholders(3, ids)
-	if len(args) == 0 {
-		return nil
-	}
-	_, err := d.ExecContext(ctx, `UPDATE notification_deliveries
-SET state=$1, attempts=GREATEST(attempts-1, 0), next_attempt_at=now(), last_error=$2
-WHERE id IN (`+ph+`)`,
-		append([]any{NotifyStatePending, truncateNotifyError(reason)}, args...)...)
+func (d *DB) DeferDeliveries(ctx context.Context, claims []*NotificationDelivery, reason string) error {
+	_, err := d.updateDeliveryClaims(ctx, claims, `state=$4, attempts=GREATEST(d.attempts-1,0),next_attempt_at=now(),last_error=$5`, NotifyStatePending, truncateNotifyError(reason))
 	return err
 }
 
 // FailDeliveries 把一批投递标记为最终失败，等待人工在投递历史里重发。
-func (d *DB) FailDeliveries(ctx context.Context, ids []int64, errMsg string) error {
-	// 占位符从 $3 开始：$1 是 state、$2 是 last_error。
-	ph, args := placeholders(3, ids)
-	if len(args) == 0 {
-		return nil
-	}
-	_, err := d.ExecContext(ctx, `UPDATE notification_deliveries SET state=$1, last_error=$2 WHERE id IN (`+ph+`)`,
-		append([]any{NotifyStateFailed, truncateNotifyError(errMsg)}, args...)...)
+func (d *DB) FailDeliveries(ctx context.Context, claims []*NotificationDelivery, errMsg string) error {
+	_, err := d.updateDeliveryClaims(ctx, claims, `state=$4, last_error=$5`, NotifyStateFailed, truncateNotifyError(errMsg))
 	return err
 }
 
@@ -350,12 +459,19 @@ func (d *DB) FailDeliveries(ctx context.Context, ids []int64, errMsg string) err
 func (d *DB) RetryNotificationDelivery(ctx context.Context, id int64) error {
 	res, err := d.ExecContext(ctx, `UPDATE notification_deliveries
 SET state=$2, attempts=0, next_attempt_at=now(), last_error=''
-WHERE id=$1 AND state IN ($3,$4)`, id, NotifyStatePending, NotifyStateFailed, NotifyStateSkipped)
+	WHERE id=$1 AND state IN ($3,$4)
+	  AND NOT EXISTS (
+		SELECT 1
+		FROM notification_events event
+		JOIN findings f ON f.id=event.finding_id
+		WHERE event.id=notification_deliveries.event_id
+		  AND `+findingTargetHoneypotSuppressedSQL+`
+	)`, id, NotifyStatePending, NotifyStateFailed, NotifyStateSkipped)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return fmt.Errorf("投递 %d 不存在或当前状态不允许重发", id)
+		return fmt.Errorf("投递 %d 不存在、当前状态不允许重发或目标存在未解除的蜜罐风险", id)
 	}
 	return nil
 }

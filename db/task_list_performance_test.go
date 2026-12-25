@@ -73,6 +73,9 @@ func TestTaskListMetricsAll(t *testing.T) {
 		t.Skipf("postgres unavailable (%v) - skipping", err)
 	}
 	defer d.Close()
+	if err := d.EnsureLLMUsageTable(); err != nil {
+		t.Fatal(err)
+	}
 
 	task, err := d.CreateTask("task-list-metrics", "goal", nil, 0, 0)
 	if err != nil {
@@ -90,6 +93,14 @@ INSERT INTO activity(
 		task.ExplorationID, resultAt, latestAt); err != nil {
 		t.Fatal(err)
 	}
+	for _, usage := range []LLMUsage{
+		{TaskID: fmt.Sprint(task.ID), ExplorationID: task.ExplorationID, InputTokens: 40, OutputTokens: 30, CacheRead: 8, CacheWrite: 4, Status: "ok"},
+		{TaskID: fmt.Sprint(task.ID), ExplorationID: task.ExplorationID, InputTokens: 60, OutputTokens: 20, CacheRead: 17, CacheWrite: 1, Status: "error"},
+	} {
+		if err := d.InsertLLMUsage(&usage); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := d.Exec(`
 INSERT INTO exploration_nodes(exploration_id, kind, payload, state)
 VALUES ($1,'goal','{}','met'), ($1,'goal','{}','open')`, task.ExplorationID); err != nil {
@@ -104,8 +115,8 @@ VALUES ($1,'goal','{}','met'), ($1,'goal','{}','open')`, task.ExplorationID); er
 	if !ok {
 		t.Fatalf("metrics for exploration %d missing", task.ExplorationID)
 	}
-	if metrics.Tokens.InputTokens != 11 || metrics.Tokens.OutputTokens != 7 ||
-		metrics.Tokens.CacheReadTokens != 3 || metrics.Tokens.CacheWriteTokens != 2 {
+	if metrics.Tokens.InputTokens != 100 || metrics.Tokens.OutputTokens != 50 ||
+		metrics.Tokens.CacheReadTokens != 25 || metrics.Tokens.CacheWriteTokens != 5 {
 		t.Fatalf("unexpected token metrics: %+v", metrics.Tokens)
 	}
 	if metrics.LastActivity != latestAt.Unix() {

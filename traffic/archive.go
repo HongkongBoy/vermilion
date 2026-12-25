@@ -23,9 +23,17 @@ import (
 // Large content-addressed bodies are copied alongside this manifest rather than
 // base64-encoded, preserving deduplication and allowing the tar writer to stream.
 type ArchiveSnapshot struct {
-	Version   int               `json:"version"`
-	Exchanges []ArchiveExchange `json:"exchanges"`
-	Blobs     []string          `json:"blobs"`
+	Version      int               `json:"version"`
+	Exchanges    []ArchiveExchange `json:"exchanges"`
+	Blobs        []string          `json:"blobs"`
+	MissingBlobs []string          `json:"missing_blobs,omitempty"`
+}
+
+var ErrArchiveTrafficBodyMissing = errors.New("归档流量正文缺失")
+
+type ArchiveExport struct {
+	Exchanges     int64
+	MissingBodies int
 }
 
 type ArchiveExchange struct {
@@ -51,11 +59,17 @@ type ArchiveExchange struct {
 // lock while reading SQLite and blobs, so each body and its index row come from
 // one consistent point in time.
 func (t *Traffic) ExportHosts(hosts []string, dir string) (int64, error) {
+	result, err := t.ExportHostsForArchive(hosts, dir, false)
+	return result.Exchanges, err
+}
+
+func (t *Traffic) ExportHostsForArchive(hosts []string, dir string, allowMissingBodies bool) (ArchiveExport, error) {
+	var result ArchiveExport
 	if t == nil || len(hosts) == 0 {
-		return 0, nil
+		return result, nil
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "blobs"), 0o700); err != nil {
-		return 0, err
+		return result, err
 	}
 	t.wmu.Lock()
 	defer t.wmu.Unlock()
@@ -69,7 +83,7 @@ func (t *Traffic) ExportHosts(hosts []string, dir string) (int64, error) {
 	rows, err := t.db.Query(`SELECT id,ts,host,method,url_template,url,status,content_type,req_len,resp_len,path
 FROM exchanges WHERE host IN (`+strings.Join(placeholders, ",")+`) ORDER BY ts,id`, args...)
 	if err != nil {
-		return 0, err
+		return result, err
 	}
 	defer rows.Close()
 	snapshot := ArchiveSnapshot{Version: 1}
@@ -79,7 +93,7 @@ FROM exchanges WHERE host IN (`+strings.Join(placeholders, ",")+`) ORDER BY ts,i
 		var legacyPath string
 		if err := rows.Scan(&item.ID, &item.TS, &item.Host, &item.Method, &item.URLTemplate,
 			&item.URL, &item.Status, &item.ContentType, &item.ReqLen, &item.RespLen, &legacyPath); err != nil {
-			return 0, err
+			return result, err
 		}
 		var reqBlob, respBlob sql.NullString
 		err := t.db.QueryRow(`SELECT req_head,req_body,req_blob,resp_head,resp_body,resp_blob
@@ -87,15 +101,15 @@ FROM exchange_bodies WHERE id=?`, item.ID).Scan(&item.ReqHead, &item.ReqBody, &r
 		if errors.Is(err, sql.ErrNoRows) && strings.TrimSpace(legacyPath) != "" {
 			req, readErr := os.ReadFile(filepath.Join(t.dir, legacyPath, "request.http"))
 			if readErr != nil && !os.IsNotExist(readErr) {
-				return 0, readErr
+				return result, readErr
 			}
 			resp, readErr := os.ReadFile(filepath.Join(t.dir, legacyPath, "response.http"))
 			if readErr != nil && !os.IsNotExist(readErr) {
-				return 0, readErr
+				return result, readErr
 			}
 			item.ReqHead, item.RespHead = string(req), string(resp)
 		} else if err != nil {
-			return 0, err
+			return result, err
 		}
 		item.ReqBlob, item.RespBlob = reqBlob.String, respBlob.String
 		for _, hash := range []string{item.ReqBlob, item.RespBlob} {
@@ -106,31 +120,43 @@ FROM exchange_bodies WHERE id=?`, item.ID).Scan(&item.ReqHead, &item.ReqBody, &r
 		snapshot.Exchanges = append(snapshot.Exchanges, item)
 	}
 	if err := rows.Err(); err != nil {
-		return 0, err
+		return result, err
 	}
 	for hash := range blobs {
 		source, err := t.blobPath(hash)
-		if err != nil {
-			return 0, err
+		var data []byte
+		if err == nil {
+			data, err = os.ReadFile(source)
 		}
-		data, err := os.ReadFile(source)
+		if errors.Is(err, os.ErrNotExist) {
+			if !allowMissingBodies {
+				return result, fmt.Errorf("%w (%s)", ErrArchiveTrafficBodyMissing, hash)
+			}
+			snapshot.MissingBlobs = append(snapshot.MissingBlobs, hash)
+			continue
+		}
 		if err != nil {
-			return 0, err
+			return result, err
 		}
 		if err := os.WriteFile(filepath.Join(dir, "blobs", hash+".bin"), data, 0o600); err != nil {
-			return 0, err
+			return result, err
 		}
 		snapshot.Blobs = append(snapshot.Blobs, hash)
 	}
 	sort.Strings(snapshot.Blobs)
+	if len(snapshot.MissingBlobs) > 0 {
+		// An older reader must reject this manifest rather than recreate dangling references.
+		snapshot.Version = 2
+		sort.Strings(snapshot.MissingBlobs)
+	}
 	raw, err := json.Marshal(snapshot)
 	if err != nil {
-		return 0, err
+		return result, err
 	}
 	if err := os.WriteFile(filepath.Join(dir, "traffic.json"), raw, 0o600); err != nil {
-		return 0, err
+		return result, err
 	}
-	return int64(len(snapshot.Exchanges)), nil
+	return ArchiveExport{Exchanges: int64(len(snapshot.Exchanges)), MissingBodies: len(snapshot.MissingBlobs)}, nil
 }
 
 // ImportArchive imports only missing exchange IDs. Current hot rows always win,
@@ -150,8 +176,34 @@ func (t *Traffic) ImportArchive(dir string) (int64, error) {
 	if err := json.Unmarshal(raw, &snapshot); err != nil {
 		return 0, err
 	}
-	if snapshot.Version != 1 {
+	if snapshot.Version != 1 && snapshot.Version != 2 {
 		return 0, fmt.Errorf("unsupported traffic archive version %d", snapshot.Version)
+	}
+	if snapshot.Version == 1 && len(snapshot.MissingBlobs) > 0 {
+		return 0, errors.New("unexpected missing blobs in traffic archive version 1")
+	}
+	missing := make(map[string]bool, len(snapshot.MissingBlobs))
+	for _, hash := range snapshot.MissingBlobs {
+		if !blobHashRe.MatchString(hash) {
+			return 0, fmt.Errorf("invalid missing traffic blob %q", hash)
+		}
+		missing[hash] = true
+	}
+	available := make(map[string]bool, len(snapshot.Blobs))
+	for _, hash := range snapshot.Blobs {
+		if missing[hash] {
+			return 0, fmt.Errorf("traffic blob %s is listed as present and missing", hash)
+		}
+		available[hash] = true
+	}
+	if snapshot.Version == 2 {
+		for _, item := range snapshot.Exchanges {
+			for _, hash := range []string{item.ReqBlob, item.RespBlob} {
+				if hash != "" && !available[hash] && !missing[hash] {
+					return 0, fmt.Errorf("traffic blob %s is not in the archive manifest", hash)
+				}
+			}
+		}
 	}
 	t.wmu.Lock()
 	defer t.wmu.Unlock()
@@ -184,6 +236,12 @@ func (t *Traffic) ImportArchive(dir string) (int64, error) {
 	defer tx.Rollback() //nolint:errcheck
 	var imported int64
 	for _, item := range snapshot.Exchanges {
+		if missing[item.ReqBlob] {
+			item.ReqBlob = ""
+		}
+		if missing[item.RespBlob] {
+			item.RespBlob = ""
+		}
 		res, err := tx.Exec(`INSERT OR IGNORE INTO exchanges(id,ts,host,method,url_template,url,status,content_type,req_len,resp_len,path)
 VALUES(?,?,?,?,?,?,?,?,?,?,'')`, item.ID, item.TS, item.Host, item.Method, item.URLTemplate,
 			item.URL, item.Status, item.ContentType, item.ReqLen, item.RespLen)

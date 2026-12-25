@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -25,9 +26,10 @@ import (
 )
 
 const (
-	TaskArchiveFormatVersion       = 3
+	TaskArchiveFormatVersion       = 6
 	TaskArchiveLegacyFormatVersion = 1
 	TaskArchiveLLMRecordsPath      = "database/llm_records.ndjson"
+	TaskArchiveTrafficBodyMissing  = "流量正文缺失。可补齐文件后重试，或确认按现有数据归档。"
 )
 
 func IsTaskArchiveFormatSupported(version int) bool {
@@ -55,6 +57,7 @@ var (
 	ErrTaskArchiveState          = errors.New("task archive state does not allow this operation")
 	ErrTaskArchiveDeleteBlocked  = errors.New("task archive is required by another archive")
 	ErrTaskArchiveFormatMismatch = errors.New("task archive format is not supported")
+	legacyMissingTrafficBody     = regexp.MustCompile(`^blob [0-9a-f]{64} 不存在($|\n)`)
 )
 
 // TaskArchive is the compact PostgreSQL record retained while a task is cold.
@@ -67,6 +70,8 @@ type TaskArchive struct {
 	Progress                int             `json:"progress"`
 	Error                   string          `json:"error,omitempty"`
 	Warnings                json.RawMessage `json:"warnings"`
+	AllowMissingTraffic     bool            `json:"-"`
+	CanArchiveWithoutBodies bool            `json:"can_archive_without_traffic_bodies,omitempty"`
 	FormatVersion           int             `json:"format_version"`
 	ArchivePath             string          `json:"-"`
 	SHA256                  string          `json:"sha256,omitempty"`
@@ -82,6 +87,7 @@ type TaskArchive struct {
 	RemainingTimeoutSeconds int64           `json:"remaining_timeout_seconds"`
 	DataCounts              json.RawMessage `json:"data_counts"`
 	AggregateStats          json.RawMessage `json:"aggregate_stats"`
+	ArchiveStartedAt        *time.Time      `json:"archive_started_at,omitempty"`
 	ArchivedAt              *time.Time      `json:"archived_at,omitempty"`
 	RequestedAt             time.Time       `json:"requested_at"`
 	CreatedAt               time.Time       `json:"created_at"`
@@ -136,6 +142,7 @@ type TaskArchiveSnapshot struct {
 	StreamedTables    map[string]string          `json:"streamed_tables,omitempty"`
 	DataCounts        map[string]int64           `json:"data_counts"`
 	AggregateStats    map[string]any             `json:"aggregate_stats"`
+	Warnings          []string                   `json:"warnings,omitempty"`
 }
 
 func scanTaskArchive(sc interface{ Scan(...any) error }) (*TaskArchive, error) {
@@ -143,11 +150,11 @@ func scanTaskArchive(sc interface{ Scan(...any) error }) (*TaskArchive, error) {
 	var sources string
 	err := sc.Scan(
 		&item.ID, &item.TaskID, &item.State, &item.Phase, &item.Progress, &item.Error,
-		&item.Warnings, &item.FormatVersion, &item.ArchivePath, &item.SHA256,
+		&item.Warnings, &item.AllowMissingTraffic, &item.FormatVersion, &item.ArchivePath, &item.SHA256,
 		&item.OriginalSize, &item.CompressedSize, &item.TaskName, &item.TaskDescription,
 		&item.TaskGoal, &item.OriginalStatus, &item.CategoryIDSnapshot,
 		&item.CategoryNameSnapshot, &sources, &item.RemainingTimeoutSeconds,
-		&item.DataCounts, &item.AggregateStats, &item.ArchivedAt, &item.RequestedAt,
+		&item.DataCounts, &item.AggregateStats, &item.ArchiveStartedAt, &item.ArchivedAt, &item.RequestedAt,
 		&item.CreatedAt, &item.UpdatedAt,
 	)
 	if err != nil {
@@ -165,15 +172,19 @@ func scanTaskArchive(sc interface{ Scan(...any) error }) (*TaskArchive, error) {
 	if len(item.AggregateStats) == 0 {
 		item.AggregateStats = json.RawMessage("{}")
 	}
+	item.CanArchiveWithoutBodies = item.State == ArchiveFailed && (strings.HasPrefix(item.Error, TaskArchiveTrafficBodyMissing) || legacyMissingTrafficBody.MatchString(item.Error))
+	if item.CanArchiveWithoutBodies {
+		item.Error = TaskArchiveTrafficBodyMissing
+	}
 	return &item, nil
 }
 
-const taskArchiveCols = `id, task_id, state, phase, progress, COALESCE(error,''), warnings,
+const taskArchiveCols = `id, task_id, state, phase, progress, COALESCE(error,''), warnings, allow_missing_traffic_bodies,
 format_version, COALESCE(archive_path,''), COALESCE(sha256,''), original_size,
 compressed_size, COALESCE(task_name,''), COALESCE(task_description,''),
 COALESCE(task_goal,''), COALESCE(original_status,''), category_id_snapshot,
 COALESCE(category_name_snapshot,''), array_to_json(source_task_ids)::text,
-remaining_timeout_seconds, data_counts, aggregate_stats, archived_at,
+remaining_timeout_seconds, data_counts, aggregate_stats, archive_started_at, archived_at,
 requested_at, created_at, updated_at`
 
 func (d *DB) GetTaskArchive(id int64) (*TaskArchive, error) {
@@ -227,6 +238,14 @@ ORDER BY COALESCE(archived_at, requested_at) DESC, id DESC LIMIT $3 OFFSET $4`, 
 // QueueTaskArchive validates lifecycle and direct inheritance while holding the
 // task row. A failed archive can be explicitly retried through the same API.
 func (d *DB) QueueTaskArchive(taskID int64) (*TaskArchive, error) {
+	return d.queueTaskArchive(taskID, false)
+}
+
+func (d *DB) RetryTaskArchiveWithoutTrafficBodies(taskID int64) (*TaskArchive, error) {
+	return d.queueTaskArchive(taskID, true)
+}
+
+func (d *DB) queueTaskArchive(taskID int64, allowMissingTrafficBodies bool) (*TaskArchive, error) {
 	tx, err := d.Begin()
 	if err != nil {
 		return nil, err
@@ -251,8 +270,17 @@ WHERE t.id=$1 AND t.deleted_at IS NULL FOR UPDATE OF t`, taskID).Scan(
 	if queued {
 		return nil, ErrTaskArchiveQueued
 	}
-	if !paused && !IsTerminal(status) {
+	if status == "stopping" || (!paused && !IsTerminal(status)) {
 		return nil, ErrTaskArchiveIneligible
+	}
+	if allowMissingTrafficBodies {
+		previous, err := scanTaskArchive(tx.QueryRow(`SELECT `+taskArchiveCols+` FROM task_archives WHERE task_id=$1 FOR UPDATE`, taskID))
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		if previous == nil || !previous.CanArchiveWithoutBodies {
+			return nil, fmt.Errorf("只有因流量正文缺失而失败的归档可以按现有数据重试: %w", ErrTaskArchiveState)
+		}
 	}
 	var dependent int64
 	err = tx.QueryRow(`SELECT child.id FROM task_relations relation
@@ -296,17 +324,19 @@ LIMIT 1`, taskID).Scan(&dependent)
 	_, err = tx.Exec(`INSERT INTO task_archives(
  task_id,state,phase,progress,error,warnings,format_version,task_name,
  task_description,task_goal,original_status,category_id_snapshot,
- category_name_snapshot,source_task_ids,remaining_timeout_seconds,requested_at)
-VALUES ($1,$2,'queued',0,'','[]',$3,$4,$5,$6,$7,$8,$9,$10,$11,now())
+ category_name_snapshot,source_task_ids,remaining_timeout_seconds,requested_at,allow_missing_traffic_bodies)
+VALUES ($1,$2,'queued',0,'','[]',$3,$4,$5,$6,$7,$8,$9,$10,$11,now(),$12)
 	ON CONFLICT (task_id) DO UPDATE SET
 	 state=CASE WHEN task_archives.state IN ('archive_failed') THEN EXCLUDED.state ELSE task_archives.state END,
 	 phase=CASE WHEN task_archives.state IN ('archive_failed') THEN 'queued' ELSE task_archives.phase END,
 	 progress=CASE WHEN task_archives.state IN ('archive_failed') THEN 0 ELSE task_archives.progress END,
 	 error=CASE WHEN task_archives.state IN ('archive_failed') THEN '' ELSE task_archives.error END,
+	 allow_missing_traffic_bodies=CASE WHEN task_archives.state='archive_failed' THEN EXCLUDED.allow_missing_traffic_bodies ELSE task_archives.allow_missing_traffic_bodies END,
+	 archive_started_at=CASE WHEN task_archives.state='archive_failed' THEN NULL ELSE task_archives.archive_started_at END,
 	 format_version=CASE WHEN task_archives.state IN ('archive_failed') THEN EXCLUDED.format_version ELSE task_archives.format_version END,
 	 requested_at=CASE WHEN task_archives.state IN ('archive_failed') THEN now() ELSE task_archives.requested_at END`,
 		taskID, ArchiveQueued, TaskArchiveFormatVersion, name, description, goal, status,
-		categoryID, categoryName, sources, remaining)
+		categoryID, categoryName, sources, remaining, allowMissingTrafficBodies)
 	if err != nil {
 		return nil, err
 	}
@@ -396,7 +426,9 @@ ORDER BY requested_at,id FOR UPDATE SKIP LOCKED LIMIT 1`).Scan(&id, &queuedState
 	}
 	active := map[string]string{ArchiveQueued: Archiving, RestoreQueued: Restoring, DeleteQueued: Deleting}[queuedState]
 	item, err := scanTaskArchive(tx.QueryRowContext(ctx, `UPDATE task_archives
-SET state=$2,phase='starting',progress=1,error='' WHERE id=$1 RETURNING `+taskArchiveCols, id, active))
+SET state=$2,phase='starting',progress=1,error='',
+    archive_started_at=CASE WHEN $2='archiving' THEN now() ELSE archive_started_at END
+WHERE id=$1 RETURNING `+taskArchiveCols, id, active))
 	if err != nil {
 		return nil, err
 	}
@@ -434,6 +466,10 @@ FROM task_archives archive JOIN tasks task ON task.id=archive.task_id WHERE arch
 }
 
 func (d *DB) FailTaskArchiveJob(id int64, activeState string, cause error) error {
+	return d.FailTaskArchiveJobContext(context.Background(), id, activeState, cause)
+}
+
+func (d *DB) FailTaskArchiveJobContext(ctx context.Context, id int64, activeState string, cause error) error {
 	failed := map[string]string{Archiving: ArchiveFailed, Restoring: RestoreFailed, Deleting: DeleteFailed}[activeState]
 	if failed == "" {
 		return fmt.Errorf("unknown active archive state %q", activeState)
@@ -442,8 +478,12 @@ func (d *DB) FailTaskArchiveJob(id int64, activeState string, cause error) error
 	if cause != nil {
 		message = cause.Error()
 	}
+<<<<<<< ours
 	_, err := d.Exec(`UPDATE task_archives SET state=$2,phase='failed',error=$3
 WHERE id=$1 AND state=$4`, id, failed, message, activeState)
+=======
+	_, err := d.ExecContext(ctx, `UPDATE task_archives SET state=$2,phase='failed',error=$3 WHERE id=$1 AND state=$4`, id, failed, message, activeState)
+>>>>>>> theirs
 	return err
 }
 
@@ -538,9 +578,15 @@ func rawRowCount(raw json.RawMessage) int64 {
 
 func archiveAssetIDsQuery() string {
 	return `SELECT id FROM assets WHERE $1=ANY(task_ids)
+UNION SELECT asset_id FROM task_target_honeypots WHERE task_id=$1
+UNION SELECT asset_id FROM task_target_honeypot_operator_reviews WHERE task_id=$1
 UNION SELECT link.asset_id FROM task_asset_links link WHERE link.task_id=$1
 UNION SELECT anchor.asset_id FROM exploration_anchors anchor
       JOIN exploration_nodes node ON node.id=anchor.node_id WHERE node.exploration_id=$2
+UNION SELECT value::bigint FROM finding_candidates c
+      CROSS JOIN LATERAL jsonb_array_elements_text(
+        CASE WHEN jsonb_typeof(c.payload->'AssetIDs')='array' THEN c.payload->'AssetIDs' ELSE '[]'::jsonb END
+      ) value WHERE c.task_id=$1 AND value ~ '^[0-9]+$'
 UNION SELECT value::bigint FROM findings finding
       CROSS JOIN LATERAL jsonb_array_elements_text(
         CASE WHEN jsonb_typeof(finding.asset_ids)='array' THEN finding.asset_ids ELSE '[]'::jsonb END
@@ -581,11 +627,7 @@ func (d *DB) snapshotTaskArchive(taskID int64, llmRecords io.Writer) (*TaskArchi
 		return nil, err
 	}
 	tables := make(map[string]json.RawMessage)
-	queries := []struct {
-		name  string
-		query string
-		args  []any
-	}{
+	queries := []archiveQuery{
 		{"tasks", `SELECT * FROM tasks WHERE id=$1`, []any{taskID}},
 		{"explorations", `SELECT * FROM explorations WHERE id=$1`, []any{expID}},
 		{"exploration_nodes", `SELECT * FROM exploration_nodes WHERE exploration_id=$1 ORDER BY id`, []any{expID}},
@@ -595,13 +637,21 @@ func (d *DB) snapshotTaskArchive(taskID int64, llmRecords io.Writer) (*TaskArchi
 		{"activity", `SELECT * FROM activity WHERE exploration_id=$1 ORDER BY id`, []any{expID}},
 		{"task_relations", `SELECT * FROM task_relations WHERE task_id=$1 ORDER BY created_at,source_task_id`, []any{taskID}},
 		{"task_asset_links", `SELECT * FROM task_asset_links WHERE task_id=$1 ORDER BY asset_id`, []any{taskID}},
+		{"task_cyberspace_evidence", `SELECT * FROM task_cyberspace_evidence WHERE task_id=$1 ORDER BY saved_at,id`, []any{taskID}},
+		{"task_cyberspace_candidates", `SELECT * FROM task_cyberspace_candidates WHERE task_id=$1 ORDER BY created_at,id`, []any{taskID}},
+		{"task_cyberspace_reviews", `SELECT * FROM task_cyberspace_reviews WHERE task_id=$1 ORDER BY created_at,id`, []any{taskID}},
 		{"task_llm_profiles", `SELECT * FROM task_llm_profiles WHERE task_id=$1 ORDER BY position`, []any{taskID}},
+		{"task_redteam_authorization_scopes", `SELECT * FROM task_redteam_authorization_scopes WHERE task_id=$1 ORDER BY id`, []any{taskID}},
 		{"task_scope", `SELECT * FROM task_scope WHERE task_id=$1 ORDER BY id`, []any{taskID}},
 		{"findings", `SELECT * FROM findings WHERE task_id=$1 ORDER BY id`, []any{taskID}},
+		{"finding_delivery_reports", `SELECT * FROM finding_delivery_reports WHERE task_id=$1 ORDER BY finding_id`, []any{taskID}},
+		{"finding_candidates", `SELECT * FROM finding_candidates WHERE task_id=$1 ORDER BY id`, []any{taskID}},
+		{"finding_candidate_traffic", `SELECT b.* FROM finding_candidate_traffic b JOIN finding_candidates c ON c.id=b.candidate_id WHERE c.task_id=$1 ORDER BY b.candidate_id,b.position`, []any{taskID}},
 		{"finding_traffic_bindings", `SELECT b.* FROM finding_traffic_bindings b JOIN findings f ON f.id=b.finding_id WHERE f.task_id=$1 ORDER BY b.finding_id,b.position,b.id`, []any{taskID}},
-		{"traffic_evidence_snapshots", `SELECT s.* FROM traffic_evidence_snapshots s WHERE EXISTS(SELECT 1 FROM finding_traffic_bindings b JOIN findings f ON f.id=b.finding_id WHERE b.snapshot_id=s.id AND f.task_id=$1) ORDER BY s.id`, []any{taskID}},
+		{"traffic_evidence_snapshots", `SELECT s.* FROM traffic_evidence_snapshots s WHERE EXISTS(SELECT 1 FROM finding_traffic_bindings b JOIN findings f ON f.id=b.finding_id WHERE b.snapshot_id=s.id AND f.task_id=$1) OR EXISTS(SELECT 1 FROM finding_candidate_traffic b JOIN finding_candidates c ON c.id=b.candidate_id WHERE b.snapshot_id=s.id AND c.task_id=$1) ORDER BY s.id`, []any{taskID}},
 		{"llm_records", `SELECT * FROM llm_records WHERE COALESCE(task_id,'')=$1 ORDER BY id`, []any{strconv.FormatInt(taskID, 10)}},
 		{"llm_usage", `SELECT * FROM llm_usage WHERE COALESCE(task_id,'')=$1 OR exploration_id=$2 ORDER BY id`, []any{strconv.FormatInt(taskID, 10), expID}},
+		{"task_llm_usage_reservations", `SELECT id,task_id,reserved_tokens,'uncertain' AS state,created_at FROM task_llm_usage_reservations WHERE task_id=$1 ORDER BY id`, []any{strconv.FormatInt(taskID, 10)}},
 		{"skill_usage", `SELECT * FROM skill_usage WHERE task_id=$1 OR exploration_id=$2 ORDER BY id`, []any{taskID, expID}},
 		{"tool_usage", `SELECT * FROM tool_usage WHERE task_id=$1 OR exploration_id=$2 ORDER BY id`, []any{taskID, expID}},
 		{"intercept_pending", `SELECT * FROM intercept_pending WHERE COALESCE(task_id,'')=$1 ORDER BY id`, []any{strconv.FormatInt(taskID, 10)}},
@@ -619,6 +669,7 @@ SELECT l.credential_id FROM asset_credential_links l WHERE l.asset_id IN (` + ar
 		{"task_cyberspace_reviews", `SELECT * FROM task_cyberspace_reviews WHERE task_id=$1 ORDER BY created_at,id`, []any{taskID}},
 		{"task_redteam_authorization_scopes", `SELECT * FROM task_redteam_authorization_scopes WHERE task_id=$1 ORDER BY id`, []any{taskID}},
 	}
+	queries = append(queries, archiveDependentQueries(taskID)...)
 	counts := make(map[string]int64, len(queries))
 	streamedTables := map[string]string{}
 	for _, query := range queries {
@@ -703,6 +754,9 @@ func archiveAssetMetadata(tx *sql.Tx, taskID, expID int64, assetRows json.RawMes
 	rowsID, err := tx.Query(`WITH candidate AS (`+archiveAssetIDsQuery()+`)
 SELECT asset.id FROM assets asset JOIN candidate ON candidate.id=asset.id
 WHERE asset.company_id IS NULL
+AND NOT EXISTS (SELECT 1 FROM task_target_honeypots WHERE asset_id=asset.id AND task_id<>$1)
+AND NOT EXISTS (SELECT 1 FROM task_target_honeypot_operator_reviews WHERE asset_id=asset.id AND task_id<>$1)
+AND NOT EXISTS (SELECT 1 FROM task_asset_links WHERE asset_id=asset.id AND task_id<>$1)
 AND NOT EXISTS (SELECT 1 FROM tasks task WHERE task.id<>$1 AND task.deleted_at IS NULL AND task.id=ANY(asset.task_ids))
 AND NOT EXISTS (
  SELECT 1 FROM exploration_anchors anchor JOIN exploration_nodes node ON node.id=anchor.node_id

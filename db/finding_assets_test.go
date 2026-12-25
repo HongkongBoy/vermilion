@@ -6,6 +6,23 @@ import (
 	"testing"
 )
 
+func TestFindingServiceAddressUsesObservedProtocol(t *testing.T) {
+	for _, tc := range []struct {
+		asset   assetRow
+		want    string
+		unknown bool
+	}{
+		{asset: assetRow{url: "https://demo.example/"}, want: "https://demo.example:443"},
+		{asset: assetRow{domain: "db.example", port: 3307, serviceType: "mysql"}, want: "mysql://db.example:3307"},
+		{asset: assetRow{ip: "2001:db8::4", port: 6380, serviceType: "redis"}, want: "redis://[2001:db8::4]:6380"},
+		{asset: assetRow{ip: "192.0.2.5", port: 5432}, want: "192.0.2.5:5432", unknown: true},
+	} {
+		if got, unknown := tc.asset.serviceAddress(); got != tc.want || unknown != tc.unknown {
+			t.Errorf("服务地址=(%q, %t)，希望 (%q, %t)", got, unknown, tc.want, tc.unknown)
+		}
+	}
+}
+
 // cleanupTreeFixtures 删除一个用例造出来的资产与发现。必须用 defer 注册(而不是
 // t.Cleanup):t.Cleanup 跑在测试函数返回之后,那时 defer d.Close() 已经把连接关了,
 // 清理会静默失败并把脏数据留在共享开发库里。

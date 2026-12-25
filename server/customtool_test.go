@@ -12,7 +12,40 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/wpsec/ARTEX-local/agent"
+	"github.com/wpsec/ARTEX-local/runner"
 )
+
+type fakeIsolatedHTTPExecutor struct {
+	agent.DirectWorkerCommandRunner
+	called   bool
+	run      agent.WorkerCommandRun
+	request  runner.HTTPRequest
+	response runner.HTTPResponse
+}
+
+func (f *fakeIsolatedHTTPExecutor) ExecuteHTTP(_ context.Context, run agent.WorkerCommandRun, request runner.HTTPRequest) (runner.HTTPResponse, error) {
+	f.called = true
+	f.run = run
+	f.request = request
+	if f.response.Status == 0 {
+		f.response = runner.HTTPResponse{Status: http.StatusAccepted, Body: `{"source":"runner"}`}
+	}
+	if signal := f.response.HoneypotSignal; signal != nil && run.TargetHoneypotDetectionReporter != nil {
+		outcome, err := run.TargetHoneypotDetectionReporter(agent.TargetHoneypotHTTPDetection{
+			TaskID: run.TaskID, IntentID: run.IntentID, TargetURL: request.URL,
+			Signal: signal.Signal, Confidence: signal.Confidence,
+		})
+		if err != nil {
+			return runner.HTTPResponse{}, err
+		}
+		if outcome.Status == "avoided" || outcome.Status == "isolated" {
+			f.response.HoneypotAvoided = true
+		}
+	}
+	return f.response, nil
+}
 
 func TestRenderTemplateCommand(t *testing.T) {
 	// command: string params shell-quoted; array → JSON (also quoted).
@@ -157,6 +190,7 @@ func TestRunHTTPTool(t *testing.T) {
 	}
 }
 
+<<<<<<< ours
 func TestDetectPythonSkipsBrokenPython3(t *testing.T) {
 	dir := t.TempDir()
 	want := "python"
@@ -179,6 +213,71 @@ func TestDetectPythonSkipsBrokenPython3(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+=======
+func TestIsolatedHTTPToolUsesTaskRunner(t *testing.T) {
+	executor := &fakeIsolatedHTTPExecutor{}
+	var reported agent.TargetHoneypotHTTPDetection
+	reporter := func(detection agent.TargetHoneypotHTTPDetection) (agent.TargetHoneypotReportResult, error) {
+		reported = detection
+		return agent.TargetHoneypotReportResult{Status: "avoided", AutomaticAvoidanceApplied: true}, nil
+	}
+	execRaw, _ := json.Marshal(map[string]any{
+		"method": "POST", "url": "https://target.invalid/{asset}",
+		"headers": map[string]string{"Authorization": "Bearer {token}"}, "body": `{"asset":"{asset}"}`,
+	})
+	ctx := agent.WithRunInfo(context.Background(), agent.RunInfo{
+		TaskID: 17, IntentID: 23, IsolatedWorkspace: true,
+		TargetHoneypotHTTPDetectionReporter: reporter,
+	})
+	result, err := (&Server{workerCommandRunner: executor}).runHTTPTool(ctx, execRaw, map[string]any{"asset": "host", "token": "masked"}, nil)
+	if err != nil || result.IsError || !executor.called {
+		t.Fatalf("isolated HTTP result=%+v err=%v called=%v", result, err, executor.called)
+	}
+	if executor.run.TaskID != 17 || executor.run.IntentID != 23 || executor.request.URL != "https://target.invalid/host" || executor.request.Headers["Authorization"] != "Bearer masked" {
+		t.Fatalf("runner request=%+v run=%+v", executor.request, executor.run)
+	}
+	if executor.run.TargetHoneypotDetectionReporter == nil {
+		t.Fatal("task honeypot reporter was not forwarded to the isolated Runner")
+	}
+	if got := result.Flatten(); !strings.Contains(got, `"status":202`) || !strings.Contains(got, "source") {
+		t.Fatalf("runner response=%q", got)
+	}
+
+	executor.response = runner.HTTPResponse{
+		Status: 200, Body: "target body",
+		HoneypotSignal: &runner.HoneypotSignal{Signal: "interaction_trap", Confidence: "high"},
+	}
+	result, err = (&Server{workerCommandRunner: executor}).runHTTPTool(ctx, execRaw, map[string]any{"asset": "host", "token": "masked"}, nil)
+	if err != nil || !result.IsError || strings.Contains(result.Flatten(), "target body") {
+		t.Fatalf("high-confidence honeypot response was exposed: result=%+v err=%v", result, err)
+	}
+	if reported.TaskID != 17 || reported.IntentID != 23 || reported.TargetURL != "https://target.invalid/host" {
+		t.Fatalf("honeypot reporter context=%+v", reported)
+	}
+
+	executor.response.HoneypotAvoided = false
+	ctxWithoutReporter := agent.WithRunInfo(context.Background(), agent.RunInfo{
+		TaskID: 17, IntentID: 23, IsolatedWorkspace: true,
+	})
+	result, err = (&Server{workerCommandRunner: executor}).runHTTPTool(ctxWithoutReporter, execRaw, map[string]any{"asset": "host", "token": "masked"}, nil)
+	if err != nil || !result.IsError || strings.Contains(result.Flatten(), "target body") || !strings.Contains(result.Flatten(), "未接入任务处置") {
+		t.Fatalf("unreported high-confidence signal must be withheld without claiming avoidance: result=%+v err=%v", result, err)
+	}
+
+	executor.response = runner.HTTPResponse{
+		Status: 200, Body: "plural signal body",
+		HoneypotSignals: []runner.HoneypotSignal{{Signal: "interaction_trap", Confidence: "high"}},
+	}
+	result, err = (&Server{workerCommandRunner: executor}).runHTTPTool(ctxWithoutReporter, execRaw, map[string]any{"asset": "host", "token": "masked"}, nil)
+	if err != nil || !result.IsError || strings.Contains(result.Flatten(), "plural signal body") || !strings.Contains(result.Flatten(), "未接入任务处置") {
+		t.Fatalf("unreported high-confidence plural signal must be withheld: result=%+v err=%v", result, err)
+	}
+}
+
+func TestDetectPython(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 unavailable")
+>>>>>>> theirs
 	}
 	t.Setenv("PATH", dir)
 

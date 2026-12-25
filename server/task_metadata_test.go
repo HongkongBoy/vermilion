@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/wpsec/ARTEX-local/db"
 )
 
 func TestTaskMetadataPatchReturnsRenameAndPin(t *testing.T) {
@@ -57,6 +59,54 @@ func TestTaskMetadataPatchReturnsRenameAndPin(t *testing.T) {
 	s.Handler().ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("overlong task name status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestGetTaskReturnsLLMTokenUsage(t *testing.T) {
+	m, err := NewManager(t.TempDir(), "")
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) — skipping", err)
+	}
+	defer m.Close()
+	task, err := m.CreateTask("task token usage", "show complete usage", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	taskID, err := strconv.ParseInt(task.ID, 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := m.pg.DeleteTask(taskID); err != nil {
+			t.Errorf("delete test task: %v", err)
+		}
+	}()
+	if err := m.pg.InsertLLMUsage(&db.LLMUsage{
+		TaskID: task.ID, InputTokens: 13, OutputTokens: 7, CacheRead: 8, CacheWrite: 2, Status: "ok",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	s := New(context.Background(), m, t.TempDir(), t.TempDir(), t.TempDir())
+	token, err := signJWT(s.jwtKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/tasks/"+task.ID, nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("get task status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var response struct {
+		Tokens TokenTotalDTO `json:"tokens"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if response.Tokens != (TokenTotalDTO{InputTokens: 13, OutputTokens: 7, CacheReadTokens: 8, CacheWriteTokens: 2}) {
+		t.Fatalf("unexpected task token usage: %+v", response.Tokens)
 	}
 }
 

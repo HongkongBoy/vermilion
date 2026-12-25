@@ -51,7 +51,7 @@ func (dingTalkChannel) Validate(cfg map[string]any) error {
 	return nil
 }
 
-// Send 投递一次消息。有回链且是单条时用 ActionCard（带按钮），否则用 markdown。
+// Send 投递一次消息。通知保持统一的短 Markdown 版式，不附带详情按钮。
 func (c dingTalkChannel) Send(ctx context.Context, cfg map[string]any, m Message) (int, error) {
 	hook := cfgString(cfg, "webhook")
 	if err := c.Validate(cfg); err != nil {
@@ -66,23 +66,9 @@ func (c dingTalkChannel) Send(ctx context.Context, cfg map[string]any, m Message
 	// 钉钉 markdown 正文无明确字节上限，但仍做上限保护，避免证据字段异常膨胀。
 	text, kept := markdownBody(m, 20000)
 
-	var payload any
-	if !m.Batch && len(m.Items) == 1 && m.Items[0].DetailURL != "" {
-		payload = map[string]any{
-			"msgtype": "actionCard",
-			"actionCard": map[string]any{
-				"title":          title,
-				"text":           text,
-				"btnOrientation": "0",
-				"singleTitle":    "查看详情",
-				"singleURL":      m.Items[0].DetailURL,
-			},
-		}
-	} else {
-		payload = map[string]any{
-			"msgtype":  "markdown",
-			"markdown": map[string]any{"title": title, "text": text},
-		}
+	payload := map[string]any{
+		"msgtype":  "markdown",
+		"markdown": map[string]any{"title": title, "text": text},
 	}
 
 	raw, err := doJSON(ctx, "POST", endpoint, nil, payload)

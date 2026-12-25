@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -18,6 +19,9 @@ func TestMgmtAPI(t *testing.T) {
 	if m.pg == nil {
 		t.Skip("postgres unavailable — skipping management API test")
 	}
+	// 测试 Server 使用后台 context 启动通知循环；不在用例结束时关闭会泄漏到后续用例，
+	// 与它们直接调用的 stepDigest 并发投递同一渠道。
+	defer m.Close()
 	td := t.TempDir()
 	s := New(context.Background(), m, td, td, td)
 	h := s.Handler()
@@ -72,14 +76,59 @@ func TestMgmtAPI(t *testing.T) {
 		t.Fatalf("preview did not substitute: %q", out["rendered"])
 	}
 
-	// mcp create → visible to planner → resource-side sees planner → delete clears it
+	// mcp create → enabled and visible by default → planner visibility update → delete clears it
 	// Remove any leftover from prior run to keep the test idempotent.
 	m.pg.Exec(`DELETE FROM mcp_servers WHERE name = 't-itest'`)
-	code, out = do("POST", "/api/mcp", map[string]any{"name": "t-itest", "transport": "stdio", "command": "x", "enabled": true})
+	t.Setenv("ARTEX_MCP_SECRET_MGMT_TEST", "fixture-api-secret")
+	code, out = do("POST", "/api/mcp", map[string]any{
+		"name": "t-itest", "transport": "stdio", "command": "x",
+		"env": map[string]string{"TOKEN": "${ARTEX_MCP_SECRET_MGMT_TEST}"},
+	})
 	if code != 200 {
 		t.Fatalf("create mcp: %d", code)
 	}
 	mid := int64(out["id"].(float64))
+	code, out = do("GET", "/api/mcp", nil)
+	if code != 200 {
+		t.Fatalf("list mcp: %d", code)
+	}
+	encoded, err := json.Marshal(out["servers"])
+	if err != nil {
+		t.Fatalf("encode listed mcp servers: %v", err)
+	}
+	if strings.Contains(string(encoded), "fixture-api-secret") || !strings.Contains(string(encoded), "ARTEX_MCP_SECRET_MGMT_TEST") {
+		t.Fatal("MCP list API must return the reference without resolving the secret")
+	}
+	servers, ok := out["servers"].([]any)
+	if !ok {
+		t.Fatalf("MCP list response has an invalid servers field: %#v", out["servers"])
+	}
+	found := false
+	for _, item := range servers {
+		server, ok := item.(map[string]any)
+		if !ok || server["name"] != "t-itest" {
+			continue
+		}
+		found = true
+		if enabled, ok := server["enabled"].(bool); !ok || !enabled {
+			t.Fatalf("new configured MCP should be enabled by default: %#v", server["enabled"])
+		}
+	}
+	if !found {
+		t.Fatal("new MCP was missing from the list response")
+	}
+	code, out = do("GET", "/api/visibility/mcp/"+itoaTest(mid), nil)
+	if code != 200 {
+		t.Fatalf("initial resource visibility: %d", code)
+	}
+	assigned, _ := out["agents"].([]any)
+	allAgents, err := m.pg.ListAgents()
+	if err != nil {
+		t.Fatalf("list agents for default MCP authorization: %v", err)
+	}
+	if len(assigned) != len(allAgents) {
+		t.Fatalf("new MCP should be authorized for every agent by default: got %v, want %d agents", assigned, len(allAgents))
+	}
 
 	ag, _ := m.pg.GetAgentByKey("planner")
 	code, _ = do("PUT", "/api/agents/planner/visibility", map[string]any{"mcp": []int64{mid}, "skill": []int64{}})
@@ -90,8 +139,16 @@ func TestMgmtAPI(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("resource visibility: %d", code)
 	}
-	if agents, _ := out["agents"].([]any); len(agents) != 1 || agents[0].(string) != itoaTest(ag.ID) {
-		t.Fatalf("resource-side should list planner, got %v", out["agents"])
+	resourceAgents, _ := out["agents"].([]any)
+	plannerVisible := false
+	for _, id := range resourceAgents {
+		if agentID, ok := id.(string); ok && agentID == itoaTest(ag.ID) {
+			plannerVisible = true
+			break
+		}
+	}
+	if !plannerVisible || len(resourceAgents) != len(allAgents) {
+		t.Fatalf("resource-side should retain default access for every agent, got %v", resourceAgents)
 	}
 
 	// cleanup

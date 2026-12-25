@@ -33,11 +33,18 @@ func (d *DB) CompleteTaskArchive(
 	if snapshot == nil || snapshot.FormatVersion != TaskArchiveFormatVersion {
 		return ErrTaskArchiveFormatMismatch
 	}
+	if err := validateArchiveDependents(snapshot); err != nil {
+		return err
+	}
 	countsRaw, err := json.Marshal(snapshot.DataCounts)
 	if err != nil {
 		return err
 	}
 	statsRaw, err := json.Marshal(snapshot.AggregateStats)
+	if err != nil {
+		return err
+	}
+	warningsRaw, err := json.Marshal(append([]string{}, snapshot.Warnings...))
 	if err != nil {
 		return err
 	}
@@ -73,6 +80,9 @@ WHERE relation.source_task_id=$1 LIMIT 1`, taskID).Scan(&dependent)
 	if _, err := tx.Exec(`LOCK TABLE assets, exploration_anchors IN SHARE ROW EXCLUSIVE MODE`); err != nil {
 		return err
 	}
+	if err := checkArchiveDependentsTx(tx, snapshot); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(`DELETE FROM intercept_pending WHERE COALESCE(task_id,'')=$1`, strconv.FormatInt(taskID, 10)); err != nil {
 		return err
 	}
@@ -80,6 +90,9 @@ WHERE relation.source_task_id=$1 LIMIT 1`, taskID).Scan(&dependent)
 		return err
 	}
 	if _, err := tx.Exec(`DELETE FROM llm_usage WHERE COALESCE(task_id,'')=$1 OR exploration_id=$2`, strconv.FormatInt(taskID, 10), expID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM task_llm_usage_reservations WHERE task_id=$1`, strconv.FormatInt(taskID, 10)); err != nil {
 		return err
 	}
 	for _, table := range []string{"skill_usage", "tool_usage"} {
@@ -90,7 +103,13 @@ WHERE relation.source_task_id=$1 LIMIT 1`, taskID).Scan(&dependent)
 	if _, err := tx.Exec(`DELETE FROM side_question_sessions WHERE task_id=$1`, taskID); err != nil {
 		return err
 	}
+	if _, err := tx.Exec(`DELETE FROM finding_candidates WHERE task_id=$1`, taskID); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(`DELETE FROM findings WHERE task_id=$1`, taskID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM finding_delivery_reports WHERE task_id=$1`, taskID); err != nil {
 		return err
 	}
 	for _, statement := range []struct {
@@ -98,8 +117,11 @@ WHERE relation.source_task_id=$1 LIMIT 1`, taskID).Scan(&dependent)
 		args  []any
 	}{
 		{`DELETE FROM task_relations WHERE task_id=$1 OR source_task_id=$1`, []any{taskID}},
+		{`DELETE FROM task_cyberspace_reviews WHERE task_id=$1`, []any{taskID}},
+		{`DELETE FROM task_cyberspace_candidates WHERE task_id=$1`, []any{taskID}},
 		{`DELETE FROM task_asset_links WHERE task_id=$1`, []any{taskID}},
 		{`DELETE FROM task_llm_profiles WHERE task_id=$1`, []any{taskID}},
+		{`DELETE FROM task_redteam_authorization_scopes WHERE task_id=$1`, []any{taskID}},
 		{`DELETE FROM task_scope WHERE task_id=$1`, []any{taskID}},
 		{`DELETE FROM task_cyberspace_reviews WHERE task_id=$1`, []any{taskID}},
 		{`DELETE FROM task_cyberspace_candidates WHERE task_id=$1`, []any{taskID}},
@@ -119,6 +141,9 @@ WHERE relation.source_task_id=$1 LIMIT 1`, taskID).Scan(&dependent)
 	if len(snapshot.ExclusiveAssetIDs) > 0 {
 		if _, err := tx.Exec(`DELETE FROM assets asset
 WHERE asset.id=ANY($2::bigint[]) AND asset.company_id IS NULL
+AND NOT EXISTS (SELECT 1 FROM task_target_honeypots WHERE asset_id=asset.id AND task_id<>$1)
+AND NOT EXISTS (SELECT 1 FROM task_target_honeypot_operator_reviews WHERE asset_id=asset.id AND task_id<>$1)
+AND NOT EXISTS (SELECT 1 FROM task_asset_links WHERE asset_id=asset.id AND task_id<>$1)
 AND NOT EXISTS (SELECT 1 FROM tasks task WHERE task.id<>$1 AND task.deleted_at IS NULL AND task.id=ANY(asset.task_ids))
 AND NOT EXISTS (
  SELECT 1 FROM exploration_anchors anchor JOIN exploration_nodes node ON node.id=anchor.node_id
@@ -136,9 +161,10 @@ AND NOT EXISTS (
 		return err
 	}
 	if _, err := tx.Exec(`UPDATE tasks SET
- name='',category_id=NULL,description='',goal='',paused=true,queued=false,queued_at=NULL,queue_mode='',
+ name='',category_id=NULL,description='',goal='',port_scope=NULL,paused=true,queued=false,queued_at=NULL,queue_mode='',
  llm_profile_id=NULL,active_llm_profile_id=NULL,llm_chain_revision=llm_chain_revision+1,
  company_id=NULL,parent_ref=NULL,timeout_seconds=0,coverage_enabled=true,pinned_at=NULL,
+ cyberspace_provider_ids=NULL,
  first_run_at=NULL,deadline_at=NULL,archived_at=now(),deleted_at=now()
 WHERE id=$1`, taskID); err != nil {
 		return err
@@ -146,9 +172,9 @@ WHERE id=$1`, taskID); err != nil {
 	if _, err := tx.Exec(`UPDATE task_archives SET
 	 state=$2,phase='ready',progress=100,error='',archive_path=$3,sha256=$4,
 	 original_size=$5,compressed_size=$6,data_counts=$7,aggregate_stats=$8,
-	 format_version=$9,archived_at=now(),warnings='[]'
+	 format_version=$9,archived_at=now(),warnings=$10
 WHERE id=$1`, archiveID, ArchiveReady, archivePath, sha256, originalSize, compressedSize,
-		string(countsRaw), string(statsRaw), snapshot.FormatVersion); err != nil {
+		string(countsRaw), string(statsRaw), snapshot.FormatVersion, string(warningsRaw)); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -184,6 +210,9 @@ func (d *DB) restoreTaskArchive(
 	if snapshot == nil || !IsTaskArchiveFormatSupported(snapshot.FormatVersion) {
 		return nil, ErrTaskArchiveFormatMismatch
 	}
+	if err := validateArchiveDependents(snapshot); err != nil {
+		return nil, err
+	}
 	streamedLLMRecords := snapshot.StreamedTables["llm_records"]
 	if (len(snapshot.StreamedTables) > 0 && snapshot.FormatVersion < 2) ||
 		len(snapshot.StreamedTables) > 1 ||
@@ -211,7 +240,7 @@ WHERE archive.id=$1 FOR UPDATE OF archive,task`, archiveID).Scan(&taskID, &expID
 	if state != Restoring || taskID != snapshot.TaskID || expID != snapshot.ExplorationID {
 		return nil, fmt.Errorf("%w: restore snapshot identity/state mismatch", ErrTaskArchiveState)
 	}
-	warnings := []string{}
+	warnings := append([]string{}, snapshot.Warnings...)
 	assetMap, assetWarnings, err := restoreArchiveAssets(tx, taskID, snapshot.Tables["assets"])
 	if err != nil {
 		return nil, err
@@ -277,9 +306,10 @@ WHERE archive.id=$1 FOR UPDATE OF archive,task`, archiveID).Scan(&taskID, &expID
 	if err != nil {
 		return nil, err
 	}
-	remappedTables["findings"], err = normalizeArchivedFindingVersions(remappedTables["findings"])
-	if err != nil {
-		return nil, err
+	if snapshot.FormatVersion < 6 {
+		if err := fillLegacyArchiveDefaults(remappedTables); err != nil {
+			return nil, err
+		}
 	}
 	// Insert graph rows in foreign-key order. The archived stub has no graph rows,
 	// so an ID conflict signals external corruption and must stop the restore.
@@ -303,21 +333,38 @@ WHERE archive.id=$1 FOR UPDATE OF archive,task`, archiveID).Scan(&taskID, &expID
 	} else {
 		warnings = append(warnings, warning...)
 	}
+	if err := insertArchiveRows(tx, "task_redteam_authorization_scopes", remappedTables["task_redteam_authorization_scopes"]); err != nil {
+		return nil, fmt.Errorf("restore task_redteam_authorization_scopes: %w", err)
+	}
 	if warning, err := restoreTaskLLMProfiles(tx, remappedTables["task_llm_profiles"]); err != nil {
 		return nil, err
 	} else {
 		warnings = append(warnings, warning...)
 	}
-	for _, table := range []string{"task_asset_links", "findings"} {
+	for _, table := range []string{"task_asset_links", "task_cyberspace_evidence", "task_cyberspace_candidates", "task_cyberspace_reviews", "findings"} {
 		if err := insertArchiveRows(tx, table, remappedTables[table]); err != nil {
 			return nil, fmt.Errorf("restore %s: %w", table, err)
 		}
 	}
+<<<<<<< ours
 	for _, table := range []string{"task_cyberspace_evidence", "task_cyberspace_candidates", "task_cyberspace_reviews", "task_redteam_authorization_scopes"} {
 		if err := insertArchiveRows(tx, table, remappedTables[table]); err != nil {
 			return nil, fmt.Errorf("restore %s: %w", table, err)
 		}
 	}
+=======
+	if err := insertArchiveRows(tx, "finding_delivery_reports", remappedTables["finding_delivery_reports"]); err != nil {
+		return nil, fmt.Errorf("restore finding_delivery_reports: %w", err)
+	}
+	if snapshot.FormatVersion >= 6 {
+		if err := restoreArchiveDependents(tx, taskID, remappedTables, assetMap, &warnings); err != nil {
+			return nil, err
+		}
+	}
+	if err := restoreCandidatesTx(tx, snapshot, expID, assetMap); err != nil {
+		return nil, err
+	}
+>>>>>>> theirs
 	if err := restoreFindingTrafficTx(tx, snapshot); err != nil {
 		return nil, fmt.Errorf("restore finding traffic: %w", err)
 	}
@@ -332,7 +379,7 @@ WHERE archive.id=$1 FOR UPDATE OF archive,task`, archiveID).Scan(&taskID, &expID
 	} else if err := insertArchiveRows(tx, "llm_records", remappedTables["llm_records"]); err != nil {
 		return nil, fmt.Errorf("restore llm_records: %w", err)
 	}
-	for _, table := range []string{"llm_usage", "skill_usage", "tool_usage"} {
+	for _, table := range []string{"llm_usage", "task_llm_usage_reservations", "skill_usage", "tool_usage"} {
 		if err := insertArchiveRows(tx, table, remappedTables[table]); err != nil {
 			return nil, fmt.Errorf("restore %s: %w", table, err)
 		}
@@ -364,10 +411,14 @@ func restoreTaskStub(tx *sql.Tx, row map[string]any, taskID, remaining int64) er
 	_, err = tx.Exec(`UPDATE tasks current SET
  name=archived.name,category_id=archived.category_id,description=archived.description,goal=archived.goal,
  status=archived.status,paused=archived.paused,queued=false,queued_at=NULL,queue_mode='',
+	port_scope=archived.port_scope,token_limit=COALESCE(archived.token_limit,0),
+	token_pause_kind=COALESCE(archived.token_pause_kind,''),
+	token_usage_review_pending=COALESCE(archived.token_usage_review_pending,false),
  llm_profile_id=archived.llm_profile_id,active_llm_profile_id=archived.active_llm_profile_id,
  llm_chain_revision=archived.llm_chain_revision,company_id=archived.company_id,parent_ref=archived.parent_ref,
  timeout_seconds=archived.timeout_seconds,plan_heartbeat_seconds=archived.plan_heartbeat_seconds,
  coverage_enabled=archived.coverage_enabled,pinned_at=archived.pinned_at,first_run_at=archived.first_run_at,
+ cyberspace_provider_ids=archived.cyberspace_provider_ids,
  deadline_at=CASE WHEN archived.paused AND $3>0 THEN now()+make_interval(secs=>$3::double precision)
                   ELSE archived.deadline_at END,
  deleted_at=NULL,archived_at=NULL,completed_at=archived.completed_at,
@@ -411,6 +462,7 @@ func rowExists(tx *sql.Tx, table string, id int64) (bool, error) {
 }
 
 func insertArchiveRows(tx *sql.Tx, table string, raw json.RawMessage) error {
+<<<<<<< ours
 	// json_populate_recordset inserts NULL for absent columns, bypassing SQL
 	// defaults. Preserve compatibility with v3 archives predating side memory.
 	if (table == "side_question_sessions" || table == "side_question_requests") && len(raw) > 0 {
@@ -473,15 +525,30 @@ func insertArchiveRows(tx *sql.Tx, table string, raw json.RawMessage) error {
 		var err error
 		raw, err = json.Marshal(rows)
 		if err != nil {
+=======
+	if table == "side_question_sessions" || table == "side_question_requests" {
+		rows := map[string]json.RawMessage{table: raw}
+		if err := fillLegacyArchiveDefaults(rows); err != nil {
+>>>>>>> theirs
 			return err
 		}
+		raw = rows[table]
 	}
 	allowed := map[string]bool{
 		"exploration_nodes": true, "exploration_edges": true, "exploration_anchors": true,
 		"task_constraints": true, "activity": true, "task_asset_links": true, "findings": true,
+<<<<<<< ours
 		"task_cyberspace_evidence": true, "task_cyberspace_candidates": true, "task_cyberspace_reviews": true,
 		"task_redteam_authorization_scopes": true,
 		"llm_records": true, "llm_usage": true, "skill_usage": true, "tool_usage": true,
+=======
+		"finding_retests": true, "finding_report_recoveries": true,
+		"finding_delivery_reports": true, "finding_candidates": true, "finding_candidate_traffic": true,
+		"task_cyberspace_evidence": true, "task_cyberspace_candidates": true, "task_cyberspace_reviews": true,
+		"task_redteam_authorization_scopes": true,
+		"llm_records":                       true, "llm_usage": true, "task_llm_usage_reservations": true,
+		"skill_usage": true, "tool_usage": true,
+>>>>>>> theirs
 		"side_question_sessions": true, "side_question_requests": true,
 	}
 	if !allowed[table] {
@@ -741,7 +808,7 @@ func remapArchiveAssetReferences(tables map[string]json.RawMessage, mapping map[
 	for name, raw := range tables {
 		out[name] = raw
 	}
-	for _, table := range []string{"exploration_anchors", "task_asset_links"} {
+	for _, table := range []string{"exploration_anchors", "task_asset_links", "task_cyberspace_evidence"} {
 		rows, err := decodeArchiveRows(tables[table])
 		if err != nil {
 			return nil, err
@@ -768,6 +835,7 @@ func remapArchiveAssetReferences(tables map[string]json.RawMessage, mapping map[
 				if !ok {
 					continue
 				}
+				remapArchiveEndpoints(payload, mapping)
 				container = payload
 			}
 			if values, ok := container[key].([]any); ok {

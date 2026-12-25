@@ -10,6 +10,8 @@ package db
 
 import (
 	"encoding/json"
+	"net"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -36,12 +38,13 @@ const findingAssetTreeMaxNodes = 3000
 // FindingAssetNode 是资产树的一个节点。Key 与覆盖图同构:资产行是 "a:<id>"、
 // 企业是 "c:<id>"、没有资产行的根域名是合成的 "r:<domain>"、未关联桶是 "__none__"。
 type FindingAssetNode struct {
-	Key       string `json:"key"`
-	Parent    string `json:"parent,omitempty"`
-	Kind      string `json:"kind"` // company|root_domain|subdomain|ip|service|app|endpoint|none
-	Label     string `json:"label"`
-	AssetID   int64  `json:"asset_id,omitempty"`
-	CompanyID int64  `json:"company_id,omitempty"`
+	Key             string `json:"key"`
+	Parent          string `json:"parent,omitempty"`
+	Kind            string `json:"kind"` // company|root_domain|subdomain|ip|service|app|endpoint|none
+	Label           string `json:"label"`
+	UnknownProtocol bool   `json:"unknown_protocol,omitempty"`
+	AssetID         int64  `json:"asset_id,omitempty"`
+	CompanyID       int64  `json:"company_id,omitempty"`
 	// Self 是直接挂在该资产上的发现数;Total 含全部子孙且按 finding 去重
 	// (一个发现挂多个资产时,只在共同祖先上计一次)。
 	Self        int       `json:"self"`
@@ -84,18 +87,47 @@ func (a *assetRow) coverageNode() CoverageGraphNode {
 	}
 }
 
-// label 复用覆盖图的标签规则(URL > domain > ip > app_name > root_domain),但没有
-// URL 的服务(SMB、非 HTTP 端口等)要补上端口:否则它的标签会和宿主 IP/域名那行
-// 一模一样,树上父子两行看起来完全重复。
 func (a *assetRow) label() string {
-	if a.kind == "service" && a.url == "" {
-		if host, port := a.hostPort(); host != "" && port > 0 {
-			return host + ":" + strconv.Itoa(port)
-		}
-	}
 	n := a.coverageNode()
 	n.Key = assetKey(a.id)
 	return coverageNodeLabel(&n)
+}
+
+func (a *assetRow) serviceAddress() (label string, unknownProtocol bool) {
+	host, port := a.hostPort()
+	protocol := strings.ToLower(strings.TrimSpace(a.serviceType))
+	if parsed, err := url.Parse(a.url); err == nil && parsed.Hostname() != "" {
+		host, protocol = parsed.Hostname(), strings.ToLower(parsed.Scheme)
+		if explicitPort, err := strconv.Atoi(parsed.Port()); err == nil {
+			port = explicitPort
+		}
+	}
+	if port == 0 {
+		switch protocol {
+		case "http":
+			port = 80
+		case "https":
+			port = 443
+		}
+	}
+	if host == "" || port < 1 || port > 65535 {
+		return a.label(), protocol == ""
+	}
+	address := net.JoinHostPort(strings.Trim(host, "[]"), strconv.Itoa(port))
+	switch protocol {
+	case "postgres", "pgsql":
+		protocol = "postgresql"
+	case "ms-sql", "ms-sql-s", "sqlserver":
+		protocol = "mssql"
+	}
+	switch protocol {
+	case "http", "https", "mysql", "mariadb", "redis", "rediss", "ssh", "postgresql", "mongodb", "mssql",
+		"smtp", "smtps", "imap", "imaps", "pop3", "pop3s", "ftp", "ftps", "sftp", "telnet", "dns", "ldap", "ldaps",
+		"amqp", "amqps", "mqtt", "mqtts", "memcached", "smb", "rdp", "vnc", "zookeeper", "tcp", "udp":
+		return protocol + "://" + address, false
+	default:
+		return address, true
+	}
 }
 
 // hostPort 与覆盖图一致:优先 domain,其次 URL 里的 host,最后 ip。
@@ -446,11 +478,16 @@ func (d *DB) assembleFindingAssetNodes(byID map[int64]*assetRow) (map[string]*Fi
 	ipByAddr := map[string]string{}
 	svcByHost := map[string]string{}
 	svcByHostPort := map[string]string{}
+	svcByURL := map[string]string{}
 
 	for _, a := range byID {
 		key := assetKey(a.id)
+		label, unknownProtocol := a.label(), false
+		if a.kind == "service" {
+			label, unknownProtocol = a.serviceAddress()
+		}
 		nodes[key] = &FindingAssetNode{
-			Key: key, Kind: a.kind, Label: a.label(),
+			Key: key, Kind: a.kind, Label: label, UnknownProtocol: unknownProtocol,
 			AssetID: a.id, CompanyID: a.companyID,
 		}
 		switch a.kind {
@@ -470,6 +507,9 @@ func (d *DB) assembleFindingAssetNodes(byID map[int64]*assetRow) (map[string]*Fi
 			if host, port := a.hostPort(); host != "" {
 				svcByHost[host] = key
 				svcByHostPort[host+"|"+strconv.Itoa(port)] = key
+			}
+			if !unknownProtocol {
+				svcByURL[label] = key
 			}
 		}
 	}
@@ -509,7 +549,12 @@ func (d *DB) assembleFindingAssetNodes(byID map[int64]*assetRow) (map[string]*Fi
 				ipByAddr[a.ip], ipByAddr[host], rootByDomain[a.rootDomain], rootByDomain[host])
 		case "endpoint":
 			host, port := a.hostPort()
-			parent = firstOf(svcByHostPort[host+"|"+strconv.Itoa(port)], svcByHost[host],
+			address, unknownProtocol := a.serviceAddress()
+			var matchingService string
+			if !unknownProtocol {
+				matchingService = svcByURL[address]
+			}
+			parent = firstOf(matchingService, svcByHostPort[host+"|"+strconv.Itoa(port)], svcByHost[host],
 				subByDomain[host], subByDomain[a.domain], ipByAddr[host], ipByAddr[a.ip],
 				rootByDomain[a.rootDomain], rootByDomain[host])
 		}

@@ -2,6 +2,7 @@ package traffic
 
 import (
 	"errors"
+	"net/http"
 	"net/url"
 	"testing"
 
@@ -64,5 +65,32 @@ func TestMaybePassthroughFlagsHostOnce(t *testing.T) {
 	// port, so it must resolve to the same flagged key → intercept=false (tunnel).
 	if _, tunnel := tr.pass.Load(hostOnly("target.test:443")); !tunnel {
 		t.Fatal("flagged host must be recognized for the CONNECT form with port")
+	}
+}
+
+func TestShouldInterceptMarkedHoneypotTrafficDespitePassthrough(t *testing.T) {
+	tr := &Traffic{}
+	tr.pass.Store("target.test", struct{}{})
+
+	request := &http.Request{Method: http.MethodConnect, Host: "target.test:443", Header: make(http.Header)}
+	request.Header.Set("Proxy-Authorization", trafficSandboxProxyAuthorization("task-capability"))
+	request.Header.Set("X-Sandbox-Honeypot-Detection", "enabled")
+	if !tr.shouldIntercept(request) {
+		t.Fatal("marked honeypot traffic must stay intercepted for HTTPS path policy checks")
+	}
+
+	request.Header.Del("X-Sandbox-Honeypot-Detection")
+	if tr.shouldIntercept(request) {
+		t.Fatal("unmarked traffic should preserve host passthrough behavior")
+	}
+}
+
+func TestShouldInterceptOrdinaryTrafficForPassthroughHost(t *testing.T) {
+	tr := &Traffic{}
+	tr.pass.Store("target.test", struct{}{})
+	request := &http.Request{Host: "target.test:443", Header: make(http.Header)}
+
+	if tr.shouldIntercept(request) {
+		t.Fatal("ordinary traffic to a passthrough host must remain tunneled")
 	}
 }

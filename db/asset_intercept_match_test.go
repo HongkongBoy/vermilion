@@ -126,4 +126,30 @@ func TestAssetInterceptCandidates(t *testing.T) {
 	if r, _, ok := MatchAssetInterceptRules([]AssetInterceptRule{rule("cidr", "10.0.0.0/8", true)}, nil, ips, nil); !ok {
 		t.Fatalf("URL 中的 IP 应被 CIDR 命中, ips=%v rule=%+v", ips, r)
 	}
+
+	// 非 HTTP 服务和聚合 IP 的端口画像也要参与端口级 URL 白名单匹配。
+	port := 6379
+	c := &Asset{Type: "service", IP: "192.0.2.11", Port: &port}
+	_, _, serviceURLs := c.interceptCandidates()
+	if r, _, ok := MatchAssetInterceptRules([]AssetInterceptRule{rule("fuzzy_url", "//192.0.2.11:6379", true)}, nil, nil, serviceURLs); !ok {
+		t.Fatalf("无 URL 的 Redis 服务应命中端口白名单, urls=%v rule=%+v", serviceURLs, r)
+	}
+
+	d := &Asset{Type: "ip", IP: "192.0.2.12", OpenPorts: []map[string]any{{"port": float64(80)}, {"port": float64(6379)}}}
+	_, _, ipURLs := d.interceptCandidates()
+	for _, expected := range []string{"tcp://192.0.2.12:80", "tcp://192.0.2.12:6379"} {
+		found := false
+		for _, candidate := range ipURLs {
+			if candidate == expected {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("IP 开放端口未生成合成服务候选 %q: %v", expected, ipURLs)
+		}
+	}
+	if r, _, ok := MatchAssetInterceptRules([]AssetInterceptRule{rule("fuzzy_url", "//192.0.2.12:6379", true)}, nil, nil, ipURLs); !ok {
+		t.Fatalf("IP 资产的端口画像应命中端口白名单, urls=%v rule=%+v", ipURLs, r)
+	}
 }

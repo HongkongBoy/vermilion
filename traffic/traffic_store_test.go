@@ -58,6 +58,13 @@ func openTraffic(t *testing.T) (*Traffic, string) {
 	return tr, dir
 }
 
+func TestOpenBoundsSQLiteConnections(t *testing.T) {
+	tr, _ := openTraffic(t)
+	if got := tr.db.Stats().MaxOpenConnections; got != maxTrafficDBConnections {
+		t.Fatalf("SQLite 最大连接数 = %d，want %d", got, maxTrafficDBConnections)
+	}
+}
+
 func onlyExchangeID(t *testing.T, tr *Traffic) string {
 	t.Helper()
 	var id string

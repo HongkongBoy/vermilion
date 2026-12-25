@@ -14,10 +14,6 @@ import (
 // 本文件是「Markdown 系」渠道（钉钉、企业微信）共用的消息渲染。
 // 飞书用卡片 JSON、Telegram 用 HTML、邮件用 HTML，各自在适配器里渲染。
 
-// maxAssetsShown 是消息里最多列出几个资产。一个漏洞可能锚定几十个资产，
-// 全列会挤爆消息且没有信息价值——第 4 个之后的域名没人会在 IM 里看。
-const maxAssetsShown = 3
-
 // maxSummaryRunes 是摘要被压缩到多少字符。IM 消息是「提示去看详情」，
 // 不是报告本体，完整内容在平台里。
 const maxSummaryRunes = 120
@@ -84,7 +80,17 @@ func markdownTitle(m Message) string {
 		return "漏洞通知"
 	}
 	it := m.Items[0]
-	return fmt.Sprintf("[%s] %s", SeverityLabel(it.Severity), OneLine(it.Title(), 0))
+	return OneLine(it.NotificationTitle(), 0)
+}
+
+func markdownNotificationTitle(it Item) string {
+	if it.IsHoneypotAlert() {
+		return "[蜜罐告警] 发现蜜罐服务"
+	}
+	if it.EventKind == EventTaskLLMError {
+		return "[系统告警] " + markdownText(it.Title(), 0)
+	}
+	return "[" + SeverityLabel(it.Severity) + "] " + markdownText(it.Title(), 0)
 }
 
 // markdownBody 渲染消息正文，返回正文与**实际写入的条目数**。
@@ -108,9 +114,6 @@ func markdownBody(m Message, maxBytes int) (string, int) {
 	}
 
 	footer := ""
-	if m.HomeURL != "" {
-		footer = fmt.Sprintf("\n[在平台中查看全部](%s)\n", m.HomeURL)
-	}
 	kept := packItemCount(m.Items, maxBytes, markdownReservedBytes, footer, byteSize, func(it Item, idx int) string {
 		var b strings.Builder
 		writeItem(&b, it, fmt.Sprintf("%d. ", idx+1), false)
@@ -162,48 +165,36 @@ func markdownBatchIntro(m Message, items []Item, total int) string {
 	return b.String()
 }
 
-// writeItem 渲染单个漏洞条目。
-//
-// prefix 用于汇总列表的序号；single=true 时渲染完整版（含摘要与回链），
-// 汇总列表里只渲染一行摘要——否则 50 条汇总会变成一篇长文档。
-//
-// 所有来自外部的内容（标题/类型/资产/摘要）都过 markdownText：
-// 单行化 + 转义。回链是管理员配置的 public_base_url 拼出来的，不是不可信内容，
-// 且必须是可点的链接，所以原样输出。
+// writeItem 渲染一个固定的短通知。通知只说明结论与简述，细节留在平台内，避免
+// IM 被类型、状态、资产清单和回链淹没。
 func writeItem(b *strings.Builder, it Item, prefix string, single bool) {
-	line := fmt.Sprintf("%s**%s · %s**", prefix, SeverityLabel(it.Severity), markdownText(it.Title(), 0))
-	if !single {
-		// 汇总模式：单行呈现，资产与摘要压缩后跟在后面。
-		var extras []string
-		if a := assetLine(it.Assets, maxAssetsShown); a != "" {
-			extras = append(extras, markdownText(a, 0))
+	b.WriteString(fmt.Sprintf("%s**%s**\n\n", prefix, markdownNotificationTitle(it)))
+	if it.IsHoneypotAlert() {
+		for _, endpoint := range it.HoneypotEndpoints {
+			if endpoint = markdownText(endpoint, 0); endpoint != "" {
+				fmt.Fprintf(b, "蜜罐资产：%s\n", endpoint)
+			}
 		}
-		if it.Summary != "" {
-			extras = append(extras, markdownText(it.Summary, 60))
+	} else if it.IsFindingNotification() {
+		if len(it.Assets) > 0 {
+			fmt.Fprintf(b, "目标：%s\n", markdownText(strings.Join(it.Assets, "，"), 0))
 		}
-		if len(extras) > 0 {
-			line += " — " + strings.Join(extras, " · ")
+		if it.CVSSScore != "" {
+			fmt.Fprintf(b, "CVSS 4.0：%s\n", markdownText(it.CVSSScore, 0))
 		}
-		b.WriteString(line + "\n")
-		return
-	}
-	b.WriteString(line + "\n")
-	if it.IsStatusChange() {
-		fmt.Fprintf(b, "**状态变更**：%s → %s\n",
-			markdownText(StatusLabel(it.FromStatus), 0), markdownText(StatusLabel(it.ToStatus), 0))
-	}
-	if it.VulnClass != "" && it.VulnClass != it.Title() {
-		fmt.Fprintf(b, "**类型**：%s\n", markdownText(it.VulnClass, 0))
-	}
-	if a := assetLine(it.Assets, maxAssetsShown); a != "" {
-		fmt.Fprintf(b, "**资产**：%s\n", markdownText(a, 0))
-	}
-	if it.Summary != "" {
-		if s := markdownText(it.Summary, maxSummaryRunes); s != "" {
-			fmt.Fprintf(b, "**摘要**：%s\n", s)
+		if it.IsStatusChange() {
+			fmt.Fprintf(b, "状态变更：%s → %s\n", markdownText(StatusLabel(it.FromStatus), 0), markdownText(StatusLabel(it.ToStatus), 0))
 		}
 	}
 	if it.DetailURL != "" {
-		fmt.Fprintf(b, "[查看详情](%s)\n", it.DetailURL)
+		fmt.Fprintf(b, "查看详情：[打开](%s)\n", markdownText(it.DetailURL, 0))
+	}
+	description := markdownText(it.Summary, maxSummaryRunes)
+	if description == "" {
+		description = "暂无描述"
+	}
+	fmt.Fprintf(b, "\n**描述**\n%s\n", description)
+	if !single {
+		b.WriteString("\n")
 	}
 }

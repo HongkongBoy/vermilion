@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -138,16 +139,10 @@ func feishuCard(m Message) (map[string]any, int) {
 		for i, it := range items {
 			elements = append(elements, feishuMarkdownDiv(feishuBatchLine(it, i+1)))
 		}
-		if m.HomeURL != "" {
-			elements = append(elements, feishuButton("在平台中查看全部", m.HomeURL))
-		}
 	} else if len(m.Items) > 0 {
 		kept = 1
 		it := m.Items[0]
 		elements = append(elements, feishuMarkdownDiv(feishuItemLines(it)))
-		if it.DetailURL != "" {
-			elements = append(elements, feishuButton("查看详情", it.DetailURL))
-		}
 	}
 
 	card := map[string]any{
@@ -165,48 +160,38 @@ func feishuMarkdownDiv(content string) map[string]any {
 	return map[string]any{"tag": "div", "text": map[string]any{"tag": "lark_md", "content": content}}
 }
 
-func feishuButton(label, url string) map[string]any {
-	return map[string]any{
-		"tag": "action",
-		"actions": []any{map[string]any{
-			"tag":  "button",
-			"text": map[string]any{"tag": "lark_md", "content": label},
-			"url":  url,
-			"type": "primary",
-		}},
-	}
-}
-
-// feishuItemLines 渲染单个漏洞的 lark_md 正文。
-//
-// lark_md 与 markdown 是同族的文本格式，同样会解析链接与强调，所以来自外部
-// 的字段一律过 markdownText（单行化 + 转义）——否则一条漏洞标题就能在
-// 飞书里变成可点击的外链。
+// feishuItemLines 渲染固定的短通知。lark_md 会解析链接与强调，来自目标和模型
+// 的字段必须单行化并转义，不能让目标内容改变卡片结构。
 func feishuItemLines(it Item) string {
-	out := fmt.Sprintf("**%s · %s**", SeverityLabel(it.Severity), markdownText(it.Title(), 0))
-	if it.IsStatusChange() {
-		out += fmt.Sprintf("\n**状态变更**：%s → %s",
-			markdownText(StatusLabel(it.FromStatus), 0), markdownText(StatusLabel(it.ToStatus), 0))
-	}
-	if it.VulnClass != "" && it.VulnClass != it.Title() {
-		out += fmt.Sprintf("\n**类型**：%s", markdownText(it.VulnClass, 0))
-	}
-	if a := assetLine(it.Assets, maxAssetsShown); a != "" {
-		out += fmt.Sprintf("\n**资产**：%s", markdownText(a, 0))
-	}
-	if it.Summary != "" {
-		if s := markdownText(it.Summary, maxSummaryRunes); s != "" {
-			out += fmt.Sprintf("\n**摘要**：%s", s)
+	out := fmt.Sprintf("**%s**", markdownNotificationTitle(it))
+	if it.IsHoneypotAlert() {
+		for _, endpoint := range it.HoneypotEndpoints {
+			if endpoint = markdownText(endpoint, 0); endpoint != "" {
+				out += fmt.Sprintf("\n\n蜜罐资产：%s", endpoint)
+			}
+		}
+	} else if it.IsFindingNotification() {
+		if len(it.Assets) > 0 {
+			out += "\n\n目标：" + markdownText(strings.Join(it.Assets, "，"), 0)
+		}
+		if it.CVSSScore != "" {
+			out += fmt.Sprintf("\n\nCVSS 4.0：%s", markdownText(it.CVSSScore, 0))
 		}
 	}
+	description := markdownText(it.Summary, maxSummaryRunes)
+	if description == "" {
+		description = "暂无描述"
+	}
+	out += fmt.Sprintf("\n\n**描述**\n%s", description)
 	return out
 }
 
 // feishuBatchLine 渲染汇总卡片里的一条。
 func feishuBatchLine(it Item, index int) string {
-	line := fmt.Sprintf("**%d. %s · %s**", index, SeverityLabel(it.Severity), markdownText(it.Title(), 0))
-	if a := assetLine(it.Assets, maxAssetsShown); a != "" {
-		line += " — " + markdownText(a, 0)
-	}
-	return line
+	return fmt.Sprintf("**%d. %s**\n%s", index, markdownNotificationTitle(it), feishuItemDetails(it))
+}
+
+func feishuItemDetails(it Item) string {
+	text := feishuItemLines(it)
+	return strings.TrimPrefix(text, fmt.Sprintf("**%s**", markdownNotificationTitle(it))+"\n\n")
 }

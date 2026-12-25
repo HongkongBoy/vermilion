@@ -96,9 +96,36 @@ type AssetStore struct {
 	tx      *sql.Tx
 }
 
+type TargetHoneypotRelatedAsset struct {
+	ID                    int64
+	Type                  string
+	Domain                string
+	IP                    string
+	URL                   string
+	BoundDomains          []string
+	HostAliasesIncomplete bool
+	Port                  int
+	ServiceType           string
+	ServiceName           string
+	StatusCode            *int
+	ContentLength         *int64
+	PageTitle             string
+	FaviconMMH3           string
+	Technologies          []string
+}
+
 // Assets returns the asset store.
 func (d *DB) Assets() *AssetStore {
 	return &AssetStore{db: d, company: d.Companies()}
+}
+
+// AppendTaskSecurityEvent lets task-scoped execution guards retain a classified
+// boundary event without exposing the underlying database handle to callers.
+func (s *AssetStore) AppendTaskSecurityEvent(input TaskSecurityEventInput) (*TaskSecurityEvent, error) {
+	if s == nil || s.db == nil {
+		return nil, errors.New("asset store is unavailable")
+	}
+	return s.db.AppendTaskSecurityEvent(input)
 }
 
 // Companies returns the company store associated with this asset store.
@@ -1271,6 +1298,106 @@ FROM assets WHERE $1 = ANY(task_ids)`
 		return nil, err
 	}
 	return assets, nil
+}
+
+// TargetHoneypotRelatedAssets returns same-host services and same-endpoint-port
+// paths visible to this task. Service rows provide cross-port comparison context;
+// endpoint rows are restricted to the assessed scheme and port. Bound IP rows
+// preserve host-level evidence so it can be matched to an exact service later.
+func (s *AssetStore) TargetHoneypotRelatedAssets(taskID int64, host string, port int, scheme, primaryIP string) ([]TargetHoneypotRelatedAsset, error) {
+	if s == nil || s.db == nil || taskID <= 0 || port < 1 || port > 65535 {
+		return nil, fmt.Errorf("task and honeypot endpoint are required")
+	}
+	host = normalizeHoneypotTargetHost(host)
+	scheme = strings.ToLower(strings.TrimSpace(scheme))
+	if host == "" || (scheme != "http" && scheme != "https" && scheme != "tcp") {
+		return nil, fmt.Errorf("honeypot endpoint is invalid")
+	}
+	rows, err := s.db.Query(`
+	WITH eligible AS (
+		SELECT asset.id, asset.type, COALESCE(asset.domain,'') AS domain, COALESCE(asset.ip,'') AS ip,
+		       COALESCE(asset.url,'') AS url, COALESCE(asset.port,0) AS port, COALESCE(asset.service_type,'') AS service_type,
+		       COALESCE(asset.service_name,'') AS service_name, asset.status_code, asset.content_length,
+			   COALESCE(asset.page_title,'') AS page_title, COALESCE(asset.favicon_mmh3,'') AS favicon_mmh3,
+			   array_to_json(asset.technologies)::text AS technologies,
+			   COALESCE(asset.bound_domains, ARRAY[]::text[]) AS bound_domains,
+			   cardinality(COALESCE(asset.bound_domains, ARRAY[]::text[])) AS bound_domain_count,
+			   COUNT(*) FILTER (WHERE asset.type='ip') OVER () AS ip_asset_count,
+			   COUNT(*) FILTER (WHERE asset.type='service') OVER () AS service_asset_count,
+			   COUNT(*) FILTER (WHERE asset.type='endpoint') OVER () AS endpoint_asset_count,
+		       ROW_NUMBER() OVER (
+			   PARTITION BY asset.type
+			   ORDER BY CASE
+				WHEN asset.type='service' AND asset.port=$3 THEN 0
+				WHEN asset.type='endpoint' THEN 1
+				ELSE 2 END,
+				asset.last_seen DESC, asset.id DESC
+	       ) AS context_rank
+		FROM assets asset
+		WHERE $1=ANY(asset.task_ids)
+		  AND (
+			(lower(COALESCE(asset.domain,''))=lower($2) OR lower(COALESCE(asset.ip,''))=lower($2))
+			OR (asset.type='ip' AND EXISTS (
+				SELECT 1 FROM unnest(asset.bound_domains) AS bound_domain
+				WHERE lower(bound_domain)=lower($2)
+				))
+				OR (asset.type='ip' AND lower(COALESCE(asset.ip,''))=lower($5))
+		  )
+		  AND (asset.type='service' OR (
+			asset.type='endpoint' AND asset.port=$3
+			AND lower(split_part(asset.url,':',1))=$4
+		  ) OR asset.type='ip')
+	)
+		SELECT id,type,domain,ip,url,port,service_type,service_name,status_code,content_length,
+		       page_title,favicon_mmh3,technologies,
+		       array_to_json(bound_domains[1:65])::text,
+		       ip_asset_count > 8 OR service_asset_count > 128 OR endpoint_asset_count > 128 OR
+		         bound_domain_count > 64 AS host_aliases_incomplete
+		FROM eligible
+		WHERE (type='service' AND context_rank<=128) OR (type='endpoint' AND context_rank<=128) OR (type='ip' AND context_rank<=8)
+	ORDER BY CASE WHEN type='service' AND port=$3 THEN 0 WHEN type='endpoint' THEN 1 ELSE 2 END,
+		         port,id`, taskID, host, port, scheme, strings.TrimSpace(primaryIP))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	assets := make([]TargetHoneypotRelatedAsset, 0)
+	for rows.Next() {
+		var asset TargetHoneypotRelatedAsset
+		var port, statusCode, contentLength sql.NullInt64
+		var technologies, boundDomains []byte
+		if err := rows.Scan(
+			&asset.ID, &asset.Type, &asset.Domain, &asset.IP, &asset.URL, &port,
+			&asset.ServiceType, &asset.ServiceName, &statusCode, &contentLength,
+			&asset.PageTitle, &asset.FaviconMMH3, &technologies, &boundDomains, &asset.HostAliasesIncomplete,
+		); err != nil {
+			return nil, err
+		}
+		if port.Valid {
+			asset.Port = int(port.Int64)
+		}
+		if statusCode.Valid {
+			value := int(statusCode.Int64)
+			asset.StatusCode = &value
+		}
+		if contentLength.Valid {
+			value := contentLength.Int64
+			asset.ContentLength = &value
+		}
+		if len(technologies) > 0 {
+			if err := json.Unmarshal(technologies, &asset.Technologies); err != nil {
+				return nil, fmt.Errorf("decode honeypot service technologies: %w", err)
+			}
+		}
+		if len(boundDomains) > 0 {
+			if err := json.Unmarshal(boundDomains, &asset.BoundDomains); err != nil {
+				return nil, fmt.Errorf("decode honeypot bound domains: %w", err)
+			}
+		}
+		assets = append(assets, asset)
+	}
+	return assets, rows.Err()
 }
 
 func (s *AssetStore) CountByTask(taskID int64, typ string) (int, error) {

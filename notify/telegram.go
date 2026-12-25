@@ -116,9 +116,6 @@ func telegramHTML(m Message) (string, int) {
 	if m.Batch {
 		// Telegram 的上限是**字符数**，所以打包也按字符计量（runeSize）。
 		footer := ""
-		if m.HomeURL != "" {
-			footer = fmt.Sprintf("\n\n<a href=\"%s\">在平台中查看全部</a>", telegramEscapeAttr(m.HomeURL))
-		}
 		kept := packItemCount(m.Items, telegramTextLimit, telegramReservedRunes, footer, runeSize, func(it Item, idx int) string {
 			return telegramBatchLine(it, idx+1)
 		})
@@ -135,22 +132,7 @@ func telegramHTML(m Message) (string, int) {
 		return b.String(), 0
 	}
 	it := m.Items[0]
-	if it.IsStatusChange() {
-		b.WriteString(fmt.Sprintf("\n<b>状态变更</b>：%s → %s",
-			telegramEscape(StatusLabel(it.FromStatus)), telegramEscape(StatusLabel(it.ToStatus))))
-	}
-	if it.VulnClass != "" && it.VulnClass != it.Title() {
-		b.WriteString("\n<b>类型</b>：" + telegramEscape(it.VulnClass))
-	}
-	if a := assetLine(it.Assets, maxAssetsShown); a != "" {
-		b.WriteString("\n<b>资产</b>：" + telegramEscape(a))
-	}
-	if s := OneLine(it.Summary, maxSummaryRunes); s != "" {
-		b.WriteString("\n<b>摘要</b>：" + telegramEscape(s))
-	}
-	if it.DetailURL != "" {
-		b.WriteString(fmt.Sprintf("\n\n<a href=\"%s\">查看详情</a>", telegramEscapeAttr(it.DetailURL)))
-	}
+	b.WriteString("\n" + telegramEscape(telegramItemDetails(it)))
 	return TruncateHTML(b.String(), telegramTextLimit), 1
 }
 
@@ -159,10 +141,31 @@ const telegramReservedRunes = 160
 
 // telegramBatchLine 渲染汇总里的一条（未转义，由调用方统一转义）。
 func telegramBatchLine(it Item, idx int) string {
-	if a := assetLine(it.Assets, maxAssetsShown); a != "" {
-		return fmt.Sprintf("%d. %s · %s — %s", idx, SeverityLabel(it.Severity), it.Title(), a)
+	return fmt.Sprintf("%d. %s\n%s", idx, it.NotificationTitle(), telegramItemDetails(it))
+}
+
+func telegramItemDetails(it Item) string {
+	var b strings.Builder
+	if it.IsHoneypotAlert() {
+		for _, endpoint := range it.HoneypotEndpoints {
+			if endpoint = OneLine(endpoint, 0); endpoint != "" {
+				b.WriteString("蜜罐资产：" + endpoint + "\n")
+			}
+		}
+	} else if it.IsFindingNotification() {
+		if len(it.Assets) > 0 {
+			b.WriteString("目标：" + OneLine(strings.Join(it.Assets, "，"), 0) + "\n")
+		}
+		if it.CVSSScore != "" {
+			b.WriteString("CVSS 4.0：" + OneLine(it.CVSSScore, 0) + "\n")
+		}
 	}
-	return fmt.Sprintf("%d. %s · %s", idx, SeverityLabel(it.Severity), it.Title())
+	description := OneLine(it.Summary, maxSummaryRunes)
+	if description == "" {
+		description = "暂无描述"
+	}
+	b.WriteString("\n描述\n" + description)
+	return b.String()
 }
 
 // telegramBatchTitle 渲染汇总消息的标题行。条数用的是**本条实际包含**的条数，
@@ -185,13 +188,5 @@ func telegramEscape(s string) string {
 	s = strings.ReplaceAll(s, "&", "&amp;")
 	s = strings.ReplaceAll(s, "<", "&lt;")
 	s = strings.ReplaceAll(s, ">", "&gt;")
-	return s
-}
-
-// telegramEscapeAttr 转义 HTML 属性值。在文本转义之外还要处理引号——
-// URL 里带引号会提前闭合 href 属性，把后面的内容变成注入点。
-func telegramEscapeAttr(s string) string {
-	s = telegramEscape(s)
-	s = strings.ReplaceAll(s, "\"", "&quot;")
 	return s
 }

@@ -82,6 +82,46 @@ func TestTaskLifecycleAndDeleteCascade(t *testing.T) {
 	}
 }
 
+func TestTaskTokenLimitRoundTrips(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) — skipping", err)
+	}
+	defer d.Close()
+
+	task, err := d.CreateTaskWithOptions("token limit", "budget", TaskCreateOptions{TokenLimit: 1_500_000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := d.DeleteTask(task.ID); err != nil {
+			t.Errorf("delete task: %v", err)
+		}
+	}()
+
+	got, err := d.GetTask(task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.TokenLimit != 1_500_000 {
+		t.Fatalf("token limit did not round-trip through GetTask: got %+v", got)
+	}
+	if _, err := d.CreateTaskWithOptions("negative token limit", "budget", TaskCreateOptions{TokenLimit: -1}); err == nil {
+		t.Fatal("negative token limit should be rejected")
+	}
+
+	listed, err := d.ListTasks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range listed {
+		if item.ID == task.ID && item.TokenLimit == 1_500_000 {
+			return
+		}
+	}
+	t.Fatalf("token limit did not round-trip through ListTasks for task %d", task.ID)
+}
+
 func TestTaskDeleteCascadeAssets(t *testing.T) {
 	d, err := Open(testDSN(t))
 	if err != nil {

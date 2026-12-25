@@ -1,3 +1,4 @@
+<<<<<<< ours
 // constraints_api.go：任务约束（Constraint）的增删改查 HTTP API 与 DTO 转换。
 // 主要函数/类型：
 //   - listConstraints / addConstraint / editConstraint / deleteConstraint：约束列表/新增/编辑/删除。
@@ -182,3 +183,191 @@ func constraintDTOs(in []db.Constraint) []ConstraintDTO {
 	}
 	return out
 }
+=======
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/wpsec/ARTEX-local/db"
+)
+
+// 手工端口约束在下次执行校验时生效，AI 约束随下一轮提示注入。
+// 注入范围开关的 settings key,默认都开(GetBool 第二参数 = true)。
+const (
+	settingConstraintsInjectPlanner = "constraints_inject_planner"
+	settingConstraintsInjectWorker  = "constraints_inject_worker"
+)
+
+// constraintInjectPlanner / constraintInjectWorker 报告是否把操作约束注入对应 agent 的
+// 系统提示(默认开)。作为 resolver 传给 planner/worker,每轮读 → 改开关即时生效。
+func (s *Server) constraintInjectPlanner() bool {
+	return s.m.pg.GetBool(settingConstraintsInjectPlanner, true)
+}
+
+func (s *Server) constraintInjectWorker() bool {
+	return s.m.pg.GetBool(settingConstraintsInjectWorker, true)
+}
+
+// listConstraints 返回本任务的全部操作约束(allow 在前、deny 在后)。
+func (s *Server) listConstraints(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.m.Task(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "task not found")
+		return
+	}
+	rows, policy, err := t.Store.ConstraintsWithPolicy()
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{
+		"constraints": constraintDTOs(rows), "port_summary": policy.Summary(), "port_pending": policy.Pending(),
+		"inject_planner": s.constraintInjectPlanner(), "inject_worker": s.constraintInjectWorker(),
+	})
+}
+
+type constraintInput struct {
+	Text        string `json:"text"`
+	Kind        string `json:"kind"`
+	Enforcement string `json:"enforcement"`
+}
+
+func readConstraintInput(w http.ResponseWriter, r *http.Request) (constraintInput, bool) {
+	var body constraintInput
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErr(w, http.StatusBadRequest, "约束格式无效")
+		return body, false
+	}
+	body.Text = strings.TrimSpace(body.Text)
+	body.Kind = normalizeConstraintKind(body.Kind)
+	if body.Enforcement == "" {
+		body.Enforcement = db.ConstraintAI
+	}
+	if body.Text == "" || body.Kind == "" {
+		writeErr(w, http.StatusBadRequest, "请填写约束内容并指定允许或禁止")
+		return body, false
+	}
+	if err := db.ValidateConstraintEnforcement(body.Enforcement, body.Text); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return body, false
+	}
+	return body, true
+}
+
+// addConstraint 人工新增一条操作约束(kind=allow|deny)。不通知 planner。
+func (s *Server) addConstraint(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.m.Task(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "task not found")
+		return
+	}
+	if !s.engine.beginTaskOperation(t.ID) {
+		writeErr(w, 409, "任务正在删除,无法新增约束")
+		return
+	}
+	defer s.engine.decInflight(t.ID)
+
+	body, ok := readConstraintInput(w, r)
+	if !ok {
+		return
+	}
+	id, err := t.Store.AddHumanConstraint(body.Kind, body.Text, body.Enforcement)
+	if err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, ConstraintDTO{Enforcement: body.Enforcement, ID: strconv.FormatInt(id, 10), Kind: body.Kind, Text: body.Text, Origin: "human"})
+}
+
+// editConstraint 人工修改一条约束(kind + text)。不通知 planner。
+func (s *Server) editConstraint(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.m.Task(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "task not found")
+		return
+	}
+	if !s.engine.beginTaskOperation(t.ID) {
+		writeErr(w, 409, "任务正在删除,无法修改约束")
+		return
+	}
+	defer s.engine.decInflight(t.ID)
+
+	cid, err := strconv.ParseInt(r.PathValue("cid"), 10, 64)
+	if err != nil || cid <= 0 {
+		writeErr(w, 400, "bad constraint id")
+		return
+	}
+	body, ok := readConstraintInput(w, r)
+	if !ok {
+		return
+	}
+	if err := t.Store.UpdateConstraint(cid, body.Kind, body.Text, body.Enforcement); err != nil {
+		if errors.Is(err, db.ErrConstraintMismatch) {
+			writeErr(w, http.StatusConflict, err.Error())
+			return
+		}
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, ConstraintDTO{Enforcement: body.Enforcement, ID: strconv.FormatInt(cid, 10), Kind: body.Kind, Text: body.Text})
+}
+
+// deleteConstraint 人工删除一条约束。不通知 planner。
+func (s *Server) deleteConstraint(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.m.Task(r.PathValue("id"))
+	if !ok {
+		writeErr(w, 404, "task not found")
+		return
+	}
+	if !s.engine.beginTaskOperation(t.ID) {
+		writeErr(w, 409, "任务正在删除,无法删除约束")
+		return
+	}
+	defer s.engine.decInflight(t.ID)
+
+	cid, err := strconv.ParseInt(r.PathValue("cid"), 10, 64)
+	if err != nil || cid <= 0 {
+		writeErr(w, 400, "bad constraint id")
+		return
+	}
+	if err := t.Store.DeleteConstraint(cid); err != nil {
+		if errors.Is(err, db.ErrConstraintMismatch) {
+			writeErr(w, http.StatusNotFound, "约束不存在")
+			return
+		}
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// normalizeConstraintKind lowercases + validates the kind; "" on invalid.
+func normalizeConstraintKind(k string) string {
+	k = strings.TrimSpace(strings.ToLower(k))
+	if k == "allow" || k == "deny" {
+		return k
+	}
+	return ""
+}
+
+// constraintDTOs converts db rows to the frontend shape.
+func constraintDTOs(in []db.Constraint) []ConstraintDTO {
+	out := make([]ConstraintDTO, 0, len(in))
+	for _, c := range in {
+		out = append(out, ConstraintDTO{
+			Enforcement: c.Enforcement,
+			ID:          strconv.FormatInt(c.ID, 10),
+			Kind:        c.Kind,
+			Text:        c.Text,
+			Origin:      c.Origin,
+			TS:          rfc3339(c.CreatedAt),
+		})
+	}
+	return out
+}
+>>>>>>> theirs

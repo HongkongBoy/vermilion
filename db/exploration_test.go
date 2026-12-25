@@ -2,6 +2,7 @@ package db
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -113,6 +114,226 @@ func TestExplorationFlow(t *testing.T) {
 	st, _ := es.Stats()
 	if st["intent"] != 2 || st["goal"] != 1 || st["finding"] != 1 {
 		t.Fatalf("stats: %+v", st)
+	}
+}
+
+func TestAssetFactsFromAssetsPrefersEachAssetAndRequiresTerminalWorkerOutput(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) — skipping", err)
+	}
+	defer d.Close()
+
+	expID, err := d.CreateExploration("honeypot fact context", "same-host evidence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Exec(`DELETE FROM explorations WHERE id=$1`, expID)
+	store := d.Exploration(expID)
+
+	primaryID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: fmt.Sprintf("honeypot-fact-primary-%d.invalid", expID)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer deleteAsset(d, primaryID)
+	secondaryID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: fmt.Sprintf("honeypot-fact-secondary-%d.invalid", expID)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer deleteAsset(d, secondaryID)
+
+	addTerminalFact := func(assetID int64, summary string, terminal bool) int64 {
+		t.Helper()
+		intentID, addErr := store.AddIntent(map[string]any{"summary": summary}, 1, nil, "worker")
+		if addErr != nil {
+			t.Fatal(addErr)
+		}
+		factID, addErr := store.AddNode(KindFact, map[string]any{"summary": summary}, 0, "confirmed", "worker", []int64{assetID})
+		if addErr != nil {
+			t.Fatal(addErr)
+		}
+		if addErr = store.Link(intentID, RelYields, factID); addErr != nil {
+			t.Fatal(addErr)
+		}
+		if terminal {
+			if addErr = store.SetIntentState(intentID, "done"); addErr != nil {
+				t.Fatal(addErr)
+			}
+		}
+		return factID
+	}
+	primaryOldestID := addTerminalFact(primaryID, "primary oldest", true)
+	primaryOlderID := addTerminalFact(primaryID, "primary older", true)
+	primaryNewestID := addTerminalFact(primaryID, "primary newest", true)
+	duplicateIntentID, err := store.AddIntent(map[string]any{"summary": "duplicate producer"}, 1, nil, "worker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetIntentState(duplicateIntentID, "done"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Link(duplicateIntentID, RelYields, primaryNewestID); err != nil {
+		t.Fatal(err)
+	}
+	secondaryNewestID := addTerminalFact(secondaryID, "secondary newest", true)
+	addTerminalFact(primaryID, "unfinished worker output", false)
+
+	facts, err := store.AssetFactsFromAssets([]int64{primaryID, primaryID, secondaryID}, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(facts) != 4 {
+		t.Fatalf("terminal facts=%d, want 4; all completed path facts should fit the limit and unfinished output must be excluded", len(facts))
+	}
+	if facts[0].AssetID != primaryID || facts[0].FactID != primaryNewestID ||
+		facts[1].AssetID != secondaryID || facts[1].FactID != secondaryNewestID ||
+		facts[2].AssetID != primaryID || facts[2].FactID != primaryOlderID ||
+		facts[3].AssetID != primaryID || facts[3].FactID != primaryOldestID {
+		t.Fatalf("fact priority must favor each asset's newest fact before older facts: %+v", facts)
+	}
+
+	currentIntentID, err := store.AddIntent(map[string]any{"summary": "current route audit"}, 1, nil, "worker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claimed, claimErr := store.ClaimIntent(currentIntentID, "honeypot-current-worker"); claimErr != nil || !claimed {
+		t.Fatalf("claim current route audit: claimed=%v err=%v", claimed, claimErr)
+	}
+	currentFactID, err := store.AddNode(KindFact, map[string]any{"summary": "current route returned a Go-style 404"}, 0, "confirmed", "worker", []int64{primaryID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Link(currentIntentID, RelYields, currentFactID); err != nil {
+		t.Fatal(err)
+	}
+
+	terminalFacts, err := store.AssetFactsFromAssets([]int64{primaryID}, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(terminalFacts) != 3 {
+		t.Fatalf("terminal-only lookup included a running fact: %+v", terminalFacts)
+	}
+	unrelatedIntentID, err := store.AddIntent(map[string]any{"summary": "unrelated route audit"}, 1, nil, "worker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claimed, claimErr := store.ClaimIntent(unrelatedIntentID, "honeypot-unrelated-worker"); claimErr != nil || !claimed {
+		t.Fatalf("claim unrelated route audit: claimed=%v err=%v", claimed, claimErr)
+	}
+	unrelatedFactID, err := store.AddNode(KindFact, map[string]any{"summary": "unrelated running worker fact"}, 0, "confirmed", "worker", []int64{primaryID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Link(unrelatedIntentID, RelYields, unrelatedFactID); err != nil {
+		t.Fatal(err)
+	}
+	currentFacts, err := store.AssetFactsFromAssetsForIntent([]int64{primaryID}, 64, currentIntentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(currentFacts) != 4 || currentFacts[0].FactID != currentFactID || currentFacts[0].IntentID != currentIntentID || currentFacts[0].IntentState != "running" {
+		t.Fatalf("current intent facts must lead the endpoint evidence: %+v", currentFacts)
+	}
+	for _, fact := range currentFacts {
+		if fact.FactID == secondaryNewestID || fact.FactID == unrelatedFactID {
+			t.Fatalf("asset or current-intent filter leaked unrelated fact: %+v", fact)
+		}
+		if fact.FactID == currentFactID {
+			continue
+		}
+		if fact.IntentState == "open" {
+			t.Fatalf("unrelated in-progress output must remain excluded: %+v", fact)
+		}
+	}
+}
+
+func TestAssetActivitiesForEndpointRequiresTerminalAnchoredMatchingCall(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Skipf("postgres unavailable (%v) — skipping", err)
+	}
+	defer d.Close()
+
+	expID, err := d.CreateExploration("endpoint activity evidence", "preserve completed route behavior")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Exec(`DELETE FROM explorations WHERE id=$1`, expID)
+	store := d.Exploration(expID)
+
+	assetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: fmt.Sprintf("activity-evidence-%d.invalid", expID)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer deleteAsset(d, assetID)
+	unrelatedAssetID, err := d.Assets().UpsertRootDomain(UpsertRootDomainReq{Domain: fmt.Sprintf("activity-unrelated-%d.invalid", expID)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer deleteAsset(d, unrelatedAssetID)
+
+	completedID, err := store.AddIntent(map[string]any{"summary": "completed endpoint comparison"}, 1, []int64{assetID}, "worker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetIntentState(completedID, "done"); err != nil {
+		t.Fatal(err)
+	}
+	completedNodeID := completedID
+	for _, activity := range []Activity{
+		{NodeID: &completedNodeID, Worker: "worker", Kind: "tool_use", Tool: "Bash", ToolUseID: "call-8080", Summary: "request captured", Detail: "GET http://192.0.2.55:8080/device/config"},
+		{NodeID: &completedNodeID, Worker: "worker", Kind: "tool_result", Tool: "Bash", ToolUseID: "call-8080", Summary: "response captured", Detail: "HTTP/1.1 404 Not Found; Go http.NotFound"},
+		{NodeID: &completedNodeID, Worker: "worker", Kind: "tool_use", Tool: "Bash", ToolUseID: "call-8081", Summary: "other port request", Detail: "GET http://192.0.2.55:8081/health"},
+		{NodeID: &completedNodeID, Worker: "worker", Kind: "tool_result", Tool: "Bash", ToolUseID: "call-8081", Summary: "other port response", Detail: "HTTP/1.1 200 OK"},
+	} {
+		if _, err := store.AppendActivity(activity); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	runningID, err := store.AddIntent(map[string]any{"summary": "unfinished endpoint comparison"}, 1, []int64{assetID}, "worker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claimed, err := store.ClaimIntent(runningID, "endpoint-activity-test"); err != nil || !claimed {
+		t.Fatalf("claim running intent: claimed=%v err=%v", claimed, err)
+	}
+	runningNodeID := runningID
+	if _, err := store.AppendActivity(Activity{
+		NodeID: &runningNodeID, Worker: "worker", Kind: "tool_use", Tool: "Bash",
+		ToolUseID: "call-running", Summary: "unfinished request", Detail: "GET http://192.0.2.55:8080/private",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	unrelatedID, err := store.AddIntent(map[string]any{"summary": "different asset comparison"}, 1, []int64{unrelatedAssetID}, "worker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetIntentState(unrelatedID, "done"); err != nil {
+		t.Fatal(err)
+	}
+	unrelatedNodeID := unrelatedID
+	if _, err := store.AppendActivity(Activity{
+		NodeID: &unrelatedNodeID, Worker: "worker", Kind: "tool_use", Tool: "Bash",
+		ToolUseID: "call-unrelated", Summary: "unrelated request", Detail: "GET http://192.0.2.55:8080/admin",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	items, err := store.AssetActivitiesForEndpoint([]int64{assetID}, []string{"%192.0.2.55:8080%"}, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 2 {
+		t.Fatalf("endpoint activities=%d, want only matched call and paired result: %+v", len(items), items)
+	}
+	if items[0].Kind != "tool_use" || items[0].IntentID != completedID || items[0].IntentState != "done" || items[0].ToolUseID != "call-8080" || !strings.Contains(items[0].Detail, "/device/config") {
+		t.Fatalf("matched request provenance lost: %+v", items[0])
+	}
+	if items[1].Kind != "tool_result" || items[1].ToolUseID != items[0].ToolUseID || !strings.Contains(items[1].Detail, "404 Not Found") {
+		t.Fatalf("paired response missing: %+v", items[1])
 	}
 }
 

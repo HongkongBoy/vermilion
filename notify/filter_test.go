@@ -141,3 +141,87 @@ func TestMatchStatusChangeRequiresOptIn(t *testing.T) {
 		t.Fatal("创建事件不应依赖 on_status_change")
 	}
 }
+
+func TestMatchLLMErrorRequiresOptInAndRespectsTaskScope(t *testing.T) {
+	ev := Snapshot{
+		Kind:      EventTaskLLMError,
+		TaskID:    7,
+		Severity:  "high",
+		AssetIDs:  []int64{99},
+		VulnClass: "LLM 异常",
+	}
+	if Match(Filter{}, ev) {
+		t.Fatal("LLM 异常通知默认必须关闭")
+	}
+	if !Match(Filter{
+		OnLLMError:       true,
+		MinSeverity:      "critical",
+		AssetIDs:         []int64{1},
+		VulnClassInclude: []string{"不会命中"},
+		VulnClassExclude: []string{"LLM"},
+	}, ev) {
+		t.Fatal("LLM 异常不应被漏洞级别、资产或漏洞类型过滤器拦截")
+	}
+	if Match(Filter{OnLLMError: true, TaskIDs: []int64{8}}, ev) {
+		t.Fatal("LLM 异常仍必须遵循任务范围")
+	}
+	if !Match(Filter{OnLLMError: true, TaskIDs: []int64{7}}, ev) {
+		t.Fatal("匹配任务范围的 LLM 异常应投递")
+	}
+}
+
+func TestMatchLowYieldAlertRespectsTaskScope(t *testing.T) {
+	ev := Snapshot{Kind: EventTaskLLMError, LLMErrorKind: LowYieldAlert, TaskID: 7}
+	if !Match(Filter{}, ev) || !Match(Filter{TaskIDs: []int64{7}}, ev) || Match(Filter{TaskIDs: []int64{8}}, ev) {
+		t.Fatal("无新增发现提醒应遵循任务范围")
+	}
+}
+
+func TestMatchTokenBudgetPauseNotifiesByDefaultAndRespectsTaskScope(t *testing.T) {
+	for _, kind := range []string{"token_limit_reached", "token_usage_unavailable", "token_budget_insufficient"} {
+		t.Run(kind, func(t *testing.T) {
+			ev := Snapshot{
+				Kind:         EventTaskLLMError,
+				TaskID:       7,
+				Severity:     "high",
+				LLMErrorKind: kind,
+			}
+			if !Match(Filter{}, ev) {
+				t.Fatal("Token 预算导致的自动暂停应默认通知已启用渠道")
+			}
+			if Match(Filter{TaskIDs: []int64{8}}, ev) {
+				t.Fatal("Token 暂停通知仍应遵循渠道的任务范围")
+			}
+			if !Match(Filter{
+				TaskIDs:          []int64{7},
+				MinSeverity:      "critical",
+				AssetIDs:         []int64{99},
+				VulnClassExclude: []string{"Token"},
+			}, ev) {
+				t.Fatal("Token 暂停告警不应被漏洞级别、资产或漏洞类型过滤器拦截")
+			}
+		})
+	}
+}
+
+func TestMatchTaskHoneypotUsesSafetyFilters(t *testing.T) {
+	ev := Snapshot{
+		Kind:      EventTaskHoneypotDetected,
+		TaskID:    29,
+		Severity:  "critical",
+		AssetIDs:  []int64{7},
+		VulnClass: "目标蜜罐规避",
+	}
+	if !Match(Filter{}, ev) {
+		t.Fatal("默认渠道必须接收蜜罐规避告警")
+	}
+	if Match(Filter{TaskIDs: []int64{28}}, ev) {
+		t.Fatal("蜜罐规避告警必须遵循任务范围")
+	}
+	if Match(Filter{AssetIDs: []int64{8}}, ev) {
+		t.Fatal("蜜罐规避告警必须遵循资产范围")
+	}
+	if !Match(Filter{MinSeverity: "critical", TaskIDs: []int64{29}, AssetIDs: []int64{7}}, ev) {
+		t.Fatal("匹配范围与等级的蜜罐规避告警应投递")
+	}
+}

@@ -28,6 +28,8 @@ type Filter struct {
 	VulnClassExclude []string `json:"vulnclass_exclude"`
 	// OnStatusChange 决定该渠道是否接收漏洞状态变更事件（仅 realtime 模式有意义）。
 	OnStatusChange bool `json:"on_status_change"`
+	// OnLLMError 决定该渠道是否接收普通任务 LLM 异常告警。Token 预算导致的自动暂停告警始终通知。
+	OnLLMError bool `json:"on_llm_error"`
 }
 
 // ParseFilter 解析渠道过滤配置。
@@ -77,6 +79,17 @@ func (f Filter) Validate() error {
 // **永不返回 error**，理由同 ParseFilter：任何内部异常都按「命中」处理。
 // 判定顺序：事件类型 → 级别门槛 → 任务/资产范围 → 漏洞类型关键词。
 func Match(f Filter, s Snapshot) bool {
+	if s.Kind == EventTaskLLMError {
+		if len(f.TaskIDs) > 0 && !slices.Contains(f.TaskIDs, s.TaskID) {
+			return false
+		}
+		switch s.LLMErrorKind {
+		case "token_limit_reached", "token_budget_insufficient", "token_usage_unavailable", LowYieldAlert:
+			return true
+		default:
+			return f.OnLLMError
+		}
+	}
 	// 状态变更事件只有显式开启的渠道才接收。默认关，因为绝大多数使用者
 	// 期望「推送」指的是「发现新漏洞」，而不是流水账式地跟进每个状态流转。
 	if s.Kind == EventFindingStatusChanged && !f.OnStatusChange {

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -130,6 +131,12 @@ func (a *Asset) interceptCandidates() (domains, ips, urls []string) {
 			*dst = append(*dst, s)
 		}
 	}
+	addService := func(host string, port int) {
+		if host == "" || port < 1 || port > 65535 {
+			return
+		}
+		add(&urls, "tcp://"+net.JoinHostPort(host, strconv.Itoa(port)))
+	}
 	add(&domains, a.Domain)
 	add(&domains, a.RootDomain)
 	for _, d := range a.BoundDomains {
@@ -137,6 +144,23 @@ func (a *Asset) interceptCandidates() (domains, ips, urls []string) {
 	}
 	add(&ips, a.IP)
 	add(&urls, a.URL)
+	serviceHost := a.IP
+	if serviceHost == "" {
+		serviceHost = a.Domain
+	}
+	if a.Type == "service" || a.Type == "endpoint" {
+		if a.Port != nil {
+			addService(serviceHost, *a.Port)
+		}
+	}
+	if a.Type == "ip" {
+		for _, openPort := range a.OpenPorts {
+			port, err := strconv.Atoi(fmt.Sprint(openPort["port"]))
+			if err == nil {
+				addService(a.IP, port)
+			}
+		}
+	}
 	if a.URL != "" {
 		if u, err := url.Parse(a.URL); err == nil {
 			if h := u.Hostname(); h != "" {

@@ -47,9 +47,6 @@ func htmlBody(m Message, maxRunes int) string {
 	} else if len(m.Items) > 0 {
 		b.WriteString(htmlItem(m.Items[0], true))
 	}
-	if m.HomeURL != "" {
-		fmt.Fprintf(&b, `<p style="margin:16px 0 0;"><a href="%s" style="color:#1677ff;">在平台中查看全部</a></p>`, htmlEscapeAttr(m.HomeURL))
-	}
 	b.WriteString(`</div>`)
 	return TruncateHTML(b.String(), maxRunes)
 }
@@ -79,50 +76,36 @@ func htmlBatchIntro(m Message) string {
 	return b.String()
 }
 
-// htmlItem 渲染单个漏洞。full=true 时含摘要与回链（单条推送），
-// false 时压缩成一行（汇总列表）。
+// htmlItem 渲染固定的短通知。邮件与 IM 保持同一字段顺序，收件人不需要在
+// 不同渠道重新学习阅读方式。
 func htmlItem(it Item, full bool) string {
 	color := htmlSeverityColor(it.Severity)
 	var b strings.Builder
 	if full {
 		fmt.Fprintf(&b, `<div style="border-left:4px solid %s;padding:8px 0 8px 12px;margin-bottom:12px;">`, color)
-	} else {
+	} else if it.IsFindingNotification() {
 		fmt.Fprintf(&b, `<div style="border-left:3px solid %s;padding:4px 0 4px 10px;margin-bottom:8px;">`, color)
 	}
-	fmt.Fprintf(&b, `<div style="font-weight:600;">%s &middot; %s</div>`,
-		htmlEscape(SeverityLabel(it.Severity)), htmlEscape(it.Title()))
-
-	if !full {
-		var extras []string
-		if a := assetLine(it.Assets, maxAssetsShown); a != "" {
-			extras = append(extras, htmlEscape(a))
+	fmt.Fprintf(&b, `<div style="font-weight:600;">%s</div>`, htmlEscape(OneLine(it.NotificationTitle(), 0)))
+	if it.IsHoneypotAlert() {
+		for _, endpoint := range it.HoneypotEndpoints {
+			if endpoint = OneLine(endpoint, 0); endpoint != "" {
+				fmt.Fprintf(&b, `<div style="margin-top:8px;">蜜罐资产：%s</div>`, htmlEscape(endpoint))
+			}
 		}
-		if it.Summary != "" {
-			extras = append(extras, htmlEscape(OneLine(it.Summary, 60)))
+	} else if it.IsFindingNotification() {
+		if len(it.Assets) > 0 {
+			fmt.Fprintf(&b, `<div style="margin-top:8px;">目标：%s</div>`, htmlEscape(OneLine(strings.Join(it.Assets, "，"), 0)))
 		}
-		if len(extras) > 0 {
-			fmt.Fprintf(&b, `<div style="color:#595959;font-size:13px;">%s</div>`, strings.Join(extras, " &middot; "))
+		if it.CVSSScore != "" {
+			fmt.Fprintf(&b, `<div style="margin-top:8px;">CVSS 4.0：%s</div>`, htmlEscape(OneLine(it.CVSSScore, 0)))
 		}
-		b.WriteString(`</div>`)
-		return b.String()
 	}
-
-	if it.IsStatusChange() {
-		fmt.Fprintf(&b, `<div><b>状态变更</b>：%s → %s</div>`,
-			htmlEscape(StatusLabel(it.FromStatus)), htmlEscape(StatusLabel(it.ToStatus)))
+	description := OneLine(it.Summary, maxSummaryRunes)
+	if description == "" {
+		description = "暂无描述"
 	}
-	if it.VulnClass != "" && it.VulnClass != it.Title() {
-		fmt.Fprintf(&b, `<div><b>类型</b>：%s</div>`, htmlEscape(it.VulnClass))
-	}
-	if a := assetLine(it.Assets, maxAssetsShown); a != "" {
-		fmt.Fprintf(&b, `<div><b>资产</b>：%s</div>`, htmlEscape(a))
-	}
-	if s := OneLine(it.Summary, maxSummaryRunes); s != "" {
-		fmt.Fprintf(&b, `<div><b>摘要</b>：%s</div>`, htmlEscape(s))
-	}
-	if it.DetailURL != "" {
-		fmt.Fprintf(&b, `<div style="margin-top:6px;"><a href="%s" style="color:#1677ff;">查看详情</a></div>`, htmlEscapeAttr(it.DetailURL))
-	}
+	fmt.Fprintf(&b, `<div style="margin-top:8px;"><b>描述</b></div><div>%s</div>`, htmlEscape(description))
 	b.WriteString(`</div>`)
 	return b.String()
 }
@@ -133,13 +116,5 @@ func htmlEscape(s string) string {
 	s = strings.ReplaceAll(s, "&", "&amp;")
 	s = strings.ReplaceAll(s, "<", "&lt;")
 	s = strings.ReplaceAll(s, ">", "&gt;")
-	return s
-}
-
-// htmlEscapeAttr 转义 HTML 属性值（在文本转义之外额外处理引号，
-// 防止 URL 里的引号提前闭合 href 属性）。
-func htmlEscapeAttr(s string) string {
-	s = htmlEscape(s)
-	s = strings.ReplaceAll(s, "\"", "&quot;")
 	return s
 }

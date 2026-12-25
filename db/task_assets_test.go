@@ -1,11 +1,66 @@
 package db
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
+
+func TestListTaskScopeShowsMergedDiscoverySources(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	task, err := d.CreateTask("scope display regression", "verify discovery sources", nil, 0, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.DeleteTask(task.ID) })
+	assets := d.Assets()
+	for _, scope := range []TaskScope{
+		{TaskID: task.ID, Kind: "subdomain", Domain: "app.example.test", Source: "manual"},
+		{TaskID: task.ID, Kind: "ip", Net: "192.0.2.1/32", Source: "cyberspace"},
+		{TaskID: task.ID, Kind: "cidr", Net: "192.0.2.0/24", Source: "manual"},
+	} {
+		if err := assets.upsertTaskScope(scope); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx := context.Background()
+	for _, candidate := range []TaskCyberspaceCandidate{
+		{ID: uuid.NewString(), Domain: "app.example.test", Sources: []string{"fofa"}},
+		{ID: uuid.NewString(), Domain: "app.example.test", Sources: []string{"shodan"}},
+		{ID: uuid.NewString(), Domain: "192.0.2.1", Sources: []string{"dns"}},
+	} {
+		candidate.OwnershipEvidence = []string{}
+		if err := d.SaveTaskCyberspaceCandidates(ctx, task.ID, []TaskCyberspaceCandidate{candidate}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := assets.ListTaskScopeWithSources(task.ID)
+	if err != nil || len(rows) != 3 {
+		t.Fatalf("scope rows=%+v err=%v", rows, err)
+	}
+	byKind := make(map[string]TaskScope, len(rows))
+	for _, scope := range rows {
+		byKind[scope.Kind] = scope
+	}
+	if scope := byKind["subdomain"]; scope.Source != "manual" || !slices.Equal(scope.DiscoverySources, []string{"fofa", "shodan"}) {
+		t.Fatalf("manual domain should preserve its source and show both observations: %+v", scope)
+	}
+	if scope := byKind["ip"]; !slices.Equal(scope.DiscoverySources, []string{"dns"}) {
+		t.Fatalf("IP scope should show exact address observations: %+v", scope)
+	}
+	if scope := byKind["cidr"]; len(scope.DiscoverySources) != 0 {
+		t.Fatalf("CIDR should not inherit a contained address's observations: %+v", scope)
+	}
+}
 
 func TestRegisterTaskAssetScopesCreatesAssetsAndPersistsTextScope(t *testing.T) {
 	d, err := Open(testDSN(t))

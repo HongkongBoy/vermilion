@@ -598,6 +598,165 @@ func TestQueryByType(t *testing.T) {
 }
 
 // TestDeleteByTaskID: 独有资产被删,与其他任务共享的资产仅解除关联(保留),host 反查正确。
+func TestTargetHoneypotRelatedAssetsReturnsTaskScopedHostServicesAndPortPaths(t *testing.T) {
+	d, assets, _ := testSetup(t)
+	defer d.Close()
+	taskID := time.Now().UnixNano()
+	otherTaskID := taskID + 1
+	host := fmt.Sprintf("honeypot-context-%d.invalid", taskID)
+	defer func() {
+		if _, err := d.Exec(`DELETE FROM assets WHERE $1=ANY(task_ids) OR $2=ANY(task_ids)`, taskID, otherTaskID); err != nil {
+			t.Errorf("clean honeypot context assets: %v", err)
+		}
+	}()
+
+	service8080, err := assets.UpsertHTTPService(UpsertHTTPServiceReq{URL: "http://" + host + ":8080/", TaskID: taskID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`UPDATE assets SET ip=$2 WHERE id=$1`, service8080, "198.51.100.80"); err != nil {
+		t.Fatal(err)
+	}
+	ssh22, err := assets.UpsertOtherService(UpsertOtherServiceReq{Domain: host, Port: 22, ServiceName: "ssh", TaskID: taskID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service9000, err := assets.UpsertHTTPService(UpsertHTTPServiceReq{URL: "http://" + host + ":9000/", TaskID: taskID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	extraServices := make([]int64, 0, 70)
+	for port := 10000; port < 10070; port++ {
+		serviceID, err := assets.UpsertHTTPService(UpsertHTTPServiceReq{URL: fmt.Sprintf("http://%s:%d/", host, port), TaskID: taskID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		extraServices = append(extraServices, serviceID)
+	}
+	path8080, err := assets.UpsertEndpoint(UpsertEndpointReq{URL: "http://" + host + ":8080/login", Method: "GET", TaskID: taskID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path9000, err := assets.UpsertEndpoint(UpsertEndpointReq{URL: "http://" + host + ":9000/admin", Method: "GET", TaskID: taskID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherTaskService, err := assets.UpsertHTTPService(UpsertHTTPServiceReq{URL: "http://" + host + ":9443/", TaskID: otherTaskID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	boundAlias := fmt.Sprintf("bound-alias-%d.invalid", taskID)
+	boundIP, err := assets.UpsertIP(UpsertIPReq{IP: "198.51.100.80", BoundDomains: []string{boundAlias}, TaskID: taskID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unrelatedIP, err := assets.UpsertIP(UpsertIPReq{
+		IP: "198.51.100.81", BoundDomains: []string{fmt.Sprintf("unrelated-%d.invalid", taskID)}, TaskID: taskID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherTaskBoundIP, err := assets.UpsertIP(UpsertIPReq{IP: "198.51.100.82", BoundDomains: []string{host}, TaskID: otherTaskID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	related, err := assets.TargetHoneypotRelatedAssets(taskID, host, 8080, "http", "198.51.100.80")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make(map[int64]bool, len(related))
+	for _, asset := range related {
+		got[asset.ID] = true
+	}
+	for _, want := range []int64{service8080, ssh22, service9000, path8080, boundIP} {
+		if !got[want] {
+			t.Errorf("same-host context omitted asset %d: %+v", want, related)
+		}
+	}
+	boundAliasesFound := false
+	for _, asset := range related {
+		if asset.ID != boundIP {
+			continue
+		}
+		for _, domain := range asset.BoundDomains {
+			if domain == boundAlias {
+				boundAliasesFound = true
+			}
+		}
+		if asset.HostAliasesIncomplete {
+			t.Fatal("complete bound-domain list was reported incomplete")
+		}
+	}
+	if !boundAliasesFound {
+		t.Fatalf("same-host IP context omitted bound-domain alias %q: %+v", boundAlias, related)
+	}
+	serviceCount := 0
+	for _, asset := range related {
+		if asset.Type == "service" {
+			serviceCount++
+		}
+	}
+	if serviceCount != 73 {
+		t.Fatalf("same-host context returned %d services, want all 73: %+v", serviceCount, related)
+	}
+	for _, serviceID := range extraServices {
+		if !got[serviceID] {
+			t.Errorf("same-host context omitted service above the former cap: %d", serviceID)
+		}
+	}
+	if got[path9000] || got[otherTaskService] || got[unrelatedIP] || got[otherTaskBoundIP] {
+		t.Fatalf("context included another port's path, unrelated IP, or another task's asset: %+v", related)
+	}
+}
+
+func TestTargetHoneypotRelatedAssetsSignalsIncompleteHostAliases(t *testing.T) {
+	d, assets, _ := testSetup(t)
+	defer d.Close()
+	taskID := time.Now().UnixNano()
+	host := fmt.Sprintf("honeypot-aliases-%d.invalid", taskID)
+	defer func() {
+		if _, err := d.Exec(`DELETE FROM assets WHERE $1=ANY(task_ids)`, taskID); err != nil {
+			t.Errorf("clean honeypot alias assets: %v", err)
+		}
+	}()
+
+	for i := 0; i < 9; i++ {
+		boundDomains := []string{host, fmt.Sprintf("alias-%d.%s", i, host)}
+		if i == 8 {
+			for j := 0; j < 65; j++ {
+				boundDomains = append(boundDomains, fmt.Sprintf("extra-%d.%s", j, host))
+			}
+		}
+		if _, err := assets.UpsertIP(UpsertIPReq{
+			IP: fmt.Sprintf("198.51.100.%d", 100+i), BoundDomains: boundDomains, TaskID: taskID,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	related, err := assets.TargetHoneypotRelatedAssets(taskID, host, 8080, "http", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ipAssets := 0
+	for _, asset := range related {
+		if asset.Type != "ip" {
+			continue
+		}
+		ipAssets++
+		if !asset.HostAliasesIncomplete {
+			t.Fatalf("truncated IP alias inventory was not marked incomplete: %+v", asset)
+		}
+		if len(asset.BoundDomains) > 65 {
+			t.Fatalf("bound-domain payload exceeded the query bound: %d", len(asset.BoundDomains))
+		}
+	}
+	if ipAssets != 8 {
+		t.Fatalf("related IP assets=%d want=8", ipAssets)
+	}
+}
+
 func TestDeleteByTaskID(t *testing.T) {
 	d, av2, _ := testSetup(t)
 	defer d.Close()
