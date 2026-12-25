@@ -440,6 +440,12 @@ func (s *Server) pauseTaskSandboxWithOrigin(ctx context.Context, task *Task, sta
 			defer s.deferInterruptedReports(taskID)
 		}
 	}
+	// 未启用蜜罐识别与规避的任务不走沙箱 Runner（SetCommandRunner 只对启用任务生效）；
+	// 即使部署配置了 dedicated runner，也不该把这些历史任务判成沙箱生命周期异常。
+	if !task.AntiHoneypotEnabled {
+		setTaskSandboxError(task, nil)
+		return nil
+	}
 	if err := s.requireDedicatedSandboxLifecycle(task, "冻结"); err != nil {
 		setTaskSandboxError(task, err)
 		return err
@@ -502,6 +508,10 @@ func (s *Server) resumeTaskRunner(ctx context.Context, taskID int64) error {
 
 func (s *Server) resumeTaskSandbox(ctx context.Context, task *Task) error {
 	if task == nil {
+		return nil
+	}
+	if !task.AntiHoneypotEnabled {
+		setTaskSandboxError(task, nil)
 		return nil
 	}
 	if err := s.requireDedicatedSandboxLifecycle(task, "恢复"); err != nil {

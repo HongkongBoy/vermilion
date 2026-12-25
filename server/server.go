@@ -1491,8 +1491,7 @@ func (s *Server) resolvedTaskStatus(t *Task) string {
 	case lifecycle.Paused || s.engine.IsPaused(t.ID):
 		taskID, err := strconv.ParseInt(t.ID, 10, 64)
 		metric, hasFreshComplete := s.taskRunnerObservationAt(taskID, time.Now())
-		if lifecycle.FirstRunAt > 0 && (t.AntiHoneypotEnabled || agent.IsDedicatedWorkerCommandRunner(s.workerCommandRunner)) &&
-			!hasFreshComplete {
+		if lifecycle.FirstRunAt > 0 && t.AntiHoneypotEnabled && !hasFreshComplete {
 			return "sandbox_lifecycle_error"
 		}
 		if err == nil && metric != nil && !taskRunnerFrozen(metric) {
