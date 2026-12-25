@@ -1311,6 +1311,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/intercept/judge", s.interceptSetJudgeConfig)
 	mux.HandleFunc("GET /api/intercept/judge/usage", s.interceptJudgeUsage) // 兜底审批累计 token 用量
 
+	// CTF 解题（Heimdall sidecar）：`/api/ctf/<path>` 代理到 127.0.0.1:8700 的 `/api/<path>`。
+	mux.HandleFunc("POST /api/ctf/model-sync", s.ctfModelSync)
+	mux.Handle("/api/ctf/", s.ctfProxyHandler())
+
 	// /api/* goes through CORS + JWT; everything else is served by the embedded
 	// frontend (public — auth is enforced client-side and on the API). With the
 	// no-embed build the webui handler just 404s (run `next dev` separately).
