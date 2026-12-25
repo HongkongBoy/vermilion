@@ -182,8 +182,6 @@ func taskDTO(t *Task, status string) TaskDTO {
 		SourceTaskIDs:      sourceIDs,
 		CompanyIDs:         lifecycle.CompanyIDs,
 		CoverageEnabled:    t.CoverageEnabled,
-		RunWindowStatus: windowStatus,
-		RunWindowNextAt: nextAt,
 		HoneypotAvoidance:   t.AntiHoneypotEnabled,
 		AntiHoneypotEnabled: t.AntiHoneypotEnabled,
 		RunWindow:           window.policy,
