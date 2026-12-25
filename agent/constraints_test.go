@@ -49,17 +49,17 @@ func TestRenderConstraintBlockEmpty(t *testing.T) {
 		{},
 		{{Kind: "allow", Text: "   "}, {Kind: "deny", Text: ""}},
 	} {
-		if got := renderConstraintBlock(rows); got != "" {
+		if got := renderConstraints(rows, ""); got != "" {
 			t.Fatalf("empty/blank constraints must render no block, got %q", got)
 		}
 	}
 }
 
 func TestRenderConstraintBlockAllowAndDeny(t *testing.T) {
-	got := renderConstraintBlock([]db.Constraint{
+	got := renderConstraints([]db.Constraint{
 		{Kind: "allow", Text: "仅测试 192.0.2.10 及其 443 端口"},
 		{Kind: "deny", Text: "禁止扫描 192.0.2.0/24 其他地址"},
-	})
+	}, "")
 	for _, want := range []string{
 		"【操作约束（最高优先级",
 		"允许的操作：\n- 仅测试 192.0.2.10 及其 443 端口",
@@ -73,7 +73,7 @@ func TestRenderConstraintBlockAllowAndDeny(t *testing.T) {
 }
 
 func TestRenderConstraintBlockSingleKind(t *testing.T) {
-	denyOnly := renderConstraintBlock([]db.Constraint{{Kind: "deny", Text: "禁止内网渗透"}})
+	denyOnly := renderConstraints([]db.Constraint{{Kind: "deny", Text: "禁止内网渗透"}}, "")
 	if strings.Contains(denyOnly, "允许的操作") {
 		t.Errorf("deny-only block must not claim an allow section:\n%s", denyOnly)
 	}
@@ -81,7 +81,7 @@ func TestRenderConstraintBlockSingleKind(t *testing.T) {
 		t.Errorf("deny constraint missing:\n%s", denyOnly)
 	}
 
-	allowOnly := renderConstraintBlock([]db.Constraint{{Kind: "allow", Text: "只允许被动侦察"}})
+	allowOnly := renderConstraints([]db.Constraint{{Kind: "allow", Text: "只允许被动侦察"}}, "")
 	if strings.Contains(allowOnly, "禁止的操作") {
 		t.Errorf("allow-only block must not claim a deny section:\n%s", allowOnly)
 	}

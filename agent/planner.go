@@ -698,14 +698,20 @@ dispatch_finding_to_agent(
 //	渲染失败逐级回退；代码占有的尾部规约（artifactSpec）渲染后追加，任何一级不可覆盖。
 //
 // 二开日期：2026-10-21
-func plannerSystem(goal, dataDir, workDir, taskOverride string) string {
+func plannerSystem(goal, dataDir, workDir, taskOverride string, isolatedWorkspace bool) string {
+	artifact := artifactSpec(workDir)
+	if isolatedWorkspace {
+		// Planner 只共享 Runner 任务根 scratch，不能看到控制面工作目录。
+		dataDir = ""
+		artifact = isolatedTaskArtifactSpec()
+	}
 	vars := PlannerVars{Goal: goal, DataDir: dataDir, Now: nowStr()}
 	// ① 任务级覆盖快照
 	if strings.TrimSpace(taskOverride) != "" {
 		if out, err := renderTmpl(taskOverride, vars); err == nil {
 			// 【二开·P-LOG·A4】命中①任务级覆盖（DEBUG 级）
 			xlog.Debugf("[planner] plannerSystem 命中①任务级覆盖：bytes=%d", len(taskOverride))
-			return out + plannerExecutionModeSpec(goal) + artifactSpec(workDir)
+			return out + plannerExecutionModeSpec(goal) + artifact + targetVisibleIdentityGuidance()
 		} else {
 			// 【二开·P-LOG·A4】渲染失败回退（WARN 级）
 			log.Printf("[planner] plannerSystem 渲染失败 ⚠ 回退下一级：level=1 err=%v", err)
@@ -717,7 +723,7 @@ func plannerSystem(goal, dataDir, workDir, taskOverride string) string {
 			if out, err := renderTmpl(t, vars); err == nil {
 				// 【二开·P-LOG·A4】命中②全局 DB 覆盖（DEBUG 级）
 				xlog.Debugf("[planner] plannerSystem 命中②全局 DB 覆盖：bytes=%d", len(t))
-				return out + plannerExecutionModeSpec(goal) + artifactSpec(workDir)
+				return out + plannerExecutionModeSpec(goal) + artifact + targetVisibleIdentityGuidance()
 			} else {
 				log.Printf("[planner] plannerSystem 渲染失败 ⚠ 回退下一级：level=2 err=%v", err)
 			}
@@ -729,7 +735,7 @@ func plannerSystem(goal, dataDir, workDir, taskOverride string) string {
 			if out, err := renderTmpl(body, vars); err == nil {
 				// 【二开·P-LOG·A4】命中③模板库默认模板（DEBUG 级）
 				xlog.Debugf("[planner] plannerSystem 命中③模板库默认模板：bytes=%d", len(body))
-				return out + plannerExecutionModeSpec(goal) + artifactSpec(workDir)
+				return out + plannerExecutionModeSpec(goal) + artifact + targetVisibleIdentityGuidance()
 			} else {
 				log.Printf("[planner] plannerSystem 渲染失败 ⚠ 回退下一级：level=3 err=%v", err)
 			}
@@ -739,9 +745,9 @@ func plannerSystem(goal, dataDir, workDir, taskOverride string) string {
 	// 【二开·P-LOG·A4】命中④内置默认模板（DEBUG 级）
 	xlog.Debugf("[planner] plannerSystem 命中④内置默认模板")
 	if out, err := renderTmpl(plannerDefaultTmpl, vars); err == nil {
-		return out + plannerExecutionModeSpec(goal) + artifactSpec(workDir)
+		return out + plannerExecutionModeSpec(goal) + artifact + targetVisibleIdentityGuidance()
 	}
-	return plannerDefaultTmpl + plannerExecutionModeSpec(goal) + artifactSpec(workDir)
+	return plannerDefaultTmpl + plannerExecutionModeSpec(goal) + artifact + targetVisibleIdentityGuidance()
 }
 
 // plannerBashGuardSpec Bash/MCP 使用边界说明：在 plannerSystem 与动态审核指令
@@ -879,7 +885,7 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 		situational += "\n\n【任务终局收尾（本轮特殊指令，覆盖上面的常规规划流程）】：" + resolveTaskTimeoutWrapup("planner")
 	}
 	ctx = intercept.WithReviewContext(ctx, taskDir, intercept.ReviewBackground{})
-	sysBody := plannerSystem(goal, p.workDir, taskDir, p.taskPromptOverride()) // 【二开·P-TPL·A4】第①级任务级快照
+	sysBody := plannerSystem(goal, p.workDir, taskDir, p.taskPromptOverride(), isolationEnabled) // 【二开·P-TPL·A4】第①级任务级快照
 	// 【二开·审核流 PR1/审核-2 P0】开审核的任务必须显式送审：该指令对全部四级模板一律追加
 	// （含用户自定义模板），保证 add_intent 直投不会在审核任务里绕过待审队列。
 	if p.reviewEnabledFn != nil && p.reviewEnabledFn(taskID) {

@@ -46,7 +46,7 @@ func TestEngineShutdownCancelsAndWaitsTaskRoutines(t *testing.T) {
 		t.Fatal("task operation was rejected before shutdown")
 	}
 	started := make(chan struct{})
-	runTaskRoutine(rt, func(ctx context.Context) {
+	runTaskRoutine(rt, "test-routine", func(ctx context.Context) {
 		close(started)
 		<-ctx.Done()
 	})

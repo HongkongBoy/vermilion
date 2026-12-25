@@ -15,6 +15,7 @@ import (
 
 	"vermilion/agent"
 	"vermilion/db"
+	runnerpkg "vermilion/runner"
 	"norma/harness"
 	"norma/llm"
 )

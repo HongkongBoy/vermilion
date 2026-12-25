@@ -67,7 +67,7 @@ func TestSetActiveRejectedDeleteDoesNotChangeActive(t *testing.T) {
 		_, _ = m.DeleteTask(first.ID, DeleteTaskOptions{})
 		_, _ = m.DeleteTask(deleting.ID, DeleteTaskOptions{})
 	}()
-	s := newAdmissionTestServer(m, nil)
+	s := newAdmissionTestServer(t, m, nil)
 	if !m.SetActive(first.ID) {
 		t.Fatal("seed active task")
 	}

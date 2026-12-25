@@ -15,7 +15,9 @@ import (
 	"testing"
 	"time"
 
+	"norma/llm"
 	"vermilion/db"
+	"vermilion/llmrec"
 	"vermilion/notify"
 )
 
@@ -1067,8 +1069,10 @@ func TestNotifyDeepLinkUsesPublicBaseURL(t *testing.T) {
 		t.Fatalf("钉钉渠道应使用 Markdown，得到 msgtype=%v", body["msgtype"])
 	}
 	want := fmt.Sprintf("https://vermilion.example.com/function/findings/detail?id=%d", finding)
-	if card["singleURL"] != want {
-		t.Fatalf("回链不对\n期望 %s\n得到 %v", want, card["singleURL"])
+	md, _ := body["markdown"].(map[string]any)
+	text, _ := md["text"].(string)
+	if !strings.Contains(text, want) {
+		t.Fatalf("回链不对\n期望包含 %s\n得到 %v", want, md)
 	}
 }
 

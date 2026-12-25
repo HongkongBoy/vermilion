@@ -127,7 +127,7 @@ func TestWorkerTemplateAndTaskSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = d.DeleteTaskCategory(category.ID) })
-	if _, err := d.UpdateTaskCategoryPresets(category.ID, nil, nil, &tpl.ID, nil, nil, nil, nil); err != nil {
+	if _, err := d.UpdateTaskCategoryPresets(category.ID, nil, nil, &tpl.ID, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	category, err = d.GetTaskCategory(category.ID)

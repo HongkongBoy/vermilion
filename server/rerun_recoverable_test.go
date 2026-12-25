@@ -54,7 +54,7 @@ func TestRerunRecoverableIntents(t *testing.T) {
 
 	newHandler := func(t *testing.T, m *Manager) (http.Handler, string) {
 		t.Helper()
-		s := newAdmissionTestServer(m, nil)
+		s := newAdmissionTestServer(t, m, nil)
 		s.jwtKey = []byte("rerun-recoverable-route-test-key")
 		token, err := signJWT(s.jwtKey)
 		if err != nil {

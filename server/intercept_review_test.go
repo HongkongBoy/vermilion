@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"vermilion/db"
+	"vermilion/agent"
 	"vermilion/intercept"
 	"norma/llm"
 )

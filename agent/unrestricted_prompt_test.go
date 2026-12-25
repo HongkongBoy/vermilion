@@ -6,8 +6,8 @@ import (
 )
 
 func TestUnrestrictedPlannerAndWorkerPrompts(t *testing.T) {
-	planner := plannerSystem("继续调查发现的资产", "/tmp/data", "/tmp/work", "")
-	worker := workerSystem("", "", "/tmp/data", "/tmp/run", "worker-test", "")
+	planner := plannerSystem("继续调查发现的资产", "/tmp/data", "/tmp/work", "", false)
+	worker := workerSystem("", "", "/tmp/data", "/tmp/run", "worker-test", "", false)
 	for name, body := range map[string]string{"planner": planner, "worker": worker} {
 		for _, forbidden := range []string{"只在授权范围内操作", "授权边界", "操作约束（最高优先级", "需人工审批扩界"} {
 			if strings.Contains(body, forbidden) {

@@ -74,7 +74,7 @@ func testCustomExecutorSetupWithPlannerControl(t *testing.T, plannerControlled b
 		t.Fatal(err)
 	}
 	// CreateTaskWithOptions 不自动 seed，显式调用 seedFirstIntent 创建 custom proposed 种子。
-	s.seedFirstIntent(task)
+	s.seedFirstIntent(task, 0)
 
 	t.Cleanup(func() {
 		serverCancel()
@@ -313,7 +313,7 @@ func TestCustomExecutorProposedDispatchesWithoutDefaultWorker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.seedFirstIntent(task2)
+	s.seedFirstIntent(task2, 0)
 	defer func() { _, _ = m.pg.Exec(`DELETE FROM tasks WHERE id=$1`, task2.ID) }()
 	sid2 := seedIntentID(t, task2)
 	s.engine.providerFn = func(profileID int64) (llm.Provider, agent.Config, bool) {
@@ -500,7 +500,7 @@ func TestCustomExecutorPauseResumeAndDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.seedFirstIntent(task2)
+	s.seedFirstIntent(task2, 0)
 	defer func() { _, _ = m.pg.Exec(`DELETE FROM tasks WHERE id=$1`, task2.ID) }()
 	sid2 := seedIntentID(t, task2)
 	// 不启动 Engine，直接删除。
@@ -521,7 +521,7 @@ func TestCustomExecutorPauseResumeAndDelete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.seedFirstIntent(task3)
+	s.seedFirstIntent(task3, 0)
 	defer func() { _, _ = m.pg.Exec(`DELETE FROM tasks WHERE id=$1`, task3.ID) }()
 	sid3 := seedIntentID(t, task3)
 	res, err = s.applyIntentControl(ctx, task3, sid3, "cancel", "测试彻底删除", "hard")
@@ -541,7 +541,7 @@ func TestCustomExecutorPauseResumeAndDelete(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		s.seedFirstIntent(taskX)
+		s.seedFirstIntent(taskX, 0)
 		defer func() { _, _ = m.pg.Exec(`DELETE FROM tasks WHERE id=$1`, taskX.ID) }()
 		sidX := seedIntentID(t, taskX)
 		if _, err := m.pg.Exec(`UPDATE exploration_nodes SET state=$1 WHERE id=$2`, state, sidX); err != nil {

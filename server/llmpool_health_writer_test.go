@@ -22,7 +22,7 @@ func TestLLMHealthRegistryBoundedWriter(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres unavailable (%v) — skipping", err)
 	}
-	reg := newLLMHealthRegistry(pg)
+	reg := newLLMHealthRegistry(pg, func(f func()) bool { f(); return true })
 	before := runtime.NumGoroutine()
 	for range 5000 {
 		reg.Trip(999999, "synthetic", true) // 每次 Trip 都触发 persist

@@ -35,7 +35,7 @@ func TestRenderSystemOverrideAndFallback(t *testing.T) {
 	// full plannerSystem path: DB body [A] is honored, then the code-owned tail
 	// [C] (中间产物输出规约) is ALWAYS appended — editing the body can't drop it.
 	PromptOverride = func(k string) (string, bool) { return "PLANNER {{.Goal}}", true }
-	got := plannerSystem("拿下X", "/data", "/data", "") // 【二开·P-TPL·A4】四参
+	got := plannerSystem("拿下X", "/data", "/data", "", false) // 【二开·P-TPL·A4】四参
 	if !strings.HasPrefix(got, "PLANNER 拿下X") {
 		t.Fatalf("plannerSystem body not honored: %q", got)
 	}
@@ -46,7 +46,7 @@ func TestRenderSystemOverrideAndFallback(t *testing.T) {
 		t.Fatalf("plannerSystem missing code-owned identity guidance: %q", got)
 	}
 	for name, system := range map[string]string{
-		"planner":    plannerSystem("拿下X", "/control-plane/data", "/control-plane/tasks/1", true),
+		"planner":    plannerSystem("拿下X", "/control-plane/data", "/control-plane/tasks/1", "", true),
 		"main agent": mainAgentSystem(context.Background(), "拿下X", "/control-plane/data", "/control-plane/tasks/1", true),
 	} {
 		if strings.Contains(system, "/control-plane/") {
@@ -65,7 +65,7 @@ func TestRenderSystemOverrideAndFallback(t *testing.T) {
 	PromptOverride = func(k string) (string, bool) {
 		return "{{if .ProxyAddr}}走代理 {{.ProxyAddr}}{{else}}手动{{end}}", true
 	}
-	recording := workerSystem("127.0.0.1:8080", "/ca.pem", "/data", "/data", "worker-1", "")
+	recording := workerSystem("127.0.0.1:8080", "/ca.pem", "/data", "/data", "worker-1", "", false)
 	if !strings.HasPrefix(recording, "走代理 127.0.0.1:8080") {
 		t.Fatalf("worker proxy branch body: %q", recording)
 	}
@@ -83,21 +83,21 @@ func TestRenderSystemOverrideAndFallback(t *testing.T) {
 	}
 	// Egress proxy set but capture OFF (no CA): the ProxyAddr template branch still
 	// renders, but the trafficTool block must NOT — those tools are not registered.
-	egressOnly := workerSystem("127.0.0.1:8080", "", "/data", "/data", "worker-1", "")
+	egressOnly := workerSystem("127.0.0.1:8080", "", "/data", "/data", "worker-1", "", false)
 	if !strings.HasPrefix(egressOnly, "走代理 127.0.0.1:8080") {
 		t.Fatalf("worker egress-only branch body: %q", egressOnly)
 	}
 	if strings.Contains(egressOnly, "traffic_search") {
 		t.Fatalf("worker without recording must NOT inject trafficTool: %q", egressOnly)
 	}
-	noProxy := workerSystem("", "", "/data", "/data", "worker-1", "")
+	noProxy := workerSystem("", "", "/data", "/data", "worker-1", "", false)
 	if !strings.HasPrefix(noProxy, "手动") {
 		t.Fatalf("worker no-proxy branch body: %q", noProxy)
 	}
 	if strings.Contains(noProxy, "traffic_search") {
 		t.Fatalf("worker without proxy must NOT inject trafficTool: %q", noProxy)
 	}
-	isolation := workerSystem("", "", "/control-plane/data", "/control-plane/tasks/1/i2", true)
+	isolation := workerSystem("", "", "/control-plane/data", "/control-plane/tasks/1/i2", "worker-1", "", true)
 	if strings.Contains(isolation, "/control-plane/tasks/1/i2") {
 		t.Fatalf("isolated worker must not receive control-plane work path: %q", isolation)
 	}
@@ -107,8 +107,8 @@ func TestRenderSystemOverrideAndFallback(t *testing.T) {
 
 	PromptOverride = func(string) (string, bool) { return "数据目录={{.DataDir}}", true }
 	for name, system := range map[string]string{
-		"worker":     workerSystem("", "", "/control-plane/data", "/control-plane/tasks/1/i2", true),
-		"planner":    plannerSystem("拿下X", "/control-plane/data", "/control-plane/tasks/1", true),
+		"worker":     workerSystem("", "", "/control-plane/data", "/control-plane/tasks/1/i2", "worker-1", "", true),
+		"planner":    plannerSystem("拿下X", "/control-plane/data", "/control-plane/tasks/1", "", true),
 		"main agent": mainAgentSystem(context.Background(), "拿下X", "/control-plane/data", "/control-plane/tasks/1", true),
 	} {
 		if strings.Contains(system, "/control-plane/") {
@@ -122,7 +122,7 @@ func TestPlannerPromptSchedulesUnassessedHoneypotCandidates(t *testing.T) {
 	PromptOverride = nil
 	t.Cleanup(func() { PromptOverride = previous })
 
-	prompt := plannerSystem("目标", "", "", false)
+	prompt := plannerSystem("目标", "", "", "", false)
 	if !strings.Contains(prompt, "needs_direct_probe=true") || !strings.Contains(prompt, "不是蜜罐结论") {
 		t.Fatalf("planner prompt does not distinguish unassessed candidates from a verdict: %q", prompt)
 	}
@@ -139,8 +139,8 @@ func TestTargetVisibleIdentityGuidanceForbidsWritingPlatformNameToTarget(t *test
 		t.Fatalf("identity guidance missing write prohibition: %q", guidance)
 	}
 	for name, system := range map[string]string{
-		"worker":     workerSystem("", "", "/data", "/data", false),
-		"planner":    plannerSystem("目标", "/data", "/data", false),
+		"worker":     workerSystem("", "", "/data", "/data", "worker-1", "", false),
+		"planner":    plannerSystem("目标", "/data", "/data", "", false),
 		"main agent": mainAgentSystem(context.Background(), "目标", "/data", "/data", false),
 		"chat":       chatSystem("assistant", "/data", "/data"),
 	} {

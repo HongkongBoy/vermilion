@@ -172,16 +172,6 @@ func TestFeishuCardStructureAndSign(t *testing.T) {
 			if em["tag"] == "action" {
 				t.Errorf("短通知不应包含详情按钮: %v", em)
 			}
-			actions, _ := em["actions"].([]any)
-			for _, a := range actions {
-				am, _ := a.(map[string]any)
-				if am["url"] == "https://vermilion.local/function/findings/detail?id=42" {
-					foundButton = true
-				}
-			}
-		}
-		if !foundButton {
-			t.Fatal("卡片里没有指向详情页的按钮")
 		}
 	})
 	cfg := map[string]any{"webhook": srv.URL, "secret": secret}

@@ -405,10 +405,17 @@ func ensureRunDir(base string, taskID, intentID int64) string {
 // cmdOutDir is the SDK large-tool-output spill dir under an agent's run dir.
 func cmdOutDir(dir string) string { return filepath.Join(dir, "cmd-output") }
 
-func workerSystem(proxyAddr, caCert, dataDir, runDir, workerName, taskOverride string) string {
+func workerSystem(proxyAddr, caCert, dataDir, runDir, workerName, taskOverride string, isolatedWorkspace bool) string {
+	if isolatedWorkspace {
+		// 隔离任务看不到控制面数据目录。
+		dataDir = ""
+	}
 	vars := WorkerVars{ProxyAddr: proxyAddr, WorkerName: workerName, DataDir: dataDir, Now: nowStr()}
 	tail := func(body string) string {
-		return body + workerTrafficBlock(caCert != "") + workerArtifactSpec(runDir)
+		if isolatedWorkspace {
+			return body + workerTrafficBlock(caCert != "") + isolatedWorkerArtifactSpec() + targetVisibleIdentityGuidance()
+		}
+		return body + workerTrafficBlock(caCert != "") + workerArtifactSpec(runDir) + targetVisibleIdentityGuidance()
 	}
 	// ① 任务创建时保存的 Worker 模板/手写提示词快照。
 	if strings.TrimSpace(taskOverride) != "" {
@@ -672,7 +679,7 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// inherit a parent run's background into the action reviewer.
 	ctx = intercept.WithReviewContext(ctx, runDir, intercept.ReviewBackground{})
 	overview := renderWorkerGraphOverview(tsx.graphOverviewData())
-	sysBody := workerSystem(w.proxyAddr, w.proxyCACert, w.workDir, runDir, name, w.taskPromptOverride())
+	sysBody := workerSystem(w.proxyAddr, w.proxyCACert, w.workDir, runDir, name, w.taskPromptOverride(), isolationEnabled)
 	if w.wantConstraints() {
 	}
 	// 意图块 → 意图锚定资产块 → 启动指令，依次追加到 system 尾部（与 constraintBlock 同一套追加法）。

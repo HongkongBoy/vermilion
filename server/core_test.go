@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"vermilion/db"
+	"norma/llm"
 )
 
 // TestCoreTaskLifecyclePG exercises the migrated core (tasks/exploration on PG)

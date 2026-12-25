@@ -16,6 +16,7 @@ import (
 
 	"vermilion/agent"
 	"vermilion/db"
+	"vermilion/llmrec"
 	"vermilion/sidequestion"
 	"norma/harness"
 	"norma/llm"

@@ -2,7 +2,6 @@ package server
 
 import (
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -76,11 +75,9 @@ func (s *Server) sampleSystemMonitor() {
 	var previous cpuCounters
 	for {
 		sample := &systemMonitorSample{ObservedAt: time.Now()}
-		if data, err := os.ReadFile("/proc/stat"); err == nil {
-			if current, ok := readCPUCounters(string(data)); ok {
-				sample.CPUPercent = cpuPercentBetween(previous, current)
-				previous = current
-			}
+		if current, ok := readPlatformCPUCounters(); ok {
+			sample.CPUPercent = cpuPercentBetween(previous, current)
+			previous = current
 		}
 		s.systemMonitor.Store(sample)
 		select {

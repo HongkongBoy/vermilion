@@ -46,7 +46,7 @@ func Build(in Input) ReportData {
 	for _, n := range in.Findings {
 		fs = append(fs, parseFinding(n, in.HoneypotWarningSignals))
 	}
-	sort.SliceStable(fs, func(i, j int) bool { return sevRank[fs[i].Severity] < sevRank[fs[j].Severity] })
+	sort.SliceStable(fs, func(i, j int) bool { return severityRank(fs[i].Severity) < severityRank(fs[j].Severity) })
 
 	reportTitle := sceneTitles[in.AssetMode]
 	if reportTitle == "" {

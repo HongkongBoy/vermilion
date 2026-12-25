@@ -96,13 +96,30 @@ var honeypotWarningLabels = map[string]string{
 
 var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4, "": 5}
 
+// severityRank canonicalizes severity (trim / lowercase) then returns its sort rank:
+// critical 0, high 1, medium 2, low 3, everything else (info/unknown/empty) 4.
+func severityRank(s string) int {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "critical":
+		return 0
+	case "high":
+		return 1
+	case "medium":
+		return 2
+	case "low":
+		return 3
+	default:
+		return 4
+	}
+}
+
 // Markdown renders the report.
 func Markdown(in Input) string {
 	fs := make([]findingView, 0, len(in.Findings))
 	for _, n := range in.Findings {
 		fs = append(fs, parseFinding(n, in.HoneypotWarningSignals))
 	}
-	sort.SliceStable(fs, func(i, j int) bool { return sevRank[fs[i].Severity] < sevRank[fs[j].Severity] })
+	sort.SliceStable(fs, func(i, j int) bool { return severityRank(fs[i].Severity) < severityRank(fs[j].Severity) })
 
 	whitebox := in.AssetMode == "code_audit" || in.AssetMode == "binary_audit"
 	var b strings.Builder

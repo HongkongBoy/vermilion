@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"vermilion/agent"
+	"vermilion/runner"
 )
 
 func TestEngineDeleteBarrierRejectsNewTaskOperations(t *testing.T) {
