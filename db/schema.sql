@@ -2200,3 +2200,119 @@ CREATE TABLE IF NOT EXISTS task_redteam_authorization_scopes (
     net CIDR,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+
+-- === ARTEX honeypot/sandbox schema additions ===
+CREATE TABLE IF NOT EXISTS finding_candidate_traffic (
+    candidate_id BIGINT NOT NULL REFERENCES finding_candidates(id) ON DELETE CASCADE,
+    snapshot_id TEXT NOT NULL REFERENCES traffic_evidence_snapshots(id),
+    position INTEGER NOT NULL CHECK (position>=0),
+    PRIMARY KEY(candidate_id,position),
+    UNIQUE(candidate_id,snapshot_id)
+);
+
+CREATE TABLE IF NOT EXISTS finding_candidates (
+    id BIGSERIAL PRIMARY KEY,
+    task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    exploration_id BIGINT NOT NULL REFERENCES explorations(id) ON DELETE CASCADE,
+    intent_id BIGINT NOT NULL DEFAULT 0,
+    worker TEXT NOT NULL,
+    submission_id TEXT NOT NULL,
+    dedupe_key TEXT NOT NULL,
+    root_cause_key TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    traffic_refs JSONB NOT NULL,
+    checked_quotes JSONB NOT NULL,
+    check_status TEXT NOT NULL,
+    check_note TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    finding_node_id BIGINT,
+    finding_id BIGINT,
+    review_action TEXT NOT NULL DEFAULT '',
+    reviewed_by TEXT NOT NULL DEFAULT '',
+    reject_reason TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE(task_id,submission_id),
+    CHECK (
+      (status='pending' AND review_action='' AND reviewed_by='' AND reject_reason=''
+          AND finding_node_id IS NULL AND finding_id IS NULL)
+      OR (status='rejected' AND review_action='reject' AND reviewed_by='planner'
+          AND reject_reason IN ('insufficient_evidence','false_positive','out_of_scope','needs_rework')
+          AND finding_node_id IS NULL AND finding_id IS NULL)
+      OR (reviewed_by='planner' AND reject_reason='' AND finding_node_id IS NOT NULL AND finding_id IS NOT NULL
+          AND ((status='accepted' AND review_action='accept') OR (status='merged' AND review_action IN ('accept','merge'))))
+    )
+);
+
+CREATE TABLE IF NOT EXISTS task_run_window_audit (
+    task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    revision BIGINT NOT NULL,
+    actor TEXT NOT NULL,
+    previous_window JSONB,
+    next_window JSONB,
+    effective_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY(task_id, revision)
+);
+
+CREATE TABLE IF NOT EXISTS task_sandbox_metrics (
+    task_id             BIGINT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+    sandbox_created_at  TIMESTAMPTZ NOT NULL,
+    creation_millis     BIGINT NOT NULL CHECK (creation_millis >= 0),
+    runtime_seconds     BIGINT NOT NULL DEFAULT 0 CHECK (runtime_seconds >= 0),
+    cpu_percent_peak    DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (cpu_percent_peak >= 0),
+    memory_bytes_peak   BIGINT NOT NULL DEFAULT 0 CHECK (memory_bytes_peak >= 0),
+    destroyed_at        TIMESTAMPTZ,
+    destruction_cause   TEXT NOT NULL DEFAULT '' CHECK (destruction_cause IN (
+                            '', 'task_closed', 'task_deleted', 'honeypot_detected',
+                            'task_timeout', 'task_completed', 'supervisor_shutdown'
+                        )),
+    last_collected_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS task_sandbox_runner_state (
+    task_id          BIGINT PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+    runner_released  BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS task_security_events (
+    id         BIGSERIAL PRIMARY KEY,
+    task_id    BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    intent_id  BIGINT,
+    source     TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    severity   TEXT NOT NULL CHECK (severity IN ('info', 'warning', 'critical')),
+    detail     TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_candidate_traffic_snapshot ON finding_candidate_traffic(snapshot_id);
+
+CREATE INDEX IF NOT EXISTS idx_finding_candidates_queue ON finding_candidates(exploration_id,status,id);
+
+CREATE INDEX IF NOT EXISTS idx_finding_candidates_identity ON finding_candidates(task_id,dedupe_key,id) WHERE status='pending';
+
+
+-- === ARTEX missing ALTERs ===
+ALTER TABLE exploration_nodes ADD CONSTRAINT ck_node_state CHECK (
+            (kind='begin'   AND state IN ('open')) OR
+            (kind='intent'  AND state IN ('open','running','paused','done','blocked','exhausted','stopped','deleted')) OR
+            (kind='goal'    AND state IN ('open','met','abandoned')) OR
+            (kind='fact'    AND state IN ('confirmed','dismissed','origin')) OR
+            (kind='finding' AND state IN ('confirmed','dismissed')) OR
+            (kind='hint'    AND state IN ('active','consumed')) OR
+            (kind='digest'  AND state IN ('active','superseded'))
+        );
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS anti_honeypot_enabled BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS cyberspace_provider_ids TEXT[];
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS run_window JSONB;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS run_window_revision BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS workspace_key TEXT NOT NULL DEFAULT '';
+ALTER TABLE task_sandbox_metrics DROP CONSTRAINT IF EXISTS task_sandbox_metrics_destruction_cause_check;
+ALTER TABLE task_sandbox_metrics ADD CONSTRAINT task_sandbox_metrics_destruction_cause_check CHECK (
+    destruction_cause IN (
+        '', 'task_closed', 'task_deleted', 'honeypot_detected', 'task_timeout',
+        'task_completed', 'task_stopped_by_user', 'task_scheduled_pause', 'supervisor_shutdown'
+    )
+);
