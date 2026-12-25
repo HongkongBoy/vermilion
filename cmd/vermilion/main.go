@@ -14,6 +14,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -26,6 +27,7 @@ import (
 	"vermilion/agent"
 	"vermilion/config"
 	"vermilion/selfupdate"
+	"vermilion/runner"
 	"vermilion/sandbox"
 	"vermilion/server"
 	"vermilion/transporttls"
@@ -211,6 +213,12 @@ runnerMode                     = flag.Bool("runner", false, "run the isolated Wo
 	}
 
 
+	policyToken, err := readOptionalSandboxSecret(*sandboxEgressPolicyTokenFile, "Sandbox egress 策略令牌")
+	if err != nil {
+		log.Printf("[sandbox-egress] 控制面配置失败: %v", err)
+		return 1
+	}
+
 	// hand the build version to the server package so GET /api/health can report it
 	// to the frontend top bar.
 	server.BuildVersion = version
@@ -265,10 +273,66 @@ runnerMode                     = flag.Bool("runner", false, "run the isolated Wo
 		skillDir = abs
 	}
 	log.Printf("[config] skill 目录: %s", skillDir)
-	srv := server.New(ctx, mgr, skillDir, *dataDir, config.BaseDir())
+	var serverOptions server.ServerOptions
+	serverOptions.SandboxEgressPolicyToken = policyToken
+	if strings.TrimSpace(*runnerURL) != "" {
+		publicPath := strings.TrimSpace(*runnerPublicOut)
+		if publicPath == "" {
+			log.Printf("[runner] 未配置 -runner-public-key-out，拒绝启用远程 Runner")
+			return 1
+		}
+		signer, signErr := runner.LoadOrCreateSigner(filepath.Join(*dataDir, "runner", "command.ed25519"), publicPath)
+		if signErr != nil {
+			log.Printf("[runner] 初始化能力签名器失败: %v", signErr)
+			return 1
+		}
+		runnerTLS, tlsErr := (transporttls.ClientFiles{CAFile: *runnerTLSCA, CertFile: *runnerTLSCert, KeyFile: *runnerTLSKey, ServerName: *runnerTLSServerName}).Config()
+		if tlsErr != nil {
+			log.Printf("[runner] TLS 配置失败: %v", tlsErr)
+			return 1
+		}
+		client, clientErr := runner.NewClientWithTLS(*runnerURL, signer, runnerTLS)
+		if clientErr != nil {
+			log.Printf("[runner] 远程 Runner 配置无效: %v", clientErr)
+			return 1
+		}
+		remote, remoteErr := agent.NewRemoteWorkerCommandRunner(client)
+		if remoteErr != nil {
+			log.Printf("[runner] 初始化远程 Worker Runner 失败: %v", remoteErr)
+			return 1
+		}
+		serverOptions.WorkerCommandRunner = remote
+		log.Printf("[runner] 已配置专用 Worker Runner: %s", *runnerURL)
+	}
+	srv := server.NewWithOptions(ctx, mgr, skillDir, *dataDir, config.BaseDir(), serverOptions)
+	handler := srv.Handler()
+	var sandboxPolicySrv *http.Server
+	var sandboxPolicyListener net.Listener
+	if strings.TrimSpace(*sandboxEgressPolicyAddr) != "" {
+		if strings.TrimSpace(policyToken) == "" {
+			log.Printf("[sandbox-egress] 策略 mTLS 监听器需要配置策略令牌文件")
+			srv.Close()
+			return 1
+		}
+		policyTLS, policyTLSErr := (transporttls.ServerFiles{
+			CertFile: *sandboxEgressPolicyTLSCert, KeyFile: *sandboxEgressPolicyTLSKey, ClientCAFile: *sandboxEgressPolicyTLSClientCA,
+		}).Config()
+		if policyTLSErr != nil {
+			log.Printf("[sandbox-egress] 策略 mTLS 配置失败: %v", policyTLSErr)
+			srv.Close()
+			return 1
+		}
+		var policyListenErr error
+		sandboxPolicySrv, sandboxPolicyListener, policyListenErr = newSandboxEgressPolicyServer(*sandboxEgressPolicyAddr, handler, policyTLS)
+		if policyListenErr != nil {
+			log.Printf("[sandbox-egress] 策略 mTLS 监听失败: %v", policyListenErr)
+			srv.Close()
+			return 1
+		}
+	}
 	httpSrv := &http.Server{
 		Addr:              *addr,
-		Handler:           srv.Handler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -278,6 +342,15 @@ runnerMode                     = flag.Bool("runner", false, "run the isolated Wo
 			log.Fatalf("serve: %v", err)
 		}
 	}()
+
+	if sandboxPolicySrv != nil {
+		go func() {
+			log.Printf("[sandbox-egress] 策略 mTLS 监听于 %s", *sandboxEgressPolicyAddr)
+			if err := sandboxPolicySrv.Serve(sandboxPolicyListener); err != nil && err != http.ErrServerClosed {
+				log.Printf("[sandbox-egress] policy serve: %v", err)
+			}
+		}()
+	}
 
 	// Two ways out: a signal (normal stop → exit 0, the start script stops looping)
 	// or a staged update / rollback (→ exit 75, the script relaunches us and the
@@ -294,6 +367,9 @@ runnerMode                     = flag.Bool("runner", false, "run the isolated Wo
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = httpSrv.Shutdown(shutdownCtx)
+	if sandboxPolicySrv != nil {
+		_ = sandboxPolicySrv.Shutdown(shutdownCtx)
+	}
 	return code
 }
 
