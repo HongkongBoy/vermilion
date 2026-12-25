@@ -640,10 +640,14 @@ export const tasksApi = {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
   // 独立 Burp 数据包导出：把已绑定的流量快照按复现顺序打包成 zip 下载。
-  exportFindingBurp: async (id: string, contextTask?: string) => {
+  exportFindingBurp: async (id: string, contextTask?: string, bindingIds?: string[]) => {
     const token = getToken();
+    const params = new URLSearchParams();
+    if (contextTask) params.set("context_task", contextTask);
+    if (bindingIds && bindingIds.length > 0) params.set("bindings", bindingIds.join(","));
+    const qs = params.toString();
     const response = await fetch(
-      `/api/exploration/findings/${id}/burp${contextTask ? `?context_task=${encodeURIComponent(contextTask)}` : ""}`,
+      `/api/exploration/findings/${id}/burp${qs ? `?${qs}` : ""}`,
       { headers: token ? { Authorization: `Bearer ${token}` } : {} },
     );
     if (!response.ok) {
@@ -654,7 +658,8 @@ export const tasksApi = {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `finding-${id}-burp.zip`;
+    a.download =
+      bindingIds && bindingIds.length > 0 ? `finding-${id}-burp-sel${bindingIds.length}.zip` : `finding-${id}-burp.zip`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   },

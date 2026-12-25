@@ -43,6 +43,29 @@ func (s *Server) exportFindingBurp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	totalBindings := len(tf.Bindings)
+	if raw := strings.TrimSpace(r.URL.Query().Get("bindings")); raw != "" {
+		want := make(map[int64]bool)
+		for _, part := range strings.Split(raw, ",") {
+			if p := strings.TrimSpace(part); p != "" {
+				if id, err := strconv.ParseInt(p, 10, 64); err == nil && id > 0 {
+					want[id] = true
+				}
+			}
+		}
+		filtered := make([]db.FindingTrafficBinding, 0, len(want))
+		for _, b := range tf.Bindings {
+			if want[b.ID] {
+				filtered = append(filtered, b)
+			}
+		}
+		if len(filtered) == 0 {
+			writeErr(w, 400, "选中的流量证据不存在或已被解绑")
+			return
+		}
+		tf.Bindings = filtered
+	}
+
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 
@@ -61,6 +84,9 @@ func (s *Server) exportFindingBurp(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(&idx, "- 所属任务: %s (#%d)\n", f.TaskName, derefInt64(f.TaskID))
 	}
 	fmt.Fprintf(&idx, "- 导出时间: %s\n", time.Now().Format("2006-01-02 15:04:05"))
+	if len(tf.Bindings) != totalBindings {
+		fmt.Fprintf(&idx, "- 流量证据: 仅选中的 %d 条（共绑定 %d 条）\n", len(tf.Bindings), totalBindings)
+	}
 	idx.WriteString("\n## 使用说明\n\n")
 	idx.WriteString("1. 把 `NN-<role>-request.http` 的内容复制到 Burp Suite Repeater（或 Save request）重放；Host 头是捕获时的值。\n")
 	idx.WriteString("2. 对应的 `NN-<role>-response.http` 是捕获时的响应快照（重放后的响应可能不同），用于对照证据。\n")

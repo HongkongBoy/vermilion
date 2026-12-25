@@ -14,6 +14,7 @@ import { TrafficEvidenceViewer } from "@/components/traffic-evidence-viewer";
 import { TrafficPickerDialog } from "@/components/traffic-picker-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -54,11 +55,16 @@ export function FindingTrafficPanel({
   const [error, setError] = React.useState("");
   const [adding, setAdding] = React.useState(false);
   const [preview, setPreview] = React.useState<string | null>(null);
+  const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [editing, setEditing] = React.useState<FindingTrafficBinding | null>(null);
   const [role, setRole] = React.useState<TrafficEvidenceRole>("supporting");
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [reload, setReload] = React.useState(0);
+  React.useEffect(() => {
+    setSelected(new Set());
+  }, [findingId]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: retry token intentionally refreshes this request.
   React.useEffect(() => {
     let active = true;
@@ -99,6 +105,19 @@ export function FindingTrafficPanel({
     void mutate(() => api.orderFindingTraffic(findingId, ids, data.version, contextTask));
   }
 
+  function toggleSelected(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  const chosenIds = data ? data.bindings.filter((b) => selected.has(b.id)).map((b) => b.id) : [];
+  const allSelected = data != null && data.bindings.length > 0 && chosenIds.length === data.bindings.length;
+  const someSelected = chosenIds.length > 0 && !allSelected;
+
   return (
     <>
       <Card>
@@ -107,17 +126,29 @@ export function FindingTrafficPanel({
             <CardTitle>关联流量 {data ? `(${data.bindings.length})` : ""}</CardTitle>
             <div className="flex flex-wrap items-center gap-2">
               {data && data.bindings.length > 0 ? (
+                <label className="text-muted-foreground flex items-center gap-1.5 text-xs">
+                  <Checkbox
+                    checked={allSelected ? true : someSelected ? "indeterminate" : false}
+                    onCheckedChange={(checked) =>
+                      setSelected(checked === true ? new Set(data.bindings.map((b) => b.id)) : new Set())
+                    }
+                    aria-label="全选关联流量"
+                  />
+                  全选
+                </label>
+              ) : null}
+              {data && data.bindings.length > 0 ? (
                 <Button
                   variant="outline"
                   size="sm"
-                  title="按复现顺序导出已绑定流量的 Burp Repeater 可重放请求包（zip）"
+                  title="按复现顺序导出已绑定流量的 Burp Repeater 可重放请求包（zip）；勾选后只导出所选"
                   onClick={() =>
                     void api
-                      .exportFindingBurp(findingId, contextTask)
+                      .exportFindingBurp(findingId, contextTask, chosenIds.length > 0 ? chosenIds : undefined)
                       .catch((e: Error) => toast.error(e.message))
                   }
                 >
-                  下载 Burp 包
+                  {chosenIds.length > 0 ? `下载 Burp 包（选中 ${chosenIds.length}）` : "下载 Burp 包"}
                 </Button>
               ) : null}
               {!readOnly ? (
@@ -156,6 +187,11 @@ export function FindingTrafficPanel({
             data.bindings.map((b, index) => (
               <div key={b.id} className="flex min-w-0 flex-col gap-2 rounded-md border p-3">
                 <div className="flex flex-wrap items-center gap-2">
+                  <Checkbox
+                    checked={selected.has(b.id)}
+                    onCheckedChange={() => toggleSelected(b.id)}
+                    aria-label={`选择证据 ${b.id}`}
+                  />
                   <Badge variant="outline">
                     {index + 1}. {ROLES[b.role]}
                   </Badge>

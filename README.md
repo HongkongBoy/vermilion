@@ -478,6 +478,7 @@ OpenSandbox 需要部署注入或 UI 显式配置。裸二进制或无部署注�
 - `NN-<role>-request.http`：可粘贴进 Burp Suite Repeater 的原始 HTTP/1.1 请求（Host 头保留，HTTP/2 请求行改写成 HTTP/1.1）
 - `NN-<role>-response.http`：捕获时的响应快照
 - 顺序 = 漏洞详情页「关联流量」的复现顺序；只读继承证据也可以导出
+- **导出子集**：每条关联流量前有复选框（卡片头部有「全选」）；勾选后按钮变为「下载 Burp 包（选中 N）」，只导出所选（`?bindings=绑定id1,id2`，按原复现顺序重新编号 01..），文件名 `finding-<id>-burp-sel<N>.zip`，`index.md` 注明「仅选中的 N 条（共绑定 M 条）」；未勾选时导出全部。
 
 ## 五、部署、升级与系统运维
 
