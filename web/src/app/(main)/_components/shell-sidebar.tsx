@@ -10,6 +10,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   Bug,
+  Flag,
   LayoutDashboard,
   MessageSquare,
   Network,
@@ -31,6 +32,7 @@ type DockEntry = {
 const DOCK: DockEntry[] = [
   { href: "/dashboard", label: "仪表盘", icon: LayoutDashboard, match: ["/dashboard"] },
   { href: "/chat", label: "对话", icon: MessageSquare, match: ["/chat"] },
+  { href: "/ctf", label: "CTF", icon: Flag, match: ["/ctf"] },
   { href: "/function/tasks", label: "任务", icon: Target, match: ["/function/tasks"] },
   { href: "/function/findings", label: "发现", icon: Bug, match: ["/function/findings"] },
   { href: "/function/traffic", label: "流量", icon: Activity, match: ["/function/traffic"] },
