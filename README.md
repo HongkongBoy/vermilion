@@ -8,7 +8,7 @@
 > **1.0.3 亮点**：发布包清理——不再携带任何个人配置/运行数据（minihunt 的 LLM 配置、会话记录、artifacts 等已移除）；对话页任务状态改为实时（运行中）并对齐；仪表盘左右卡片上下对齐。完整变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 > [!IMPORTANT]
-> **文档与源码差异（2026-12-25 核对）**：当前源码**没有** Sandbox/OpenSandbox（§3.2、§5.1.x）与「Worker 反蜜罐」（§3.1.4）的实现——这两部分是历史设计文档，当前部署不会生效，勿据此做安全假设。沙箱隔离与蜜罐识别与规避正在按 ARTEX-Pro 方案移植（Windows 兼容），完成后会更新本节。已实现：OWASP ZAP MCP 预置（Docker 容器 `vermilion-zap`，127.0.0.1:8282，Authorization 头直接是密钥（来自 `VERMILION_MCP_SECRET_ZAP_KEY`，**无 Bearer 前缀**，ZAP 的 MCP addon 是精确比较 Authorization 头））。
+> **文档与源码差异（2026-12-25 核对）**：当前源码**没有** Sandbox/OpenSandbox（§3.2、§5.1.x）与「Worker 反蜜罐」（§3.1.4）的实现——这两部分是历史设计文档，当前部署不会生效，勿据此做安全假设。沙箱隔离与蜜罐识别与规避正在按 ARTEX-Pro 方案移植（Windows 兼容），完成后会更新本节；移植评估与阻断点见 [docs/sandbox-port-assessment.md](docs/sandbox-port-assessment.md)。已实现：OWASP ZAP MCP 预置（Docker 容器 `vermilion-zap`，127.0.0.1:8282，Authorization 头直接是密钥（来自 `VERMILION_MCP_SECRET_ZAP_KEY`，**无 Bearer 前缀**，ZAP 的 MCP addon 是精确比较 Authorization 头））。
 
 ## 目录
 
