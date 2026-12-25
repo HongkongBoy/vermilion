@@ -532,7 +532,7 @@ description, goal, exploration_id, status, paused, queued, queued_at, COALESCE(q
 
 func scanTask(sc interface{ Scan(...any) error }) (*Task, error) {
 	var t Task
-	if err := sc.Scan(&t.ID, &t.Name, &t.CategoryID, &t.CategoryName, &t.CategoryNKey, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.FirstRunAt, &t.DeadlineAt, &t.PlannerPromptOverride, &t.WorkerPromptOverride, &t.WorkerCount, &t.ReviewAuto, &t.ReviewEnabled, &t.AssetMode); err != nil { // 【二开·P-TPL·D2】尾部追加两个 Scan 目标【二开·P-REVIEW·D2b】再追加 ReviewAuto【二开·P-REVIEW·D2c】再追加 ReviewEnabled【二开·P-REVIEW·D12】再追加 AssetMode
+	if err := sc.Scan(&t.ID, &t.WorkspaceKey, &t.Name, &t.CategoryID, &t.CategoryName, &t.CategoryNKey, &t.Description, &t.Goal, &t.ExplorationID, &t.Status, &t.Paused, &t.Queued, &t.QueuedAt, &t.QueueMode, &t.LLMProfileID, &t.ActiveLLMProfileID, &t.ParentRef, &t.PinnedAt, &t.CreatedAt, &t.CompletedAt, &t.TimeoutSeconds, &t.PlanHeartbeatSeconds, &t.CoverageEnabled, &t.FirstRunAt, &t.DeadlineAt, &t.PlannerPromptOverride, &t.WorkerPromptOverride, &t.WorkerCount, &t.ReviewAuto, &t.ReviewEnabled, &t.AssetMode); err != nil { // 【二开·P-TPL·D2】尾部追加两个 Scan 目标【二开·P-REVIEW·D2b】再追加 ReviewAuto【二开·P-REVIEW·D2c】再追加 ReviewEnabled【二开·P-REVIEW·D12】再追加 AssetMode
 		return nil, err
 	}
 	t.Pinned = t.PinnedAt != nil

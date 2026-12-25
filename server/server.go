@@ -1204,9 +1204,6 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/agents/{key}/prompt/preview", s.pgPreviewPrompt)
 	mux.HandleFunc("GET /api/agents/{key}/visibility", s.pgGetAgentVisibility)
 	mux.HandleFunc("PUT /api/agents/{key}/visibility", s.pgSetAgentVisibility)
-	mux.HandleFunc("GET /api/cyberspace-search/providers", s.listCyberspaceSearch)
-	mux.HandleFunc("PUT /api/cyberspace-search/providers/{provider}", s.saveCyberspaceSearch)
-	mux.HandleFunc("POST /api/cyberspace-search/test", s.testCyberspaceSearch)
 
 	// 内置工具目录（描述/参数默认值可改、按 agent 绑定；key 与 handler 在代码层）
 	mux.HandleFunc("GET /api/tools", s.pgListTools)

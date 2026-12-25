@@ -2203,14 +2203,6 @@ CREATE TABLE IF NOT EXISTS task_redteam_authorization_scopes (
 
 
 -- === ARTEX honeypot/sandbox schema additions ===
-CREATE TABLE IF NOT EXISTS finding_candidate_traffic (
-    candidate_id BIGINT NOT NULL REFERENCES finding_candidates(id) ON DELETE CASCADE,
-    snapshot_id TEXT NOT NULL REFERENCES traffic_evidence_snapshots(id),
-    position INTEGER NOT NULL CHECK (position>=0),
-    PRIMARY KEY(candidate_id,position),
-    UNIQUE(candidate_id,snapshot_id)
-);
-
 CREATE TABLE IF NOT EXISTS finding_candidates (
     id BIGSERIAL PRIMARY KEY,
     task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -2244,6 +2236,16 @@ CREATE TABLE IF NOT EXISTS finding_candidates (
           AND ((status='accepted' AND review_action='accept') OR (status='merged' AND review_action IN ('accept','merge'))))
     )
 );
+
+CREATE TABLE IF NOT EXISTS finding_candidate_traffic (
+    candidate_id BIGINT NOT NULL REFERENCES finding_candidates(id) ON DELETE CASCADE,
+    snapshot_id TEXT NOT NULL REFERENCES traffic_evidence_snapshots(id),
+    position INTEGER NOT NULL CHECK (position>=0),
+    PRIMARY KEY(candidate_id,position),
+    UNIQUE(candidate_id,snapshot_id)
+);
+
+
 
 CREATE TABLE IF NOT EXISTS task_run_window_audit (
     task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -2295,15 +2297,7 @@ CREATE INDEX IF NOT EXISTS idx_finding_candidates_identity ON finding_candidates
 
 
 -- === ARTEX missing ALTERs ===
-ALTER TABLE exploration_nodes ADD CONSTRAINT ck_node_state CHECK (
-            (kind='begin'   AND state IN ('open')) OR
-            (kind='intent'  AND state IN ('open','running','paused','done','blocked','exhausted','stopped','deleted')) OR
-            (kind='goal'    AND state IN ('open','met','abandoned')) OR
-            (kind='fact'    AND state IN ('confirmed','dismissed','origin')) OR
-            (kind='finding' AND state IN ('confirmed','dismissed')) OR
-            (kind='hint'    AND state IN ('active','consumed')) OR
-            (kind='digest'  AND state IN ('active','superseded'))
-        );
+
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS anti_honeypot_enabled BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS cyberspace_provider_ids TEXT[];
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS run_window JSONB;
