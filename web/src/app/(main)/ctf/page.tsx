@@ -23,7 +23,6 @@ type Json = Record<string, any>;
 const TABS = [
   { id: "overview", label: "概览" },
   { id: "projects", label: "项目" },
-  { id: "desk", label: "工作台" },
   { id: "sessions", label: "会话日志" },
   { id: "prompts", label: "Prompt 工厂" },
   { id: "settings", label: "设置" },
@@ -93,11 +92,8 @@ function Stat({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-type DeskTask = { code: string; projectId: string; name?: string };
-
 export default function CtfPage() {
   const [tab, setTab] = React.useState<TabId>("overview");
-  const [deskTask, setDeskTask] = React.useState<DeskTask | null>(null);
   const [engineOk, setEngineOk] = React.useState<boolean | null>(null);
   const [engineErr, setEngineErr] = React.useState("");
 
@@ -134,11 +130,6 @@ export default function CtfPage() {
     const u = new URL(window.location.href);
     u.searchParams.set("tab", t);
     window.history.replaceState(null, "", u.toString());
-  }
-
-  function openDesk(task: DeskTask) {
-    setDeskTask(task);
-    switchTab("desk");
   }
 
   return (
@@ -187,8 +178,7 @@ export default function CtfPage() {
       {engineOk === true ? (
         <>
           {tab === "overview" ? <OverviewTab /> : null}
-          {tab === "projects" ? <ProjectsTab onOpenDesk={openDesk} /> : null}
-          {tab === "desk" ? <DeskTab task={deskTask} setTask={setDeskTask} /> : null}
+          {tab === "projects" ? <ProjectsTab /> : null}
           {tab === "sessions" ? <SessionsTab /> : null}
           {tab === "prompts" ? <PromptsTab /> : null}
           {tab === "settings" ? <SettingsTab /> : null}
@@ -343,7 +333,7 @@ function OverviewTab() {
 
 /* ============================== 项目 ============================== */
 
-function ProjectsTab({ onOpenDesk }: { onOpenDesk: (t: DeskTask) => void }) {
+function ProjectsTab() {
   const [projects, setProjects] = React.useState<Json[] | null>(null);
   const [err, setErr] = React.useState("");
   const [busy, setBusy] = React.useState("");
@@ -544,10 +534,11 @@ function ProjectsTab({ onOpenDesk }: { onOpenDesk: (t: DeskTask) => void }) {
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    disabled={!code && !t.url}
-                                    onClick={() => onOpenDesk({ code: code || String(t.id), projectId: id, name: t.name })}
+                                    onClick={() => {
+                                      window.location.href = `/ctf/task/?project=${encodeURIComponent(id)}&code=${encodeURIComponent(code || String(t.id))}&name=${encodeURIComponent(String(t.name || ""))}`;
+                                    }}
                                   >
-                                    工作台
+                                    详情
                                   </Button>{" "}
                                   <Button
                                     size="sm"
@@ -591,10 +582,6 @@ function AddTaskForm({ projectId, onAdded }: { projectId: string; onAdded: () =>
   const [busy, setBusy] = React.useState(false);
 
   async function submit() {
-    if (!name.trim()) {
-      toast.error("请填写任务名称");
-      return;
-    }
     if (kind === "url" && !url.trim()) {
       toast.error("请填写目标 URL");
       return;
@@ -605,12 +592,42 @@ function AddTaskForm({ projectId, onAdded }: { projectId: string; onAdded: () =>
     }
     setBusy(true);
     try {
+      const autoName =
+        name.trim() ||
+        (kind === "url"
+          ? (() => {
+              try {
+                return new URL(url.trim()).host;
+              } catch {
+                return url.trim();
+              }
+            })()
+          : code.trim()) ||
+        "CTF 任务";
       const r = await ctf(`/projects/${projectId}/tasks`, {
         method: "POST",
-        body: JSON.stringify({ name: name.trim(), kind, url: url.trim(), code: code.trim(), workspace: workspace.trim() || "auto" }),
+        body: JSON.stringify({ name: autoName, kind, url: url.trim(), code: code.trim(), workspace: workspace.trim() || "auto" }),
       });
       if (r.ok === false) throw new Error(r.error || "创建失败");
+      const created = r.task || {};
       toast.success("任务已创建");
+      // 创建后立刻启动（用户不用再回项目点「开始跑题」）
+      try {
+        const runR = await ctf("/run", {
+          method: "POST",
+          body: JSON.stringify({
+            code: created.code || "",
+            url: created.url || url.trim(),
+            close_after: !(created.url || url.trim()),
+            workspace: created.workspace || workspace.trim() || "auto",
+            project_id: projectId,
+          }),
+        });
+        if (runR.ok === false) throw new Error(runR.error || "启动失败");
+        toast.success("已开始运行 — 点任务行的「详情」查看进度");
+      } catch (re) {
+        toast.error("任务已创建，但启动失败：" + errMsg(re));
+      }
       setName("");
       setUrl("");
       setCode("");
@@ -626,7 +643,7 @@ function AddTaskForm({ projectId, onAdded }: { projectId: string; onAdded: () =>
     <div className="bg-muted/30 flex flex-wrap items-end gap-2 rounded-md border p-3">
       <div className="grid gap-1">
         <Label className="text-xs">名称</Label>
-        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="登录入口" className="w-44" />
+        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="可留空（默认用主机名）" className="w-44" />
       </div>
       <div className="grid gap-1">
         <Label className="text-xs">类型</Label>
@@ -657,297 +674,6 @@ function AddTaskForm({ projectId, onAdded }: { projectId: string; onAdded: () =>
       <Button size="sm" disabled={busy} onClick={() => void submit()}>
         {busy ? "创建中…" : "添加任务"}
       </Button>
-    </div>
-  );
-}
-
-/* ============================== 工作台 ============================== */
-
-function DeskTab({ task, setTask }: { task: DeskTask | null; setTask: (t: DeskTask | null) => void }) {
-  const [graph, setGraph] = React.useState<Json | null>(null);
-  const [progress, setProgress] = React.useState<Json | null>(null);
-  const [selectedNode, setSelectedNode] = React.useState<string>("");
-  const [evidence, setEvidence] = React.useState<Json | null>(null);
-  const [err, setErr] = React.useState("");
-  const [busy, setBusy] = React.useState("");
-  const [flag, setFlag] = React.useState("");
-  const [auto, setAuto] = React.useState(true);
-
-  const load = React.useCallback(() => {
-    if (!task) return;
-    setErr("");
-    const q = `?project=${encodeURIComponent(task.projectId)}`;
-    Promise.all([ctf<Json>(`/graph/${encodeURIComponent(task.code)}${q}`), ctf<Json>(`/progress/${encodeURIComponent(task.code)}${q}`).catch(() => null)])
-      .then(([g, p]) => {
-        setGraph(g);
-        setProgress(p);
-      })
-      .catch((e) => setErr(errMsg(e)));
-  }, [task]);
-
-  React.useEffect(load, [load]);
-
-  React.useEffect(() => {
-    if (!auto || !task) return;
-    const timer = window.setInterval(load, 8000);
-    return () => window.clearInterval(timer);
-  }, [auto, task, load]);
-
-  async function openNode(id: string) {
-    setSelectedNode(id);
-    setEvidence(null);
-    if (!task) return;
-    try {
-      const rev = graph?.publication?.revision || "";
-      const rec = await ctf<Json>(
-        `/node-evidence/${encodeURIComponent(task.code)}?node=${encodeURIComponent(id)}&project=${encodeURIComponent(task.projectId)}&revision=${encodeURIComponent(rev)}`,
-      );
-      setEvidence(rec);
-    } catch (e) {
-      toast.error(errMsg(e));
-    }
-  }
-
-  async function post(path: string, body: any) {
-    setBusy(path);
-    try {
-      const r = await ctf<Json>(path, { method: "POST", body: JSON.stringify(body) });
-      if (r.ok === false) throw new Error(r.error || "操作失败");
-      toast.success(r.recap?.status ? `已提交（复盘 ${r.recap.status}）` : "已提交");
-      load();
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setBusy("");
-    }
-  }
-
-  if (!task) {
-    return (
-      <Card>
-        <CardContent className="text-muted-foreground p-6 text-sm">
-          还没有选择任务。请到「项目」tab → 打开项目的任务列表 → 点「工作台」。
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const nodes: Json[] = graph?.view?.nodes || graph?.nodes || [];
-  const edges: Json[] = graph?.view?.edges || graph?.edges || [];
-  const pub = graph?.publication;
-  const W = Math.max(
-    800,
-    num(graph?.width),
-    ...nodes.map((n) => num(n.x) + num(n.width) + 40),
-  );
-  const H = Math.max(
-    420,
-    num(graph?.height),
-    ...nodes.map((n) => num(n.y) + num(n.height) + 40),
-  );
-  const byId = new Map<string, Json>();
-  for (const n of nodes) byId.set(String(n.id), n);
-
-  const errMsg2 = graph?.error;
-
-  return (
-    <div className="flex flex-col gap-4">
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base">
-                {task.name || task.code} <span className="text-muted-foreground text-xs">#{task.code}</span>
-              </CardTitle>
-              <CardDescription>
-                {pub ? `job ${pub.jobId} · ${pub.phase} · rev ${pub.revision}` : "尚无观察者发布"}
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="text-muted-foreground flex items-center gap-1 text-xs">
-                <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> 自动刷新
-              </label>
-              <Button size="sm" variant="outline" onClick={load}>
-                <RefreshCwIcon className="size-4" /> 刷新
-              </Button>
-              <Button
-                size="sm"
-                disabled={busy !== ""}
-                onClick={() =>
-                  post("/run", {
-                    code: task.code,
-                    url: "",
-                    close_after: true,
-                    workspace: "auto",
-                    project_id: task.projectId,
-                  })
-                }
-              >
-                <PlayIcon className="size-3.5" /> 运行
-              </Button>
-              <Button size="sm" variant="outline" disabled={busy !== ""} onClick={() => post("/stop", { code: task.code, project_id: task.projectId })}>
-                <SquareIcon className="size-3.5" /> 停止
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-2">
-          <Input value={flag} onChange={(e) => setFlag(e.target.value)} placeholder="flag{...}" className="w-72" />
-          <Button
-            size="sm"
-            disabled={busy !== "" || !flag.trim()}
-            onClick={async () => {
-              await post("/flags", { code: task.code, flag: flag.trim(), project_id: task.projectId });
-              setFlag("");
-            }}
-          >
-            提交 Flag
-          </Button>
-          <span className="text-muted-foreground text-xs">提交后平台/校验器会判定；观察者据结果生成复盘。</span>
-        </CardContent>
-      </Card>
-
-      {err || errMsg2 ? <ErrorBox message={err || String(errMsg2)} onRetry={load} /> : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">探索图</CardTitle>
-          <CardDescription>点击节点查看证据；观察者每轮更新（{nodes.length} 节点 / {edges.length} 条边）</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {nodes.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              还没有探索图。任务尚未运行，或观察者还没发布第一版。
-            </p>
-          ) : (
-            <div className="max-h-[560px] overflow-auto rounded-md border">
-              <div style={{ position: "relative", width: W, height: H }}>
-                <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }}>
-                  {edges.map((e, i) => {
-                    const a = byId.get(String(e.from));
-                    const b = byId.get(String(e.to));
-                    if (!a || !b) return null;
-                    const ax = num(a.x) + num(a.width) / 2;
-                    const ay = num(a.y) + num(a.height) / 2;
-                    const bx = num(b.x) + num(b.width) / 2;
-                    const by = num(b.y) + num(b.height) / 2;
-                    return (
-                      <line
-                        key={i}
-                        x1={ax}
-                        y1={ay}
-                        x2={bx}
-                        y2={by}
-                        stroke="currentColor"
-                        strokeOpacity={0.25}
-                        strokeDasharray={e.dashes ? "4 4" : undefined}
-                      />
-                    );
-                  })}
-                </svg>
-                {nodes.map((n) => {
-                  const id = String(n.id);
-                  const active = selectedNode === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => void openNode(id)}
-                      className={
-                        "absolute overflow-hidden rounded-md border p-1 text-left text-[11px] leading-tight " +
-                        (active ? "ring-primary ring-2 " : "") +
-                        (n.status === "confirmed" || n.status === "proven"
-                          ? "border-emerald-500/60 bg-emerald-500/10"
-                          : n.status === "miss" || n.status === "tried-miss"
-                            ? "border-muted-foreground/40 bg-muted"
-                            : "bg-card")
-                      }
-                      style={{
-                        left: num(n.x),
-                        top: num(n.y),
-                        width: Math.max(80, num(n.width) || 140),
-                        height: Math.max(28, num(n.height) || 44),
-                      }}
-                      title={`${n.label || ""}\n${n.status || ""}`}
-                    >
-                      <div className="h-full overflow-hidden">
-                        <span className="font-medium">{n.label || n.summary?.conclusion || id}</span>
-                        {n.status ? <span className="text-muted-foreground"> · {n.status}</span> : null}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {selectedNode ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">节点证据 · {selectedNode}</CardTitle>
-            <CardDescription>观察者对这一个节点的认识与引用</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 text-sm">
-            {(() => {
-              const n = nodes.find((x) => String(x.id) === selectedNode);
-              if (!n) return null;
-              const s = n.summary || {};
-              const steps: Json[] = n.steps || [];
-              return (
-                <>
-                  {s.conclusion ? <div><b>结论：</b>{s.conclusion}</div> : null}
-                  {s.basis ? <div className="text-muted-foreground"><b>依据：</b>{s.basis}</div> : null}
-                  {s.uncertainty ? <div className="text-muted-foreground"><b>不确定：</b>{s.uncertainty}</div> : null}
-                  {steps.length > 0 ? (
-                    <ol className="list-decimal space-y-1 pl-5">
-                      {steps.map((st, i) => (
-                        <li key={i}>
-                          <span className="font-medium">{st.action}</span> → {st.result}
-                          {st.assessment ? <span className="text-muted-foreground">（{st.assessment}）</span> : null}
-                        </li>
-                      ))}
-                    </ol>
-                  ) : null}
-                </>
-              );
-            })()}
-            {evidence ? (
-              <div className="flex flex-col gap-2">
-                <div className="text-muted-foreground text-xs">
-                  证据 { (evidence.items || []).length } 条{evidence.error ? ` · ${evidence.error}` : ""}
-                </div>
-                {(evidence.items || []).map((ev: Json, i: number) => (
-                  <div key={i} className="bg-muted/40 rounded border p-2">
-                    <div className="text-muted-foreground mb-1 text-xs">
-                      {ev.kind} · {ev.ref}
-                    </div>
-                    <pre className="max-h-60 overflow-auto text-xs whitespace-pre-wrap break-all">{ev.text}</pre>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-muted-foreground text-xs">加载证据…</div>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {progress ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">进度 / 验收</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <pre className="bg-muted/40 max-h-72 overflow-auto rounded p-2 text-xs">
-              {JSON.stringify(progress, null, 2)}
-            </pre>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {!graph && !err ? <div className="text-muted-foreground text-sm">加载中…</div> : null}
     </div>
   );
 }
