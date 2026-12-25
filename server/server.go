@@ -236,6 +236,7 @@ func NewWithOptions(ctx context.Context, m *Manager, skillDir string, dataDir st
 		taskAgents: map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1)}
 	s.workerCommandRunner = options.WorkerCommandRunner
 	s.sandboxEgressPolicyToken = strings.TrimSpace(options.SandboxEgressPolicyToken)
+	s.jwtKeyPath = filepath.Join(keyDir, jwtKeyFilename)
 	s.llmHealth = newLLMHealthRegistry(m.pg, s.goBackground)
 	// 【二开·P-EXEC·S1】engine.providerFn：执行器 agent 的 LLM 装配回调（走 providerForProfile 缓存链）
 	// 非零 id 先调用 providerForProfile 且 ok 才返回；id=0 或构建失败回退全局 Provider。
