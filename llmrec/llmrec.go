@@ -223,7 +223,6 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 	ctx, rec := r.recordPrep(ctx, req)
 	recordBodies, start, session := rec.recordBodies, rec.start, rec.session
 	taskID, worker, expID := rec.taskID, rec.worker, rec.expID
-	reqBody, capt := rec.reqBody, rec.capt
 
 	return func(yield func(llm.StreamEvent, error) bool) {
 		request := req
@@ -320,7 +319,18 @@ func (r *Recorder) Complete(ctx context.Context, req llm.CompletionRequest) (llm
 	ctx, rec := r.recordPrep(ctx, req)
 	recordBodies, start, session := rec.recordBodies, rec.start, rec.session
 	taskID, worker, expID := rec.taskID, rec.worker, rec.expID
-	reqBody, capt := rec.reqBody, rec.capt
+
+	reservationID, release, err := r.admitTask(ctx, &req)
+	if err != nil {
+		return llm.Message{}, "", llm.Usage{}, err
+	}
+	defer release()
+	reqBody := ""
+	var capt *Capture
+	if recordBodies {
+		reqBody = r.serializeRequest(req)
+		ctx, capt = NewCapture(ctx)
+	}
 
 	msg, stopReason, usage, err := r.inner.Complete(ctx, req)
 	status := "ok"

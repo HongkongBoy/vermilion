@@ -42,6 +42,10 @@ type DBFinding struct {
 	AssetIDs        []int64
 	Status          string
 	Report          string // 详细报告(Markdown);仅 GetFinding 填充,列表查询不带
+	EvidenceCheckStatus string
+	EvidenceCheckNote   string
+	Counterevidence     string
+
 	CreatedAt       time.Time
 	TaskDescription string // populated via LEFT JOIN on tasks
 	TaskName        string // populated via LEFT JOIN on tasks

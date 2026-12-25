@@ -310,3 +310,18 @@ func uniq(in []string) []string {
 	}
 	return out
 }
+
+
+func isBlank(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return true
+	case string:
+		return x == ""
+	case float64:
+		return x == 0
+	case int:
+		return x == 0
+	}
+	return false
+}

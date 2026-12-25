@@ -840,3 +840,22 @@ func (i *Interceptor) Decide(pendingID int64, allowed bool) error {
 	i.pending.resolve(pendingID, allowed)
 	return nil
 }
+
+
+func (i *Interceptor) resolvePending(id int64, status, action, reason string) (bool, error) {
+	resolved, err := i.db.ResolveIntercept(id, status, action, reason)
+	if err != nil {
+		log.Printf("[intercept] 审批状态写入失败 (pending_id=%d, action=%q): %v", id, action, err)
+	}
+	return resolved, err
+}
+
+func (i *Interceptor) completePending(id int64, audit *db.InterceptAudit, status, output string, truncated bool) {
+	var runID, toolUseID string
+	if audit != nil {
+		runID, toolUseID = audit.RunID, audit.ToolUseID
+	}
+	if err := i.db.CompleteIntercept(id, runID, toolUseID, status, output, truncated); err != nil {
+		log.Printf("[intercept] 执行结果写入失败 (pending_id=%d, tool_use_id=%q): %v", id, toolUseID, err)
+	}
+}

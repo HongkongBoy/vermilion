@@ -2300,3 +2300,16 @@ func limitCyberspaceSubdomains(domains []string) []string {
 	}
 	return domains
 }
+
+
+type cyberspaceDNSResolver interface {
+	LookupCNAME(context.Context, string) (string, error)
+	LookupIPAddr(context.Context, string) ([]net.IPAddr, error)
+}
+
+func (c *cyberspaceSearch) dnsResolver() cyberspaceDNSResolver {
+	if c != nil && c.resolver != nil {
+		return c.resolver
+	}
+	return net.DefaultResolver
+}

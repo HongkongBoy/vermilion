@@ -2700,3 +2700,8 @@ func (s *Server) plannerTemplateList() string {
 }
 
 // 【二开·P-ORCH·S8】止
+
+
+func tokenLimitMillionsParam() map[string]any {
+	return map[string]any{"type": "number", "minimum": 0, "description": "可选的本任务 Token 上限，单位 M。1 M 等于 1000000 个 Token，可填小数，省略或 0 表示不限。达到上限后自动暂停。"}
+}

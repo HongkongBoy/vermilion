@@ -591,3 +591,64 @@ func (s *Server) reviewCyberspaceCandidateResults(w http.ResponseWriter, r *http
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"reviewed": len(reviews)})
 }
+
+
+func (s *Server) planCyberspaceCandidateApprovalIntents(ctx context.Context, task *Task, registered []db.RegisteredTaskDomain, reviews map[string]cyberspaceCandidateReviewInput) ([]db.TaskCyberspaceCandidateIntent, error) {
+	if task == nil || task.Store == nil || s.cyberspace == nil || s.cyberspace.db == nil {
+		return nil, fmt.Errorf("任务测试上下文不可用")
+	}
+	planned := make([]db.TaskCyberspaceCandidateIntent, 0, len(registered))
+	for _, asset := range registered {
+		existingServices, intentExists, err := s.existingCyberspaceIntentServices(ctx, task.Store.ID(), asset.AssetID, asset.Domain)
+		if err != nil {
+			return nil, err
+		}
+		review, ok := reviews[asset.Domain]
+		if !ok || strings.TrimSpace(review.CandidateID) == "" {
+			return nil, fmt.Errorf("候选 %s 缺少审批上下文", asset.Domain)
+		}
+		candidateDomain := strings.TrimSpace(review.CandidateDomain)
+		if candidateDomain == "" {
+			candidateDomain = asset.Domain
+		}
+		servicesToSchedule := make([]db.TaskCyberspaceServiceHint, 0, len(review.Services))
+		if len(review.Services) == 0 && intentExists {
+			for _, service := range []db.TaskCyberspaceServiceHint{
+				{Source: "task_human_approval", Host: asset.Domain, Port: "80", Protocol: "http"},
+				{Source: "task_human_approval", Host: asset.Domain, Port: "443", Protocol: "https"},
+			} {
+				if _, exists := existingServices[cyberspaceCandidateServiceKey(service, asset.Domain)]; !exists {
+					servicesToSchedule = append(servicesToSchedule, service)
+				}
+			}
+		} else {
+			for _, service := range review.Services {
+				key := cyberspaceCandidateServiceKey(service, asset.Domain)
+				if _, exists := existingServices[key]; !exists {
+					servicesToSchedule = append(servicesToSchedule, service)
+				}
+			}
+		}
+		if intentExists && len(servicesToSchedule) == 0 {
+			continue
+		}
+		if len(review.Services) > 0 || intentExists {
+			review.Services = servicesToSchedule
+		}
+		if review.ExecutionMode == "" {
+			review.ExecutionMode = db.TaskCyberspaceExecutionFullAsset
+		}
+		summary := fmt.Sprintf("对网络空间候选资产 %s 执行安全测试（优先级：%s）", asset.Domain, review.Priority)
+		if review.ExecutionMode == db.TaskCyberspaceExecutionApprovedServices {
+			summary += "；仅测试人工确认的具体服务，不扩展到同主机其他端口或服务"
+		} else {
+			summary += "；按任务授权范围执行完整测试，被动服务记录仅作优先级线索"
+		}
+		planned = append(planned, db.TaskCyberspaceCandidateIntent{
+			AssetID: asset.AssetID, CandidateID: review.CandidateID, CandidateDomain: candidateDomain,
+			ScopeHost: asset.Domain, Summary: summary, Priority: review.Priority, Assessment: review.Assessment,
+			ExecutionMode: review.ExecutionMode, ServiceHints: review.Services,
+		})
+	}
+	return planned, nil
+}

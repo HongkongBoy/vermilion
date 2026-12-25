@@ -1167,3 +1167,131 @@ func firstLine(s string, max int) string {
 	}
 	return s
 }
+
+
+func (s *Server) reportRecoveryRun(recovery *db.FindingReportRecovery, trigger *db.AgentTrigger) triggeredRun {
+	result := fmt.Sprintf("finding recorded: %d\n{\"finding_id\":\"%d\",\"finding_node_id\":\"%d\"}",
+		recovery.NodeID, recovery.FindingID, recovery.NodeID)
+	message := trigger.ToolCallMessage +
+		"\n\n【报告恢复】以下漏洞记录已保存，但详细报告和交付报告尚未同时完成。请勿再次调用 report_finding；重新读取该任务的漏洞证据、执行过程和流量版本，再按报告流程一次保存两份报告。" +
+		"\n\n【恢复记录】\n工具: report_finding\n工具输出（根据已保存记录恢复）: " + result
+	return triggeredRun{
+		agentKey:  trigger.AgentKey,
+		title:     fmt.Sprintf("报告恢复 · task#%d · finding#%d", recovery.TaskID, recovery.FindingID),
+		message:   message,
+		taskID:    recovery.TaskID,
+		taskDesc:  recovery.TaskDescription,
+		taskGoal:  recovery.TaskGoal,
+		mergeable: false,
+		afterRun: func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			outcome, err := s.m.pg.FinishFindingReportRecovery(ctx, *recovery)
+			if err != nil {
+				log.Printf("[reporter] 完成报告恢复 task=%d finding=%d 失败: %v", recovery.TaskID, recovery.FindingID, err)
+				return
+			}
+			if outcome.Ignored || outcome.State != "failed" {
+				return
+			}
+			log.Printf("[reporter] 报告恢复已达重试上限 task=%d finding=%d", recovery.TaskID, recovery.FindingID)
+		},
+	}
+}
+
+func (s *Server) StartTriggeredDispatchRun(dispatch *db.TriggerDispatch) bool {
+	if dispatch == nil {
+		return false
+	}
+	return s.startTriggeredRun(triggeredRun{
+		agentKey: dispatch.AgentKey, title: dispatch.Title, message: dispatch.Message,
+		taskID: dispatch.TaskID, taskDesc: dispatch.TaskDesc, taskGoal: dispatch.TaskGoal,
+		mergeable: dispatch.Mergeable, dispatchIDs: []int64{dispatch.ID},
+	})
+}
+
+func (item triggeredRun) automaticReport() bool {
+	if item.taskID <= 0 {
+		return false
+	}
+	if strings.EqualFold(item.agentKey, "judge") {
+		return true
+	}
+	return strings.EqualFold(item.agentKey, "reporter") &&
+		(item.afterRun == nil || item.mergeable || len(item.dispatchIDs) != 0)
+}
+
+func (s *Server) reportPaused(taskID int64) bool {
+	key := strconv.FormatInt(taskID, 10)
+	task, ok := s.m.Task(key)
+	if !ok || s.engine == nil || s.engine.IsPaused(key) {
+		return true
+	}
+	state := task.lifecycleSnapshot()
+	return state.Paused || state.Queued || db.IsTaskStopState(state.Status)
+}
+
+func (s *Server) enqueueTrigger(item triggeredRun, manual *db.FindingReportRecovery) bool {
+	if s.m == nil || s.m.pg == nil || s.ctx == nil || s.ctx.Err() != nil {
+		return false
+	}
+	// Only a manual lease may enter the shared queue with a completion hook.
+	if (manual != nil) != (item.afterRun != nil) {
+		return false
+	}
+	agentKey := item.agentKey
+	var parent context.Context
+	if item.automaticReport() {
+		if s.reportPaused(item.taskID) {
+			return false
+		}
+		parent = s.engine.execContextFor(s.ctx, strconv.FormatInt(item.taskID, 10))
+	}
+	if s.chatAgentForAgent(agentKey, nil) == nil {
+		return false
+	}
+	cfg := s.readTriggerBehavior(agentKey) // DB read BEFORE the lock (never under queueMu)
+	s.queueMu.Lock()
+	defer s.queueMu.Unlock()
+	cfg.reportParents = s.triggerCfg[agentKey].reportParents
+	cfg.recovering = s.triggerCfg[agentKey].recovering
+	if manual != nil {
+		release := s.reserveReportLocked(&cfg, manual)
+		if release == nil {
+			return false
+		}
+		finish := item.afterRun
+		item.afterRun = func() {
+			defer release()
+			finish()
+		}
+	}
+	if parent != nil {
+		if reportExecutionCancelled(parent) || s.reportPaused(item.taskID) {
+			return false
+		}
+		if cfg.reportParents == nil {
+			cfg.reportParents = make(map[int64]context.Context)
+		}
+		if old := cfg.reportParents[item.taskID]; old != nil && reportExecutionCancelled(old) {
+			s.dropQueuedReportsLocked(agentKey, item.taskID)
+		}
+		cfg.reportParents[item.taskID] = parent
+	}
+	s.triggerCfg[agentKey] = cfg
+	s.triggerQ[agentKey] = append(s.triggerQ[agentKey], item)
+	return s.pumpLocked(agentKey)
+}
+
+func triggeredRunContext(ctx context.Context, item triggeredRun) context.Context {
+	if item.taskID > 0 {
+		ctx = llmrec.WithTaskID(ctx, strconv.FormatInt(item.taskID, 10))
+		// Keep task ownership visible to task-scoped tool checks after Chat
+		// preserves incoming RunInfo and adds only its session id.
+		ctx = agent.WithRunInfo(ctx, agent.RunInfo{TaskID: item.taskID})
+	}
+	if key := strings.TrimSpace(item.agentKey); key != "" {
+		ctx = llmrec.WithWorker(ctx, key)
+	}
+	return ctx
+}

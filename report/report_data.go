@@ -44,7 +44,7 @@ type ReportSevGroup struct {
 func Build(in Input) ReportData {
 	fs := make([]findingView, 0, len(in.Findings))
 	for _, n := range in.Findings {
-		fs = append(fs, parseFinding(n))
+		fs = append(fs, parseFinding(n, in.HoneypotWarningSignals))
 	}
 	sort.SliceStable(fs, func(i, j int) bool { return sevRank[fs[i].Severity] < sevRank[fs[j].Severity] })
 

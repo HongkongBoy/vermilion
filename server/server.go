@@ -5198,3 +5198,244 @@ func atoiDefault(s string, d int) int {
 	}
 	return d
 }
+
+
+var errAntiHoneypotRunnerUnavailable = errors.New("沙箱隔离与蜜罐捕获对抗 Runner 未就绪")
+
+var errAntiHoneypotDisabled = errors.New("系统未启用沙箱隔离与蜜罐捕获对抗，任务不能单独开启")
+
+type ServerOptions struct {
+	WorkerCommandRunner      agent.WorkerCommandRunner
+	SandboxEgressPolicyToken string
+}
+
+func (s *Server) antiHoneypotRunnerAvailable() bool {
+	return agent.IsDedicatedWorkerCommandRunner(s.workerCommandRunner)
+}
+
+func (s *Server) checkAntiHoneypotRunner(ctx context.Context) error {
+	if !s.antiHoneypotRunnerAvailable() {
+		return errors.New("专用 Worker Runner 未配置")
+	}
+	checker, ok := s.workerCommandRunner.(agent.DedicatedWorkerRunnerHealthChecker)
+	if !ok {
+		return errors.New("专用 Worker Runner 不支持健康校验")
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, antiHoneypotRunnerCheckTimeout)
+	defer cancel()
+	for {
+		attemptCtx, cancelAttempt := context.WithTimeout(checkCtx, antiHoneypotRunnerAttemptTimeout)
+		err := checker.CheckDedicatedRunner(attemptCtx)
+		cancelAttempt()
+		if err == nil {
+			return nil
+		}
+		if checkCtx.Err() == nil && !retryableAntiHoneypotRunnerError(err) {
+			return fmt.Errorf("专用 Worker Runner 未就绪: %w", err)
+		}
+		timer := time.NewTimer(antiHoneypotRunnerCheckRetryInterval)
+		select {
+		case <-checkCtx.Done():
+			timer.Stop()
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return fmt.Errorf("等待专用 Worker Runner 恢复时请求已结束: %w", ctxErr)
+			}
+			return fmt.Errorf("等待专用 Worker Runner 恢复超时: %w", err)
+		case <-timer.C:
+		}
+	}
+}
+
+func retryableAntiHoneypotRunnerError(err error) bool {
+	if errors.Is(err, agent.ErrDedicatedRunnerNotReady) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var dnsErr *net.DNSError
+	if errors.As(err, &dnsErr) {
+		return true
+	}
+	var opErr *net.OpError
+	return errors.As(err, &opErr)
+}
+
+func (s *Server) createTaskWithOptions(ctx context.Context, description, goal string, opts db.TaskCreateOptions) (*Task, error) {
+	s.antiHoneypotMu.Lock()
+	defer s.antiHoneypotMu.Unlock()
+	opts.RequirePortExtraction = true
+	return s.m.createTaskWithOptions(description, goal, opts, func() error {
+		if err := s.checkAntiHoneypotRunner(ctx); err != nil {
+			return fmt.Errorf("%w: %v", errAntiHoneypotRunnerUnavailable, err)
+		}
+		return nil
+	})
+}
+
+func (s *Server) setAntiHoneypotEnabled(ctx context.Context, enabled bool) error {
+	s.antiHoneypotMu.Lock()
+	defer s.antiHoneypotMu.Unlock()
+	if enabled {
+		if err := s.checkAntiHoneypotRunner(ctx); err != nil {
+			return err
+		}
+	}
+	return s.m.pg.SetBool(settingAntiHoneypotEnabled, enabled)
+}
+
+func validRunnerIntegritySignal(signal agent.RunnerIntegritySignal) bool {
+	if signal.TaskID <= 0 || signal.IntentID < 0 {
+		return false
+	}
+	switch signal.EventType {
+	case "runner_uid_invalid":
+		return signal.Detail == "classification=effective_uid_root"
+	case "runner_rootfs_invalid":
+		return signal.Detail == "classification=rootfs_state_unavailable" || signal.Detail == "classification=rootfs_writable"
+	case "runner_workspace_invalid":
+		return signal.Detail == "classification=workspace_unavailable" || signal.Detail == "classification=workspace_not_directory"
+	case "runner_workspace_symlink":
+		return signal.Detail == "classification=workspace_symlink"
+	default:
+		return false
+	}
+}
+
+func automaticCyberspaceAuthorizationScopes(description, goal string) ([]string, error) {
+	target := ""
+	if _, host, _, ok := parseTarget(description); ok {
+		target = host
+	} else if ip := net.ParseIP(strings.TrimSpace(description)); ip != nil {
+		target = ip.String()
+	} else if _, host, _, ok := parseTarget(goal); ok {
+		target = host
+	} else if ip := net.ParseIP(strings.TrimSpace(goal)); ip != nil {
+		target = ip.String()
+	}
+	if target == "" {
+		return nil, fmt.Errorf("红队专项需要在描述或目标中填写可识别的域名或 IP，才能自动固化授权快照")
+	}
+	if ip := net.ParseIP(target); ip != nil {
+		return []string{ip.String()}, nil
+	}
+	if domain := db.DomainKey(target); domain != "" {
+		return []string{domain}, nil
+	}
+	return nil, fmt.Errorf("红队专项起始目标无效，无法自动固化授权快照")
+}
+
+func (s *Server) honeypotAvoidanceMetrics() map[string]any {
+	payload := map[string]any{
+		"available":                 false,
+		"active_runners":            0,
+		"queued_tasks":              int64(0),
+		"oldest_queue_wait_seconds": 0,
+		"network_denied_count":      int64(0),
+		"circuit_breaker_count":     int64(0),
+		"cpu_percent_peak":          float64(0),
+		"memory_bytes_peak":         uint64(0),
+	}
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return payload
+	}
+	if queued, oldest, err := s.m.pg.SandboxQueueStats(); err == nil {
+		payload["queued_tasks"] = queued
+		if !oldest.IsZero() {
+			wait := int(time.Since(oldest).Seconds())
+			if wait > 0 {
+				payload["oldest_queue_wait_seconds"] = wait
+			}
+		}
+	}
+	if counts, err := s.m.pg.HoneypotAvoidanceEventCounts(); err == nil {
+		payload["network_denied_count"] = counts.NetworkDeniedCount
+		payload["circuit_breaker_count"] = counts.CircuitBreakerCount
+	}
+	if !agent.IsDedicatedWorkerCommandRunner(s.workerCommandRunner) {
+		return payload
+	}
+	metrics, fresh := s.latestSandboxMetrics()
+	if !fresh {
+		return payload
+	}
+	payload["available"] = true
+	payload["active_runners"] = metrics.ActiveRunners
+	payload["collected_at"] = metrics.CollectedAt
+	payload["tasks"] = metrics.Tasks
+	for _, task := range metrics.Tasks {
+		if task.CPUPercentPeak > payload["cpu_percent_peak"].(float64) {
+			payload["cpu_percent_peak"] = task.CPUPercentPeak
+		}
+		if task.MemoryBytesPeak > payload["memory_bytes_peak"].(uint64) {
+			payload["memory_bytes_peak"] = task.MemoryBytesPeak
+		}
+	}
+	return payload
+}
+
+const sandboxMetricsPollInterval = 15 * time.Second
+
+const sandboxMetricsCacheMaxAge = 45 * time.Second
+
+func (s *Server) latestSandboxMetrics() (runner.SandboxMetrics, bool) {
+	if s == nil {
+		return runner.SandboxMetrics{}, false
+	}
+	sample := s.taskRunners.Load()
+	if sample == nil {
+		return runner.SandboxMetrics{}, false
+	}
+	metrics := sample.overview()
+	if age := time.Since(metrics.CollectedAt); age < 0 || age > sandboxMetricsCacheMaxAge {
+		return runner.SandboxMetrics{}, false
+	}
+	return metrics, true
+}
+
+func (s *Server) collectSandboxMetricsLoop() {
+	s.collectSandboxMetrics()
+	ticker := time.NewTicker(sandboxMetricsPollInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case <-ticker.C:
+			s.collectSandboxMetrics()
+		}
+	}
+}
+
+func (s *Server) collectSandboxMetrics() {
+	if s == nil || s.m == nil || s.m.pg == nil {
+		return
+	}
+	provider, ok := s.workerCommandRunner.(agent.DedicatedWorkerRunnerMetrics)
+	if !ok {
+		return
+	}
+	base := s.ctx
+	if base == nil {
+		base = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(base, 5*time.Second)
+	defer cancel()
+	metrics, err := provider.SandboxMetrics(ctx)
+	if err != nil {
+		return
+	}
+	if !s.observeTaskRunners(metrics, time.Now()) {
+		return
+	}
+	s.checkStartupPauses(s.taskRunnerSnapshotAt(time.Now()))
+	inputs := make([]db.TaskSandboxMetricInput, 0, len(metrics.Tasks))
+	for _, metric := range metrics.Tasks {
+		inputs = append(inputs, db.TaskSandboxMetricInput{
+			TaskID: metric.TaskID, CreatedAt: metric.CreatedAt, CreationMillis: metric.CreationMillis,
+			RuntimeSeconds: metric.RuntimeSeconds, CPUPercentPeak: metric.CPUPercentPeak,
+			MemoryBytesPeak: metric.MemoryBytesPeak, DestroyedAt: metric.DestroyedAt,
+			DestructionCause: metric.DestructionCause, CollectedAt: metrics.CollectedAt,
+		})
+	}
+	if err := s.m.pg.UpsertTaskSandboxMetrics(inputs); err != nil {
+		log.Printf("[sandbox-metrics] 持久化隔离 Runner 指标失败: %v", err)
+	}
+}

@@ -2678,3 +2678,30 @@ func clip(s string, max int) string {
 	}
 	return s[:max] + fmt.Sprintf("\n... [截断，共 %d 字节；完整在流量文件树] ...", len(s))
 }
+
+
+func requestHost(request *mproxy.Request) string {
+	if request == nil {
+		return ""
+	}
+	if raw := request.Raw(); raw != nil {
+		return raw.Host
+	}
+	return ""
+}
+
+func displayRequestURL(requestURL *url.URL, host string) *url.URL {
+	if requestURL == nil {
+		return &url.URL{}
+	}
+	displayURL := *requestURL
+	if net.ParseIP(displayURL.Hostname()) == nil || strings.TrimSpace(host) == "" {
+		return &displayURL
+	}
+	host = strings.TrimSpace(host)
+	if parsed, err := url.Parse("//" + host); err != nil || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" {
+		return &displayURL
+	}
+	displayURL.Host = host
+	return &displayURL
+}

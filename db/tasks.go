@@ -65,6 +65,9 @@ type Task struct {
 	// list_untested_assets、态势里不注入 coverage 块(scope 字段仍保留)。company 关联
 	// (task_scope kind=company)与此开关无关，永不受影响。见 db/task_scope.go。
 	CoverageEnabled bool `json:"coverage_enabled"`
+	RunWindow           *TaskRunWindow `json:"run_window,omitempty"`
+	RunWindowRevision   int64          `json:"run_window_revision"`
+	AntiHoneypotEnabled bool           `json:"anti_honeypot_enabled"`
 	// 【二开·P-TPL·D2】起 —— tasks 两新列（planner 提示词快照 + 任务级 worker 池大小）
 	// PlannerPromptOverride 是 planner 提示词的任务级快照（建任务时由模板/手填灌入，之后与模板库脱钩；空=走全局/默认链）。
 	PlannerPromptOverride string `json:"planner_prompt_override,omitempty"`
@@ -321,11 +324,29 @@ VALUES ($1, 'fact', $2, 0, 'origin', 'system')`, expID, string(originPayload)); 
 		AssetMode:             opts.AssetMode,
 	}
 	if err := tx.QueryRow(`
-INSERT INTO tasks(name, category_id, description, goal, exploration_id, llm_profile_id, active_llm_profile_id, timeout_seconds, plan_heartbeat_seconds, coverage_enabled, planner_prompt_override, worker_prompt_override, worker_count, review_enabled, asset_mode, cyberspace_provider_ids)
-VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::text[])
-RETURNING id, status, paused, created_at`, opts.Name, opts.CategoryID, description, goal, expID, active, opts.TimeoutSeconds, opts.PlanHeartbeatSeconds, coverageEnabled, opts.PlannerPrompt, opts.WorkerPrompt, opts.WorkerCount, opts.ReviewEnabled, opts.AssetMode, opts.CyberspaceProviderIDs).Scan(&t.ID, &t.Status, &t.Paused, &t.CreatedAt); err != nil {
+INSERT INTO tasks(name, category_id, description, goal, exploration_id, llm_profile_id, active_llm_profile_id, timeout_seconds, plan_heartbeat_seconds, coverage_enabled, planner_prompt_override, worker_prompt_override, worker_count, review_enabled, asset_mode, cyberspace_provider_ids), token_limit, anti_honeypot_enabled, workspace_key, port_scope
+VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::text[],$16,$17,$18,$19::jsonb)
+RETURNING id, status, paused, created_at`, opts.Name, opts.CategoryID, description, goal, expID, active, opts.TimeoutSeconds, opts.PlanHeartbeatSeconds, coverageEnabled, opts.PlannerPrompt, opts.WorkerPrompt, opts.WorkerCount, opts.ReviewEnabled, opts.AssetMode, opts.CyberspaceProviderIDs, opts.TokenLimit, opts.AntiHoneypotEnabled, workspaceKey, portScope).Scan(&t.ID, &t.Status, &t.Paused, &t.CreatedAt); err != nil {
 		return nil, err
 	}
+
+	if window != nil {
+		data, err := json.Marshal(window)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(`UPDATE tasks SET run_window=$2::jsonb, run_window_revision=1 WHERE id=$1`, t.ID, string(data)); err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(`INSERT INTO task_run_window_audit(task_id,revision,actor,next_window) VALUES ($1,1,'ARTEX',$2::jsonb)`, t.ID, string(data)); err != nil {
+			return nil, err
+		}
+		t.RunWindowRevision = 1
+	}
+	t.RunWindow = window
+	t.WorkspaceKey = workspaceKey
+	t.TokenLimit = opts.TokenLimit
+	t.AntiHoneypotEnabled = opts.AntiHoneypotEnabled
 	if len(opts.DispatchAssetKeys) > 0 && categoryNKey != "内网渗透" {
 		return nil, fmt.Errorf("dispatch asset targets require the internal-pentest category")
 	}
@@ -912,3 +933,17 @@ GROUP BY t.id`)
 }
 
 // 【二开·P-INTENT·D3】止
+
+
+func (d *DB) RaisePausedTaskTokenLimit(ctx context.Context, taskID, expected, limit int64) (bool, error) {
+	result, err := d.ExecContext(ctx, `UPDATE tasks SET token_limit=$3,
+		token_pause_kind=CASE WHEN token_pause_kind='token_limit_reached' THEN '' ELSE token_pause_kind END
+		WHERE id=$1 AND deleted_at IS NULL AND paused=true AND token_limit=$2
+		  AND token_limit > 0 AND token_limit < $3
+		  AND status NOT IN ('done','failed','timeout','stopping','stopped')`, taskID, expected, limit)
+	if err != nil {
+		return false, err
+	}
+	n, err := result.RowsAffected()
+	return n == 1, err
+}

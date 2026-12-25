@@ -25,6 +25,7 @@ type Input struct {
 	AssetCounts map[string]int
 	Findings    []*db.Node
 	AssetMode   string // 场景（pentest/vuln_research/code_audit/binary_audit），决定报告标题与结构
+	HoneypotWarningSignals map[int64]string
 }
 
 // sceneTitles 把资产模式映射到报告标题。
@@ -90,7 +91,7 @@ var sevRank = map[string]int{"critical": 0, "high": 1, "medium": 2, "low": 3, "i
 func Markdown(in Input) string {
 	fs := make([]findingView, 0, len(in.Findings))
 	for _, n := range in.Findings {
-		fs = append(fs, parseFinding(n))
+		fs = append(fs, parseFinding(n, in.HoneypotWarningSignals))
 	}
 	sort.SliceStable(fs, func(i, j int) bool { return sevRank[fs[i].Severity] < sevRank[fs[j].Severity] })
 
@@ -284,4 +285,195 @@ func nz(s, d string) string {
 		return d
 	}
 	return s
+}
+
+type HoneypotCapture struct {
+	Label           string
+	RuleID          string
+	Reason          string
+	Host            string
+	Port            int
+	Paths           []HoneypotCapturePath
+	EventCount      int
+	FirstSeen       time.Time
+	LastSeen        time.Time
+	ActivityCount   int
+	WorkersAndTools []HoneypotCaptureWorker
+}
+
+type HoneypotCapturePath struct {
+	Path        string
+	Occurrences int
+}
+
+type HoneypotCaptureWorker struct {
+	Worker string
+	Tool   string
+	Calls  int
+}
+
+type HoneypotSignal struct {
+	RiskID                 int64
+	Label                  string
+	Endpoint               string
+	EndpointKey            string
+	Signal                 string
+	Source                 string
+	Confidence             string
+	Status                 string
+	ProbeStatus            string
+	ProbeAttempts          int
+	ProbeErrorClass        string
+	AssessmentState        string
+	Assessment             string
+	AssessmentFailureClass string
+	Reason                 string
+	UpdatedAt              time.Time
+	// 合并值只用于端点统计，展示时保留原始行以免拼接不同线索的采集和评估。
+	Records []HoneypotSignal
+}
+
+func honeypotAssessmentLabel(result string) string {
+	switch result {
+	case "inconclusive":
+		return "无结论"
+	case "needs_verification":
+		return "需要独立核验"
+	case "normal":
+		return "正常服务解释（不能证明服务为真实实现）"
+	case "suspected":
+		return "疑似蜜罐"
+	case "confirmed_honeypot":
+		return "已确认蜜罐"
+	default:
+		return ""
+	}
+}
+
+func honeypotProbeStatusLabel(status string) string {
+	switch status {
+	case "not_applicable":
+		return "不适用"
+	case "no_response":
+		return "未收到响应，原因未确定"
+	case "observed":
+		return "已收到服务响应"
+	case "failed":
+		return "采集失败，不能作为正常或蜜罐的判定依据"
+	case "pending":
+		return "等待核验"
+	case "running":
+		return "核验中"
+	default:
+		return "状态未知"
+	}
+}
+
+func writeHoneypotRecord(b *strings.Builder, signal HoneypotSignal) {
+	fmt.Fprintf(b, "- **特征**：%s\n", signal.Signal)
+	fmt.Fprintf(b, "- **来源 / 置信度 / 状态**：%s / %s / %s\n", nz(signal.Source, "未知"), nz(signal.Confidence, "未知"), nz(signal.Status, "未知"))
+	if signal.ProbeStatus != "" {
+		fmt.Fprintf(b, "- **核验采集**：%s", honeypotProbeStatusLabel(signal.ProbeStatus))
+		if signal.ProbeAttempts > 0 {
+			fmt.Fprintf(b, "（尝试 %d 次）", signal.ProbeAttempts)
+		}
+		if signal.ProbeErrorClass != "" {
+			fmt.Fprintf(b, "；错误类别：%s", signal.ProbeErrorClass)
+		}
+		b.WriteString("\n")
+	}
+	if signal.AssessmentState == "displayed" {
+		if label := honeypotAssessmentLabel(signal.Assessment); label != "" {
+			fmt.Fprintf(b, "- **模型评估**：%s\n", label)
+		}
+	}
+	if signal.AssessmentState == "failed" || signal.AssessmentFailureClass != "" {
+		b.WriteString("- **LLM 蜜罐评估**：存在失败记录")
+		if signal.AssessmentFailureClass != "" {
+			fmt.Fprintf(b, "；错误类别：%s", signal.AssessmentFailureClass)
+		}
+		b.WriteString("\n")
+	}
+	fmt.Fprintf(b, "- **判定依据**：%s\n", nz(signal.Reason, "尚无可用的正常行为解释"))
+	if !signal.UpdatedAt.IsZero() {
+		fmt.Fprintf(b, "- **线索时间**：%s\n", signal.UpdatedAt.Format("2006-01-02 15:04:05 -07:00"))
+	}
+}
+
+func writeHoneypotSections(b *strings.Builder, signals []HoneypotSignal, captures []HoneypotCapture) {
+	b.WriteString("## 蜜罐线索\n\n")
+	if len(signals) == 0 {
+		b.WriteString("_没有可用于统计的任务端点候选。_\n\n")
+	} else {
+		marked, normal, manuallyResolved, failed, assessmentFailed := 0, 0, 0, 0, 0
+		for _, signal := range signals {
+			switch signal.Label {
+			case "【蜜罐】", "【疑似蜜罐】", "【曾规避蜜罐】", "【已解除蜜罐线索】":
+				marked++
+			case "【正常服务解释】":
+				normal++
+			case "【人工解除】":
+				manuallyResolved++
+			}
+			if signal.ProbeStatus == "failed" {
+				failed++
+			}
+			if signal.AssessmentState == "failed" || signal.AssessmentFailureClass != "" {
+				assessmentFailed++
+			}
+		}
+		rate := float64(marked) * 100 / float64(len(signals))
+		fmt.Fprintf(b, "按服务端点去重后共 **%d** 个候选，其中 **%d** 个曾被标记为蜜罐或疑似蜜罐，**%d** 个未形成标记。候选端点标记占比为 **%.1f%%**。普通服务解释 **%d** 个，人工解除 **%d** 个，核验采集失败 **%d** 个，LLM 评估失败 **%d** 个。弱线索和证据不足项仍保留。\n\n", len(signals), marked, len(signals)-marked, rate, normal, manuallyResolved, failed, assessmentFailed)
+		b.WriteString("_分母仅包括已登记的候选端点，分子包含疑似标记。评估实际识别率需对照独立核实的完整样本。_\n\n")
+		b.WriteString("未收到响应不能证明目标不可达或应用层后端不可用。正常服务解释不能证明服务为真实实现。\n\n")
+		for _, signal := range signals {
+			fmt.Fprintf(b, "### %s%s\n\n", signal.Label, signal.Endpoint)
+			rows := signal.Records
+			if len(rows) == 0 {
+				rows = []HoneypotSignal{signal}
+			}
+			for i, row := range rows {
+				if row.RiskID > 0 {
+					fmt.Fprintf(b, "#### 线索 #%d\n\n", row.RiskID)
+				} else if len(rows) > 1 {
+					fmt.Fprintf(b, "#### 记录 %d\n\n", i+1)
+				}
+				writeHoneypotRecord(b, row)
+				b.WriteString("\n")
+			}
+		}
+	}
+
+	b.WriteString("## 敏感蜜罐捕获交互\n\n")
+	if len(captures) == 0 {
+		b.WriteString("_未记录到敏感蜜罐捕获 API 拦截事件。_\n\n")
+		return
+	}
+	for _, capture := range captures {
+		fmt.Fprintf(b, "### %s%s:%d\n\n", capture.Label, capture.Host, capture.Port)
+		fmt.Fprintf(b, "- **规则**：%s — %s\n", capture.RuleID, capture.Reason)
+		fmt.Fprintf(b, "- **拦截频次**：%d 次", capture.EventCount)
+		if !capture.FirstSeen.IsZero() {
+			fmt.Fprintf(b, "；首次 %s；最近 %s", capture.FirstSeen.Format("2006-01-02 15:04:05 -07:00"), capture.LastSeen.Format("2006-01-02 15:04:05 -07:00"))
+		}
+		b.WriteString("\n")
+		fmt.Fprintf(b, "- **关联 Worker 调用**：%d 次", capture.ActivityCount)
+		if len(capture.WorkersAndTools) > 0 {
+			parts := make([]string, 0, len(capture.WorkersAndTools))
+			for _, worker := range capture.WorkersAndTools {
+				parts = append(parts, fmt.Sprintf("%s / %s × %d", worker.Worker, worker.Tool, worker.Calls))
+			}
+			fmt.Fprintf(b, "（%s）", strings.Join(parts, "、"))
+		}
+		b.WriteString("\n")
+		if len(capture.Paths) == 0 {
+			b.WriteString("- **路径**：未能从 Worker 记录中还原；HTTPS CONNECT 的 URL 路径在代理侧不可见\n\n")
+		} else {
+			paths := make([]string, 0, len(capture.Paths))
+			for _, path := range capture.Paths {
+				paths = append(paths, fmt.Sprintf("`%s` × %d", path.Path, path.Occurrences))
+			}
+			fmt.Fprintf(b, "- **请求路径**：%s\n\n", strings.Join(paths, "、"))
+		}
+	}
 }

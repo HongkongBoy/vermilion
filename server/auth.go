@@ -348,3 +348,63 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]any{"token": tok})
 }
+
+
+func persistJWTKey(path string, key []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".jwt-key-*")
+	if err != nil {
+		return fmt.Errorf("create temporary jwt key: %w", err)
+	}
+	tmpPath := tmp.Name()
+	closed := false
+	defer func() {
+		if !closed {
+			if err := tmp.Close(); err != nil {
+				log.Printf("[auth] 临时 JWT key 关闭失败: %v", err)
+			}
+		}
+		if err := os.Remove(tmpPath); err != nil && !os.IsNotExist(err) {
+			log.Printf("[auth] 临时 JWT key 清理失败: %v", err)
+		}
+	}()
+	if err := tmp.Chmod(0o600); err != nil {
+		return fmt.Errorf("set temporary jwt key permissions: %w", err)
+	}
+	if _, err := tmp.Write(key); err != nil {
+		return fmt.Errorf("write temporary jwt key: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		return fmt.Errorf("sync temporary jwt key: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("close temporary jwt key: %w", err)
+	}
+	closed = true
+	if err := os.Rename(tmpPath, path); err != nil {
+		return fmt.Errorf("replace jwt key: %w", err)
+	}
+	return nil
+}
+
+func (s *Server) jwtKeySnapshot() []byte {
+	s.jwtKeyMu.RLock()
+	defer s.jwtKeyMu.RUnlock()
+	return s.jwtKey
+}
+
+func (s *Server) rotateJWTKey() error {
+	if s.jwtKeyPath == "" {
+		return fmt.Errorf("jwt key path is unavailable")
+	}
+	key, err := newJWTKey()
+	if err != nil {
+		return err
+	}
+	s.jwtKeyMu.Lock()
+	defer s.jwtKeyMu.Unlock()
+	if err := persistJWTKey(s.jwtKeyPath, key); err != nil {
+		return err
+	}
+	s.jwtKey = key
+	return nil
+}

@@ -34,3 +34,13 @@ func sideCaptureParent(ri RunInfo) (sidequestion.Parent, bool) {
 	ctx, opts.Deps = sidequestion.Attach(ctx, p, opts.Deps, opts.Provider)
 	return ctx
 }
+
+
+func attachSideCapture(ctx context.Context, opts *agentcore.Options) context.Context {
+	p, ok := sideCaptureParent(RunInfoFrom(ctx))
+	if !ok {
+		return ctx
+	}
+	ctx, opts.Deps = sidequestion.Attach(ctx, p, opts.Deps, opts.Provider)
+	return ctx
+}

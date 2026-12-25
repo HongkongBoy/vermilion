@@ -1,8 +1,3 @@
-// constraints.go：读取任务 allow/deny 操作约束并渲染 Planner/Worker 系统提示词块。
-// 主要函数/类型：
-//   - constraintBlock：读取任务约束并渲染为系统提示词块。
-//   - renderConstraintBlock：把已加载的约束行渲染为 allow/deny 文本。
-
 package agent
 
 import (
@@ -20,16 +15,14 @@ func constraintBlock(ts *db.ExplorationStore) string {
 	if ts == nil {
 		return ""
 	}
-	rows, err := ts.ListConstraints()
+	rows, policy, err := ts.ConstraintsWithPolicy()
 	if err != nil {
-		return ""
+		return "\n\n【操作约束】无法确认任务约束，禁止执行目标操作。"
 	}
-	return renderConstraintBlock(rows)
+	return renderConstraints(rows, policy.Summary())
 }
 
-// renderConstraintBlock formats already-loaded constraints. Kept separate from the
-// store lookup so the wording can be verified without a database.
-func renderConstraintBlock(rows []db.Constraint) string {
+func renderConstraints(rows []db.Constraint, ports string) string {
 	var allow, deny []string
 	for _, c := range rows {
 		if c.Enforcement == db.ConstraintTargetPort {

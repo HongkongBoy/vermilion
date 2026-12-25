@@ -512,6 +512,12 @@ func insertArchiveRows(tx *sql.Tx, table string, raw json.RawMessage) error {
 		if err != nil {
 			return err
 		}
+	}
+	if table == "side_question_sessions" || table == "side_question_requests" {
+		rows := map[string]json.RawMessage{table: raw}
+		if err := fillLegacyArchiveDefaults(rows); err != nil {
+			return err
+		}
 		raw = rows[table]
 	}
 	allowed := map[string]bool{

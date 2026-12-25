@@ -618,3 +618,161 @@ WHERE task_id=$1 AND id=$2::uuid AND scheduled_at IS NULL AND handling_status='p
 	}
 	return tx.Commit()
 }
+
+
+func (d *DB) ClaimTaskCyberspaceCandidateApproval(ctx context.Context, taskID int64, candidateID, executionMode, reason string) error {
+	if taskID <= 0 || candidateID == "" || !ValidTaskCyberspaceExecutionMode(strings.TrimSpace(executionMode)) || len(reason) > 2000 {
+		return fmt.Errorf("invalid candidate approval claim")
+	}
+	result, err := d.ExecContext(ctx, `UPDATE task_cyberspace_candidates
+SET handling_status='approving',handling_reason=$4,execution_mode=$3,approval_started_at=now(),updated_at=now()
+WHERE task_id=$1 AND id=$2::uuid AND scheduled_at IS NULL AND handling_status='pending'`, taskID, candidateID, executionMode, reason)
+	if err != nil {
+		return err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if changed != 1 {
+		return fmt.Errorf("candidate is missing, belongs to another task, or is already being handled")
+	}
+	return nil
+}
+
+type TaskCyberspaceCandidateIntent struct {
+	AssetID         int64
+	CandidateID     string
+	CandidateDomain string
+	ScopeHost       string
+	Summary         string
+	Priority        string
+	Assessment      string
+	ExecutionMode   string
+	ServiceHints    []TaskCyberspaceServiceHint
+}
+
+func (d *DB) FinalizeTaskCyberspaceCandidateApproval(ctx context.Context, taskID int64, candidateID, executionMode, reason string, explorationID, originID int64, intents []TaskCyberspaceCandidateIntent) (int, error) {
+	if taskID <= 0 || candidateID == "" || explorationID <= 0 || !ValidTaskCyberspaceExecutionMode(strings.TrimSpace(executionMode)) || len(reason) > 2000 {
+		return 0, fmt.Errorf("invalid candidate approval finalization")
+	}
+	tx, err := d.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback() //nolint:errcheck // commit makes rollback a no-op
+
+	var storedExplorationID int64
+	if err := tx.QueryRowContext(ctx, `SELECT exploration_id FROM tasks
+WHERE id=$1 AND deleted_at IS NULL AND archived_at IS NULL FOR UPDATE`, taskID).Scan(&storedExplorationID); err != nil {
+		return 0, fmt.Errorf("lock candidate task: %w", err)
+	}
+	if storedExplorationID != explorationID {
+		return 0, fmt.Errorf("candidate task exploration changed")
+	}
+	var status string
+	if err := tx.QueryRowContext(ctx, `SELECT handling_status FROM task_cyberspace_candidates
+WHERE task_id=$1 AND id=$2::uuid AND scheduled_at IS NULL FOR UPDATE`, taskID, candidateID).Scan(&status); err != nil {
+		return 0, err
+	}
+	if status != "approving" {
+		return 0, fmt.Errorf("candidate approval is no longer active")
+	}
+
+	created := 0
+	for _, intent := range intents {
+		if intent.AssetID <= 0 || strings.TrimSpace(intent.CandidateID) != candidateID || strings.TrimSpace(intent.ScopeHost) == "" || strings.TrimSpace(intent.Summary) == "" || !ValidTaskCyberspaceExecutionMode(intent.ExecutionMode) {
+			return 0, fmt.Errorf("invalid candidate test intent")
+		}
+		var linked bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(
+SELECT 1 FROM task_asset_links WHERE task_id=$1 AND asset_id=$2)`, taskID, intent.AssetID).Scan(&linked); err != nil {
+			return 0, err
+		}
+		if !linked {
+			return 0, fmt.Errorf("candidate asset %d is no longer in the task scope", intent.AssetID)
+		}
+		serviceHints := intent.ServiceHints
+		if serviceHints == nil {
+			serviceHints = []TaskCyberspaceServiceHint{}
+		}
+		payload, err := json.Marshal(map[string]any{
+			"summary": intent.Summary, "asset_ids": []int64{intent.AssetID}, "source": "cyberspace_search",
+			"scope_host": intent.ScopeHost, "candidate_domain": intent.CandidateDomain, "candidate_id": intent.CandidateID,
+			"priority": intent.Priority, "assessment": intent.Assessment, "execution_mode": intent.ExecutionMode, "service_hints": serviceHints,
+		})
+		if err != nil {
+			return 0, fmt.Errorf("encode candidate test intent: %w", err)
+		}
+		var intentID int64
+		if err := tx.QueryRowContext(ctx, `INSERT INTO exploration_nodes(exploration_id,kind,payload,priority,state,origin)
+VALUES($1,'intent',$2,8,'open','cyberspace') RETURNING id`, explorationID, string(payload)).Scan(&intentID); err != nil {
+			return 0, fmt.Errorf("create candidate test intent: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO exploration_anchors(node_id,asset_id) VALUES($1,$2)`, intentID, intent.AssetID); err != nil {
+			return 0, fmt.Errorf("anchor candidate test intent: %w", err)
+		}
+		if originID > 0 {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO exploration_edges(exploration_id,src_id,rel,dst_id)
+VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`, explorationID, originID, RelDerivedFrom, intentID); err != nil {
+				return 0, fmt.Errorf("link candidate test intent: %w", err)
+			}
+		}
+		created++
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE task_cyberspace_candidates
+SET handling_status='approved',handling_reason=$4,execution_mode=$3,
+    scheduled_at=COALESCE(scheduled_at,now()),approval_started_at=NULL,updated_at=now()
+WHERE task_id=$1 AND id=$2::uuid AND scheduled_at IS NULL AND handling_status='approving'`, taskID, candidateID, executionMode, reason)
+	if err != nil {
+		return 0, err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if changed != 1 {
+		return 0, fmt.Errorf("candidate approval is no longer active")
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return created, nil
+}
+
+func (d *DB) ReleaseTaskCyberspaceCandidateApproval(ctx context.Context, taskID int64, candidateID string) error {
+	if taskID <= 0 || candidateID == "" {
+		return fmt.Errorf("invalid candidate approval release")
+	}
+	_, err := d.ExecContext(ctx, `UPDATE task_cyberspace_candidates
+SET handling_status='pending',handling_reason='',execution_mode='',approval_started_at=NULL,updated_at=now()
+WHERE task_id=$1 AND id=$2::uuid AND scheduled_at IS NULL AND handling_status='approving'`, taskID, candidateID)
+	return err
+}
+
+func (d *DB) RecoverTaskCyberspaceCandidateApprovals(ctx context.Context, force bool, maxAge time.Duration) (approved, released int, err error) {
+	if !force && maxAge <= 0 {
+		return 0, 0, fmt.Errorf("candidate approval recovery age must be positive")
+	}
+	rows, err := d.QueryContext(ctx, `UPDATE task_cyberspace_candidates
+SET handling_status='pending',handling_reason='',execution_mode='',approval_started_at=NULL,updated_at=now()
+WHERE handling_status='approving'
+  AND ($1 OR approval_started_at<=now()-make_interval(secs=>$2))
+RETURNING handling_status`, force, maxAge.Seconds())
+	if err != nil {
+		return 0, 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var status string
+		if err := rows.Scan(&status); err != nil {
+			return 0, 0, err
+		}
+		if status == "approved" {
+			approved++
+		} else {
+			released++
+		}
+	}
+	return approved, released, rows.Err()
+}
