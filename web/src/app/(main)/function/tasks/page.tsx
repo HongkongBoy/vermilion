@@ -3877,7 +3877,7 @@ function CreateTaskSheet({
                 className="min-h-32"
                 placeholder={
                   (categories.find((c) => c.id === categoryID)?.name ?? "").toUpperCase().includes("CTF")
-                    ? "请填写题目描述或提示（含题目地址 URL）"
+                    ? "请填写题目描述或提示"
                     : "测试对象与背景，例如：测试 example.com 这个站点"
                 }
                 value={description}
@@ -3915,7 +3915,9 @@ function CreateTaskSheet({
                   ? "目标（样本路径）"
                   : assetMode === "code_audit"
                     ? "目标（源码路径）"
-                    : "目标（攻击目标）"}
+                    : (categories.find((c) => c.id === categoryID)?.name ?? "").toUpperCase().includes("CTF")
+                      ? "目标（题目地址 URL）"
+                      : "目标（攻击目标）"}
               </Label>
               <Textarea
                 id="goal"
@@ -3926,7 +3928,7 @@ function CreateTaskSheet({
                     : assetMode === "code_audit"
                       ? "源码目录的绝对路径，如 D:\\code\\my-project"
                       : (categories.find((c) => c.id === categoryID)?.name ?? "").toUpperCase().includes("CTF")
-                        ? "请填写题目地址 URL（如 http://challenge.example.com:1234/）或要达成的目标"
+                        ? "请填写题目地址 URL，如 http://challenge.example.com:1234/"
                         : "目标域名/IP/CIDR，如 example.com；或要达成的目的，如拿下后台权限"
                 }
                 value={goal}
