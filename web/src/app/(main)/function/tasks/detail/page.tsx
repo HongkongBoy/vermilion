@@ -48,6 +48,7 @@ import type { LLMProfile, Task } from "@/lib/types";
 import { AssetsTab } from "./_tabs/assets-tab";
 import { BroadcastTab } from "./_tabs/broadcast-tab";
 import { CoverageGraphTab } from "./_tabs/coverage-graph-tab";
+import { CtfResultTab } from "./_tabs/ctf-result-tab";
 import { FindingsTab } from "./_tabs/findings-tab";
 import { GraphTab } from "./_tabs/graph-tab";
 import { InterceptTab } from "./_tabs/intercept-tab";
@@ -72,6 +73,7 @@ const TABS = [
   { value: "software-audit", label: "软件审计" },
   { value: "intercept", label: "拦截审批" },
   { value: "report", label: "报告" },
+  { value: "ctf-result", label: "结果" },
 ];
 
 function taskProfileIDs(task: Task): string[] {
@@ -418,7 +420,12 @@ function TaskDetailInner() {
         {/* Tabs */}
         <div className="no-scrollbar min-w-0 overflow-x-auto">
           <TabsList variant="default" className="min-w-max">
-            {TABS.filter((t) => t.value !== "software-audit" || task.asset_mode === "binary_audit").map((t) => (
+            {TABS.filter((t) => {
+              if (t.value === "software-audit") return task.asset_mode === "binary_audit";
+              if (t.value === "ctf-result") return task.category_nkey === "ctf";
+              if (t.value === "report" && task.category_nkey === "ctf") return false;
+              return true;
+            }).map((t) => (
               <TabsTrigger key={t.value} value={t.value}>
                 {t.label}
                 {t.value === "intercept" && interceptPendingCount > 0 && (
@@ -530,6 +537,9 @@ function TaskDetailInner() {
         </TabsContent>
         <TabsContent value="report" className="mt-0">
           <ReportTab taskId={id} assetMode={task?.asset_mode} />
+        </TabsContent>
+        <TabsContent value="ctf-result" className="mt-0">
+          <CtfResultTab taskId={id} />
         </TabsContent>
         </div>
       </div>

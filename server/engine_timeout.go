@@ -228,6 +228,10 @@ func (e *Engine) settleTask(ctx context.Context, t *Task) {
 	// ⑤ 终局一轮 planner(任务超时词,最后目标判定,不产新意图)。
 	met := e.runFinalPlannerRound(ctx, t)
 	e.persistDeadline(ctx, t, met, e.m.finishAtDeadline)
+	if !met && e.ctfTimeoutHandler != nil && e.ctfTimeoutHandler(t) {
+		// CTF 场景专用：回调已写 brief 并 admitTask(resume) 复活（重置 deadline）→ 继续跑。
+		return
+	}
 }
 
 // Retry only the guarded write. Holding an inflight slot during backoff

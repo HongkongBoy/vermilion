@@ -173,6 +173,8 @@ type Engine struct {
 	// such as the main Agent. Server wires it during startup; Engine keeps a safe
 	// fallback for focused tests that construct it directly.
 	pauseLLM func(t *Task, errorKind string) bool
+	// ctfTimeoutHandler: CTF 场景专用（server 设置）。超时未达成 → brief + 复活续跑；非 CTF 任务由回调内部返回 false。
+	ctfTimeoutHandler func(t *Task) bool
 	// runnerTaskClose destroys the remote task boundary after a terminal state or
 	// critical signal. It is configured once during Server startup.
 	runnerTaskClose       func(taskID int64, cause string) error
@@ -674,6 +676,9 @@ func NewEngine(m *Manager) *Engine {
 func (e *Engine) SetLLMPauseHandler(fn func(t *Task, errorKind string) bool) {
 	e.pauseLLM = fn
 }
+
+// SetCTFTimeoutHandler 设置 CTF 场景超时续跑回调（只对 CTF 场景任务生效）。
+func (e *Engine) SetCTFTimeoutHandler(fn func(t *Task) bool) { e.ctfTimeoutHandler = fn }
 
 func (e *Engine) SetRunnerTaskCloser(fn func(taskID int64)) {
 	if fn == nil {
