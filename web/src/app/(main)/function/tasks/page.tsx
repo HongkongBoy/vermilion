@@ -3875,7 +3875,11 @@ function CreateTaskSheet({
               <Textarea
                 id="description"
                 className="min-h-32"
-                placeholder="测试对象与背景，例如：测试 example.com 这个站点"
+                placeholder={
+                  (categories.find((c) => c.id === categoryID)?.name ?? "").toUpperCase().includes("CTF")
+                    ? "请填写题目描述或提示"
+                    : "测试对象与背景，例如：测试 example.com 这个站点"
+                }
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
