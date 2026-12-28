@@ -3877,7 +3877,7 @@ function CreateTaskSheet({
                 className="min-h-32"
                 placeholder={
                   (categories.find((c) => c.id === categoryID)?.name ?? "").toUpperCase().includes("CTF")
-                    ? "请填写题目描述或提示"
+                    ? "请填写题目描述或提示（含题目地址 URL）"
                     : "测试对象与背景，例如：测试 example.com 这个站点"
                 }
                 value={description}
@@ -3925,7 +3925,9 @@ function CreateTaskSheet({
                     ? "APK/EXE 的绝对路径，如 D:\\app\\sample.apk；也可用下方「上传文件」按钮上传"
                     : assetMode === "code_audit"
                       ? "源码目录的绝对路径，如 D:\\code\\my-project"
-                      : "目标域名/IP/CIDR，如 example.com；或要达成的目的，如拿下后台权限"
+                      : (categories.find((c) => c.id === categoryID)?.name ?? "").toUpperCase().includes("CTF")
+                        ? "请填写题目地址 URL（如 http://challenge.example.com:1234/）或要达成的目标"
+                        : "目标域名/IP/CIDR，如 example.com；或要达成的目的，如拿下后台权限"
                 }
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
