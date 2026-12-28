@@ -448,6 +448,12 @@ func (s *Server) restoreTaskRuntimes() {
 	// 恢复其他暂停原因时可能触发队列调度，必须先核对所有任务已入账的用量。
 	s.restoreTaskTokenBudgets(loaded)
 	for _, t := range loaded {
+		// 启动恢复：CTF 场景任务重新登记（短地图注入只对这些任务生效）。
+		if strings.EqualFold(strings.TrimSpace(t.CategoryName), "CTF") {
+			if tid64, perr := strconv.ParseInt(t.ID, 10, 64); perr == nil {
+				agent.MarkCTFTask(tid64)
+			}
+		}
 		lifecycle := t.lifecycleSnapshot()
 		if lifecycle.Status == "stopping" {
 			s.goBackground(func() {
@@ -2202,6 +2208,12 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		}
 		writeErr(w, 500, err.Error())
 		return
+	}
+	// CTF 场景标记（仅当场景名称为 CTF）：planner 短地图注入等 CTF 专用逻辑只对这些任务生效。
+	if strings.EqualFold(strings.TrimSpace(t.CategoryName), "CTF") {
+		if tid64, perr := strconv.ParseInt(t.ID, 10, 64); perr == nil {
+			agent.MarkCTFTask(tid64)
+		}
 	}
 	// 【二开·P-LOG·S13】INFO 记建任务全貌（在既有 [task] 行上补二开字段）。
 	log.Printf("[task] 新建任务 #%s «%s» 目标: %s（pre_agent=%q 	worker_count=%d planner_template_id=%d review_enabled=%v asset_mode=%s）", t.ID, req.Description, req.Goal, req.PreAgent, req.WorkerCount, req.PlannerTemplateID, reviewEnabled, assetMode)
