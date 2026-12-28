@@ -84,6 +84,10 @@ FROM assets WHERE cardinality(task_ids) > 0`)
 		add(ip, ids)
 		if u, err := url.Parse(rawURL); err == nil && u.Hostname() != "" {
 			add(u.Hostname(), ids)
+			// host:port 也作为键：同一 host 不同端口可能属于不同任务（如 CTF 靶场换端口重开）。
+			if port := u.Port(); port != "" {
+				add(strings.ToLower(u.Hostname()+":"+port), ids)
+			}
 		}
 	}
 	return out, arows.Err()

@@ -358,8 +358,16 @@ export default function TrafficPage() {
       return g;
     };
     for (const e of exchanges) {
-      const hostKey = (e.host || "").toLowerCase().replace(/:\d+$/, "");
-      const refs = groupByTask ? (hostTaskMap[hostKey] ?? []) : [];
+      const hostOnly = (e.host || "").toLowerCase().replace(/:\d+$/, "");
+      let hostPort = "";
+      try {
+        hostPort = new URL(e.url).host.toLowerCase();
+      } catch {
+        hostPort = "";
+      }
+      // 端口优先：host:port 有归属就用它（同 host 不同端口可能分属不同任务）；否则退回 host 级映射。
+      const portRefs = hostPort ? hostTaskMap[hostPort] : undefined;
+      const refs = groupByTask ? ((portRefs && portRefs.length ? portRefs : hostTaskMap[hostOnly]) ?? []) : [];
       if (!groupByTask || refs.length === 0) {
         ensure("__unassigned__", null).items.push(e);
         continue;
