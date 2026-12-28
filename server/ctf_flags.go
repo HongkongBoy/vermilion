@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"vermilion/db"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -17,7 +18,7 @@ import (
 // 存储：data/ctf-flags.json { "taskID": { "flag":"value" } }。
 // 只有 CTF 场景（category_nkey == ctf）的任务可用这些接口；其他任务 404。
 
-var ctfFlagRe = regexp.MustCompile(`(?i)(?:flag|ctf|sqctf|qsnctf|nssctf|hgame|moectf|buu|picoctf)\{[^{}\r\n]{4,200}\}`)
+var ctfFlagRe = regexp.MustCompile(`[A-Za-z][A-Za-z0-9_-]{1,33}\{[^{}\r\n]{4,200}\}`)
 
 var ctfFlagsMu sync.Mutex
 
@@ -92,8 +93,12 @@ func (s *Server) ctfCollectCandidates(t *Task) []string {
 }
 
 type ctfFlagView struct {
-	Value    string `json:"value"`
-	Verified bool   `json:"verified"`
+	Value       string `json:"value"`
+	Verified    bool   `json:"verified"`
+	FindingID   int64  `json:"finding_id,omitempty"`
+	FindingName string `json:"finding_name,omitempty"`
+	Severity    string `json:"severity,omitempty"`
+	Writeup     string `json:"writeup,omitempty"`
 }
 
 // ctfFlagsGet GET /api/ctf/flags/{id} → {candidates:[{value,verified}], verified:[...] }
@@ -102,20 +107,53 @@ func (s *Server) ctfFlagsGet(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	candidates := s.ctfCollectCandidates(t)
+	views := map[string]*ctfFlagView{}
+	get := func(v string) *ctfFlagView {
+		if views[v] == nil {
+			views[v] = &ctfFlagView{Value: v}
+		}
+		return views[v]
+	}
+	for _, c := range s.ctfCollectCandidates(t) {
+		get(c)
+	}
+	// 结果页的核心来源：findings（名称/摘要/证据/报告）。
+	if s.m != nil && s.m.pg != nil {
+		if fs, _, err := s.m.pg.ListFindingsPage(db.FindingFilter{TaskID: t.ID}, 1, 200); err == nil {
+			for _, f := range fs {
+				if f == nil {
+					continue
+				}
+				hay := strings.Join([]string{f.Name, f.Summary, f.Evidence}, "\n")
+				for _, m := range ctfFlagRe.FindAllString(hay, -1) {
+					v := get(strings.TrimSpace(m))
+					if v.FindingID == 0 {
+						v.FindingID = f.ID
+						v.FindingName = f.Name
+						v.Severity = f.Severity
+						wp := strings.TrimSpace(f.Evidence)
+						if full, gerr := s.m.pg.GetFinding(f.ID); gerr == nil && full != nil && strings.TrimSpace(full.Report) != "" {
+							wp = strings.TrimSpace(full.Report)
+						}
+						if wp == "" {
+							wp = strings.TrimSpace(f.Summary)
+						}
+						v.Writeup = wp
+					}
+				}
+			}
+		}
+	}
 	ctfFlagsMu.Lock()
 	verified := ctfFlagsLoad()[t.ID]
 	ctfFlagsMu.Unlock()
-	merged := map[string]bool{}
-	for _, c := range candidates {
-		merged[c] = true
-	}
 	for v := range verified {
-		merged[v] = true
+		get(v)
 	}
-	out := make([]ctfFlagView, 0, len(merged))
-	for v := range merged {
-		out = append(out, ctfFlagView{Value: v, Verified: verified[v]})
+	out := make([]ctfFlagView, 0, len(views))
+	for _, v := range views {
+		v.Verified = verified[v.Value]
+		out = append(out, *v)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "candidates": out})
 }

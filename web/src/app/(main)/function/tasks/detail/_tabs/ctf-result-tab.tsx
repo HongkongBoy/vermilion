@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 type Json = Record<string, any>;
-type Candidate = { value: string; verified: boolean };
+type Candidate = { value: string; verified: boolean; finding_id?: number; finding_name?: string; severity?: string; writeup?: string };
 
 function getToken(): string {
   if (typeof window === "undefined") return "";
@@ -96,13 +96,26 @@ export function CtfResultTab({ taskId }: { taskId: string }) {
             <p className="text-muted-foreground text-sm">还没有发现 flag 候选。任务继续跑，找到后会出现在这里。</p>
           ) : (
             candidates.map((c) => (
-              <div key={c.value} className="flex flex-wrap items-center gap-2 rounded-md border p-3">
-                <Badge variant={c.verified ? "default" : "secondary"}>{c.verified ? "已验证" : "候选"}</Badge>
-                <code className="text-sm break-all">{c.value}</code>
-                {!c.verified ? (
-                  <Button size="sm" variant="outline" disabled={busy !== ""} onClick={() => void verify(c.value)}>
-                    {busy === c.value ? "确认中…" : "确认为正确 flag"}
-                  </Button>
+              <div key={c.value} className="flex flex-col gap-2 rounded-md border p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={c.verified ? "default" : "secondary"}>{c.verified ? "已验证" : "候选"}</Badge>
+                  <code className="text-sm break-all font-semibold">{c.value}</code>
+                  {!c.verified ? (
+                    <Button size="sm" variant="outline" disabled={busy !== ""} onClick={() => void verify(c.value)}>
+                      {busy === c.value ? "确认中…" : "确认为正确 flag"}
+                    </Button>
+                  ) : null}
+                </div>
+                {c.finding_id ? (
+                  <div className="text-muted-foreground text-xs">
+                    来源发现 #{c.finding_id} · {c.finding_name || ""} {c.severity ? `· ${c.severity}` : ""}
+                  </div>
+                ) : null}
+                {c.writeup ? (
+                  <details className="bg-muted/30 rounded border p-2 text-xs" open={!c.verified ? false : undefined}>
+                    <summary className="cursor-pointer font-medium">复现 WP（writeup）</summary>
+                    <pre className="mt-2 max-h-[480px] overflow-auto text-xs break-words whitespace-pre-wrap">{c.writeup}</pre>
+                  </details>
                 ) : null}
               </div>
             ))
