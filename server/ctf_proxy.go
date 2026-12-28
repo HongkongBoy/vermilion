@@ -58,7 +58,7 @@ func (s *Server) ctfProxyHandler() http.Handler {
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			log.Printf("[ctf] Heimdall 上游不可用: %v", err)
 			writeErr(w, http.StatusServiceUnavailable,
-				"CTF 引擎（Heimdall）未启动或不可用：请确认 vermilion-heimdall 容器已运行（127.0.0.1:8700）")
+				"CTF 引擎未启动或不可用：请确认 CTF 引擎服务已运行")
 		},
 	}
 	return proxy
@@ -124,7 +124,7 @@ func (s *Server) ctfModelSync(w http.ResponseWriter, r *http.Request) {
 	status, body, err := ctfUpstreamJSON(http.MethodPut, "/api/settings", map[string]any{"llm": llm})
 	if err != nil {
 		log.Printf("[ctf] model-sync 调 Heimdall 失败: %v", err)
-		writeErr(w, 503, "CTF 引擎（Heimdall）未启动或不可用，无法同步模型配置")
+		writeErr(w, 503, "CTF 引擎未启动或不可用，无法同步模型配置")
 		return
 	}
 	if status >= 400 {
@@ -134,7 +134,7 @@ func (s *Server) ctfModelSync(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal(body, &e)
 		msg := strings.TrimSpace(e.Error)
 		if msg == "" {
-			msg = "Heimdall 拒绝了模型配置"
+			msg = "CTF 引擎拒绝了模型配置"
 		}
 		writeErr(w, status, "同步模型配置失败: "+msg)
 		return
@@ -145,7 +145,7 @@ func (s *Server) ctfModelSync(w http.ResponseWriter, r *http.Request) {
 		"model":     cfg.Model,
 		"base_url":  cfg.BaseURL,
 		"llm_api":   api,
-		"note":      "已把 vermilion 当前激活的 LLM 配置同步到 Heimdall（solver + loop）",
+		"note":      "已把 vermilion 当前激活的 LLM 配置同步到 CTF 引擎",
 	})
 }
 

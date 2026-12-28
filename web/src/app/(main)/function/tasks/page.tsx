@@ -3246,6 +3246,7 @@ function CategoryManagementSheet({
                             <SelectItem value="vuln_research">漏洞挖掘</SelectItem>
                             <SelectItem value="code_audit">代码审计（仓库/文件/函数/污点）</SelectItem>
                             <SelectItem value="binary_audit">软件安全审计（APK/EXE 静态扫描）</SelectItem>
+                  <SelectItem value="ctf">CTF 解题（无需资产）</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -3844,7 +3845,11 @@ function CreateTaskSheet({
                   <SelectItem value="binary_audit">软件安全审计（APK/EXE 静态扫描）</SelectItem>
                 </SelectContent>
               </Select>
-              <FieldDescription>资产图模式标签：随任务落库，选场景自动带出；资产展示差异化后续按此实现。</FieldDescription>
+              <FieldDescription>
+                {assetMode === "ctf"
+                  ? "CTF 场景不需要资产模式：它只作标记，选 CTF 场景时自动带出；在下方「描述」里粘贴题目地址即可。"
+                  : "资产图模式标签：随任务落库，选场景自动带出；资产展示差异化后续按此实现。"}
+              </FieldDescription>
             </Field>
             {/* 【二开·P-REVIEW·D12】止 */}
             {/* 【二开·minihunt】起 —— 小程序渗透场景：已打开小程序选择器（m 列表来自 minihunt MCP list_miniapps） */}

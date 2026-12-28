@@ -293,6 +293,15 @@ function TaskDetailInner() {
     return () => clearInterval(timer);
   }, [load]);
 
+  // CTF 场景任务：进来默认看「CTF 会话」（Heimdall 的完整调用/messages），而不是空的普通会话 tab。
+  const ctfDefaultTabRef = React.useRef("");
+  React.useEffect(() => {
+    if (!task || task.asset_mode !== "ctf") return;
+    if (ctfDefaultTabRef.current === task.id) return;
+    ctfDefaultTabRef.current = task.id;
+    setTab("ctf-session");
+  }, [task]);
+
   async function togglePause() {
     if (task && ["done", "failed", "timeout"].includes(task.status)) return;
     const next = !paused;

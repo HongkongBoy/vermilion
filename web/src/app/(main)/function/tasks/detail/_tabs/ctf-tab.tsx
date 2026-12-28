@@ -41,6 +41,24 @@ function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+const STATUS_LABEL: Record<string, string> = {
+  idle: "未开始",
+  queued: "排队中",
+  starting: "启动中",
+  running: "运行中",
+  stopping: "停止中",
+  stopped: "已停止",
+  done: "已完成",
+  timeout: "超时",
+  failed: "失败",
+};
+
+function fmtSecs(sec: any): string {
+  const s = Math.max(0, Math.floor(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, "0")}`;
+}
+
 function num(v: any): number {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
@@ -85,6 +103,19 @@ export function CtfSessionTab({ taskId }: { taskId: string }) {
   const [callId, setCallId] = React.useState("");
   const [detail, setDetail] = React.useState<Json | null>(null);
   const [loadingDetail, setLoadingDetail] = React.useState(false);
+  const [progress, setProgress] = React.useState<Json | null>(null);
+
+  React.useEffect(() => {
+    if (!link) return;
+    const load = () => {
+      ctffetch<Json>(`/progress/${encodeURIComponent(link.code)}?project=${encodeURIComponent(link.project)}`)
+        .then(setProgress)
+        .catch(() => {});
+    };
+    load();
+    const t = window.setInterval(load, 5000);
+    return () => window.clearInterval(t);
+  }, [link]);
 
   const loadCalls = React.useCallback(() => {
     if (!link) return;
@@ -117,7 +148,7 @@ export function CtfSessionTab({ taskId }: { taskId: string }) {
   if (!link) {
     return (
       <div className="text-muted-foreground flex items-center gap-2 text-sm">
-        <Loader2Icon className="size-4 animate-spin" /> 加载 Heimdall 任务…
+        <Loader2Icon className="size-4 animate-spin" /> 加载 CTF 任务…
       </div>
     );
   }
@@ -138,8 +169,15 @@ export function CtfSessionTab({ taskId }: { taskId: string }) {
     <div className="flex flex-col gap-3 md:flex-row">
       <Card className="md:w-80 md:shrink-0">
         <CardHeader>
-          <CardTitle className="text-base">Heimdall 会话 · {calls.length} 次 LLM 调用</CardTitle>
+          <CardTitle className="text-base">CTF 会话 · {calls.length} 次 LLM 调用</CardTitle>
           <CardDescription>每次模型调用（点开看完整 messages）</CardDescription>
+          {progress ? (
+            <div className="text-xs">
+              解题状态：<b>{STATUS_LABEL[String(progress.status || "idle")] || String(progress.status || "")}</b>
+              {" · "}turns {num(progress.turns)} · token {num(progress.tokens?.total_tokens)} · 已用{" "}
+              {progress.elapsed_sec != null ? fmtSecs(progress.elapsed_sec) : "—"}
+            </div>
+          ) : null}
         </CardHeader>
         <CardContent className="max-h-[640px] overflow-auto">
           {calls.length === 0 ? (
@@ -257,7 +295,7 @@ export function CtfGraphTab({ taskId }: { taskId: string }) {
   if (!link) {
     return (
       <div className="text-muted-foreground flex items-center gap-2 text-sm">
-        <Loader2Icon className="size-4 animate-spin" /> 加载 Heimdall 任务…
+        <Loader2Icon className="size-4 animate-spin" /> 加载 CTF 任务…
       </div>
     );
   }
