@@ -2046,6 +2046,21 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 				if !strings.Contains(strings.ToLower(g), "flag") {
 					req.Goal = g + "\n\n【CTF 目标】找到并获取本题的 flag。"
 				}
+				// CTF 编排瘦身：1 个 worker、直接种子意图开跑（不等 planner 首轮）、关覆盖度、planner 心跳拉长。
+				if req.WorkerCount == 0 {
+					req.WorkerCount = 1
+				}
+				if req.CoverageEnabled == nil {
+					f := false
+					req.CoverageEnabled = &f
+				}
+				if req.SeedFirstIntent == nil {
+					se := true
+					req.SeedFirstIntent = &se
+				}
+				if req.PlanHeartbeatSeconds == 0 {
+					req.PlanHeartbeatSeconds = 3600
+				}
 			}
 			if req.ReviewEnabled == nil && cat.DefaultReviewEnabled {
 				reviewEnabled = true // 场景预设"默认开审核"（人显式传了则以人为准）
