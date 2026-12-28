@@ -343,38 +343,48 @@ export default function TrafficPage() {
 
   const exchanges = React.useMemo(() => traffic?.exchanges ?? [], [traffic]);
 
-  const trafficGroups = React.useMemo(() => {
-    const gs: { key: string; task: TrafficTaskRef | null; items: TrafficExchange[] }[] = [];
-    const index = new Map<string, (typeof gs)[number]>();
+  type TrafficGroup = { key: string; task: TrafficTaskRef | null; label?: string; items: TrafficExchange[] };
+
+  const trafficGroups = React.useMemo<TrafficGroup[]>(() => {
+    const gs: TrafficGroup[] = [];
+    const index = new Map<string, TrafficGroup>();
+    const ensure = (key: string, task: TrafficTaskRef | null, label?: string) => {
+      let g = index.get(key);
+      if (!g) {
+        g = { key, task, label, items: [] };
+        index.set(key, g);
+        gs.push(g);
+      }
+      return g;
+    };
     for (const e of exchanges) {
       const hostKey = (e.host || "").toLowerCase().replace(/:\d+$/, "");
       const refs = groupByTask ? (hostTaskMap[hostKey] ?? []) : [];
-      if (refs.length === 0) {
-        let g = index.get("__unassigned__");
-        if (!g) {
-          g = { key: "__unassigned__", task: null, items: [] };
-          index.set("__unassigned__", g);
-          gs.push(g);
-        }
-        g.items.push(e);
+      if (!groupByTask || refs.length === 0) {
+        ensure("__unassigned__", null).items.push(e);
         continue;
       }
-      for (const ref of refs) {
-        const k = "task:" + ref.id;
-        let g = index.get(k);
-        if (!g) {
-          g = { key: k, task: ref, items: [] };
-          index.set(k, g);
-          gs.push(g);
-        }
-        g.items.push(e);
+      if (taskFilter) {
+        // 已按任务筛选：API 已用 task_id 过滤到该任务资产所属 host，统一归到所选任务。
+        const ref = refs.find((r) => String(r.id) === taskFilter) ?? refs[0];
+        ensure("task:" + ref.id, ref).items.push(e);
+        continue;
       }
+      if (refs.length === 1) {
+        ensure("task:" + refs[0].id, refs[0]).items.push(e);
+        continue;
+      }
+      // 一个 host 同时属于多个任务：单独成「多任务共享主机」组（不能在多个任务组里重复同一批流量，
+      // 否则 React key 重复导致折叠失效）。
+      const labels = refs.map((r) => `#${r.id} ${r.name || r.description || ""}`.trim()).join("、");
+      ensure("__shared__", null, `多任务共享主机（${labels}）`).items.push(e);
     }
     if (groupByTask) {
-      gs.sort((a, b) => Number(a.key === "__unassigned__") - Number(b.key === "__unassigned__"));
+      const rank = (k: string) => (k === "__shared__" ? 1 : k === "__unassigned__" ? 2 : 0);
+      gs.sort((a, b) => rank(a.key) - rank(b.key));
     }
     return gs;
-  }, [exchanges, hostTaskMap, groupByTask]);
+  }, [exchanges, hostTaskMap, groupByTask, taskFilter]);
 
   const toggleGroup = (key: string) =>
     setCollapsedGroups((prev) => {
@@ -392,14 +402,14 @@ export default function TrafficPage() {
     return [...m.values()].sort((a, b) => a.id - b.id);
   }, [hostTaskMap]);
 
-  const renderRows = React.useMemo<{ e: TrafficExchange; header?: { key: string; task: TrafficTaskRef | null; count: number; collapsed: boolean } }[]>(() => {
-    if (!groupByTask) return exchanges.map((e) => ({ e }));
-    const out: { e: TrafficExchange; header?: { key: string; task: TrafficTaskRef | null; count: number; collapsed: boolean } }[] = [];
+  const renderRows = React.useMemo<{ e: TrafficExchange; rowKey: string; header?: { key: string; task: TrafficTaskRef | null; label?: string; count: number; collapsed: boolean } }[]>(() => {
+    if (!groupByTask) return exchanges.map((e) => ({ e, rowKey: e.id }));
+    const out: { e: TrafficExchange; rowKey: string; header?: { key: string; task: TrafficTaskRef | null; label?: string; count: number; collapsed: boolean } }[] = [];
     for (const g of trafficGroups) {
       const collapsed = collapsedGroups.has(g.key);
       g.items.forEach((e, i) => {
-        if (i === 0) out.push({ e, header: { key: g.key, task: g.task, count: g.items.length, collapsed } });
-        else if (!collapsed) out.push({ e });
+        if (i === 0) out.push({ e, rowKey: `${g.key}:${e.id}`, header: { key: g.key, task: g.task, label: g.label, count: g.items.length, collapsed } });
+        else if (!collapsed) out.push({ e, rowKey: `${g.key}:${e.id}` });
       });
     }
     return out;
@@ -777,8 +787,8 @@ export default function TrafficPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {renderRows.map(({ e, header }) => (
-                  <React.Fragment key={header ? "h-" + header.key + "-" + e.id : e.id}>
+                {renderRows.map(({ e, header, rowKey }) => (
+                  <React.Fragment key={rowKey}>
                     {header && (
                       <TableRow
                         className="bg-muted/60 hover:bg-muted/60 cursor-pointer select-none"
@@ -795,7 +805,7 @@ export default function TrafficPage() {
                                 <span>{header.task.name || header.task.description || "(未命名任务)"}</span>
                               </span>
                             ) : (
-                              <span className="text-muted-foreground">未归属任务的流量</span>
+                              <span className="text-muted-foreground">{header.label || "未归属任务的流量"}</span>
                             )}
                             <span className="text-muted-foreground font-normal">{header.count} 条</span>
                             {header.collapsed && <span className="text-muted-foreground font-normal">（已折叠）</span>}

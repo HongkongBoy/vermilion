@@ -1324,6 +1324,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/ctf/digest/{id}", s.ctfBridgeDigest)
 	mux.HandleFunc("GET /api/ctf/flags/{id}", s.ctfFlagsGet)
 	mux.HandleFunc("POST /api/ctf/flags/{id}/verify", s.ctfFlagsVerify)
+	mux.HandleFunc("GET /api/ctf/flags/{id}/report", s.ctfResultReport)
+	mux.HandleFunc("GET /api/ctf/flags/{id}/docx", s.getCtfResultDocx)
 	mux.HandleFunc("GET /api/ctf/bridge/{id}", s.ctfBridgeGetLink)
 	mux.HandleFunc("POST /api/ctf/bridge/{id}/{action}", s.ctfBridgeControl)
 

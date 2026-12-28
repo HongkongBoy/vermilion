@@ -2,6 +2,8 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
+	"sort"
 	"vermilion/db"
 	"net/http"
 	"os"
@@ -101,12 +103,8 @@ type ctfFlagView struct {
 	Writeup     string `json:"writeup,omitempty"`
 }
 
-// ctfFlagsGet GET /api/ctf/flags/{id} → {candidates:[{value,verified}], verified:[...] }
-func (s *Server) ctfFlagsGet(w http.ResponseWriter, r *http.Request) {
-	t, ok := s.ctfTaskForFlag(w, r)
-	if !ok {
-		return
-	}
+// ctfFlagViews 收集任务的 flag 候选（来自 activity/节点/findings），附来源与复现 WP。
+func (s *Server) ctfFlagViews(t *Task) []ctfFlagView {
 	views := map[string]*ctfFlagView{}
 	get := func(v string) *ctfFlagView {
 		if views[v] == nil {
@@ -155,7 +153,82 @@ func (s *Server) ctfFlagsGet(w http.ResponseWriter, r *http.Request) {
 		v.Verified = verified[v.Value]
 		out = append(out, *v)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "candidates": out})
+	// 已验证的排前面，其余按 flag 值稳定排序。
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Verified != out[j].Verified {
+			return out[i].Verified
+		}
+		return out[i].Value < out[j].Value
+	})
+	return out
+}
+
+// ctfFlagsGet GET /api/ctf/flags/{id} → {candidates:[...]}
+func (s *Server) ctfFlagsGet(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.ctfTaskForFlag(w, r)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "candidates": s.ctfFlagViews(t)})
+}
+
+// ctfResultMarkdown 生成 CTF 结果报告（Markdown）——flag + 来源发现 + 复现 WP。
+func (s *Server) ctfResultMarkdown(t *Task) string {
+	views := s.ctfFlagViews(t)
+	var sb strings.Builder
+	title := strings.TrimSpace(t.Name)
+	if title == "" {
+		title = strings.TrimSpace(t.Goal)
+	}
+	if title == "" {
+		title = "CTF 任务"
+	}
+	fmt.Fprintf(&sb, "# CTF 解题报告 — %s\n\n", title)
+	if strings.TrimSpace(t.Description) != "" {
+		fmt.Fprintf(&sb, "- 题目地址：%s\n", strings.TrimSpace(t.Description))
+	}
+	if strings.TrimSpace(t.Goal) != "" {
+		fmt.Fprintf(&sb, "- 目标：%s\n", strings.TrimSpace(t.Goal))
+	}
+	fmt.Fprintf(&sb, "- 任务：%s\n\n", t.ID)
+	if len(views) == 0 {
+		sb.WriteString("## Flag\n\n未找到 flag 候选。\n")
+		return sb.String()
+	}
+	sb.WriteString("## Flag\n\n")
+	seen := map[string]bool{}
+	for _, v := range views {
+		status := "候选"
+		if v.Verified {
+			status = "已验证"
+		}
+		fmt.Fprintf(&sb, "- `%s`（%s）\n", v.Value, status)
+		if v.FindingID != 0 && !seen[v.Value] {
+			fmt.Fprintf(&sb, "  - 来源发现 #%d · %s（%s）\n", v.FindingID, v.FindingName, v.Severity)
+		}
+		seen[v.Value] = true
+	}
+	sb.WriteString("\n")
+	done := map[string]bool{}
+	for _, v := range views {
+		if done[v.Value] || strings.TrimSpace(v.Writeup) == "" {
+			continue
+		}
+		done[v.Value] = true
+		fmt.Fprintf(&sb, "## 复现过程（WP）— `%s`\n\n", v.Value)
+		sb.WriteString(strings.TrimSpace(v.Writeup))
+		sb.WriteString("\n\n")
+	}
+	return sb.String()
+}
+
+// ctfResultReport GET /api/ctf/flags/{id}/report → {markdown}
+func (s *Server) ctfResultReport(w http.ResponseWriter, r *http.Request) {
+	t, ok := s.ctfTaskForFlag(w, r)
+	if !ok {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "markdown": s.ctfResultMarkdown(t)})
 }
 
 // ctfFlagsVerify POST /api/ctf/flags/{id}/verify {value} → 人工确认该 flag 为已验证。

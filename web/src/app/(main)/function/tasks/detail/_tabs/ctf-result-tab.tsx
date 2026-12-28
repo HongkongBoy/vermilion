@@ -1,127 +1,132 @@
 "use client";
 
 /**
- * ctf-result-tab.tsx：CTF 场景专用「结果」tab。
- * 显示从任务活动/节点里抓到的 flag 候选；候选要人工点「确认」才算已验证（没有平台校验器时不假装验过）。
+ * ctf-result-tab.tsx：CTF 场景专用「结果」tab —— 和「报告」页一样的报告样式：
+ * Markdown 渲染 + 「下载 Word」 + 「复制」。数据来自 /api/ctf/flags/{taskId}/report。
  */
 
 import * as React from "react";
 
-import { Badge } from "@/components/ui/badge";
+import { CheckIcon, CopyIcon, FileDownIcon, FileTextIcon } from "lucide-react";
+import { toast } from "sonner";
+
+import { Markdown } from "@/components/markdown";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getToken } from "@/lib/api/http";
+import { copyText } from "@/lib/utils";
 
-type Json = Record<string, any>;
-type Candidate = { value: string; verified: boolean; finding_id?: number; finding_name?: string; severity?: string; writeup?: string };
-
-function getToken(): string {
-  if (typeof window === "undefined") return "";
-  return window.localStorage.getItem("vermilion_token") || "";
-}
-
-async function ctfCall<T = Json>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(`/api/ctf${path}`, {
+async function ctfFetch(path: string, init?: RequestInit): Promise<Response> {
+  const token = getToken();
+  return fetch(`/api/ctf${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${getToken()}`,
-      ...(init?.headers || {}),
-    },
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init?.headers || {}) },
   });
-  const text = await r.text();
-  let data: any = {};
-  try {
-    data = text ? JSON.parse(text) : {};
-  } catch {
-    data = { error: text };
-  }
-  if (!r.ok) throw new Error(data?.error || `请求失败 (${r.status})`);
-  return data as T;
 }
 
 export function CtfResultTab({ taskId }: { taskId: string }) {
-  const [candidates, setCandidates] = React.useState<Candidate[] | null>(null);
-  const [err, setErr] = React.useState("");
-  const [busy, setBusy] = React.useState("");
-
-  const load = React.useCallback(() => {
-    ctfCall<{ candidates?: Candidate[] }>(`/flags/${encodeURIComponent(taskId)}`)
-      .then((r) => {
-        setCandidates(r.candidates || []);
-        setErr("");
-      })
-      .catch((e) => setErr(e instanceof Error ? e.message : String(e)));
-  }, [taskId]);
+  const [markdown, setMarkdown] = React.useState<string>("");
+  const [loading, setLoading] = React.useState(true);
+  const [copied, setCopied] = React.useState(false);
+  const [downloading, setDownloading] = React.useState(false);
 
   React.useEffect(() => {
-    load();
-    const t = window.setInterval(load, 8000);
-    return () => window.clearInterval(t);
-  }, [load]);
-
-  async function verify(value: string) {
-    setBusy(value);
-    try {
-      await ctfCall(`/flags/${encodeURIComponent(taskId)}/verify`, {
-        method: "POST",
-        body: JSON.stringify({ value }),
+    let active = true;
+    setLoading(true);
+    ctfFetch(`/flags/${encodeURIComponent(taskId)}/report`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`report: ${r.status}`);
+        return r.json() as Promise<{ markdown?: string }>;
+      })
+      .then((d) => {
+        if (active) setMarkdown(d.markdown || "");
+      })
+      .catch(() => {
+        if (active) setMarkdown("");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
-      load();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy("");
+    return () => {
+      active = false;
+    };
+  }, [taskId]);
+
+  async function copy() {
+    if (!markdown) return;
+    const ok = await copyText(markdown);
+    if (ok) {
+      setCopied(true);
+      toast.success("已复制 Markdown");
+      setTimeout(() => setCopied(false), 1500);
+    } else {
+      toast.error("复制失败，请手动选择文本复制");
     }
   }
 
+  async function downloadDocx() {
+    setDownloading(true);
+    try {
+      const r = await ctfFetch(`/flags/${encodeURIComponent(taskId)}/docx`);
+      if (!r.ok) throw new Error(`docx: ${r.status}`);
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `CTF解题报告-${taskId}.docx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success("Word 已开始下载");
+    } catch {
+      toast.error("Word 下载失败，请确认已安装 python 与 python-docx");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  let content: React.ReactNode;
+  if (loading) {
+    content = (
+      <div className="text-muted-foreground flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-sm">
+        <FileTextIcon className="size-8 opacity-40" />
+        加载中…
+      </div>
+    );
+  } else if (markdown) {
+    content = (
+      <div className="bg-muted/20 max-h-[60vh] overflow-auto rounded-md border p-4">
+        <Markdown text={markdown} />
+      </div>
+    );
+  } else {
+    content = (
+      <div className="text-muted-foreground flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-sm">
+        <FileTextIcon className="size-8 opacity-40" />
+        暂无结果
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-3">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Flag 结果</CardTitle>
-          <CardDescription>候选 = 从任务输出里抓到的 flag 形态字符串（未验证）；人工确认后才算「已验证」。</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2">
-          {err ? (
-            <div className="border-destructive/40 bg-destructive/5 text-destructive flex items-center gap-3 rounded-md border p-3 text-sm">
-              <span className="min-w-0 flex-1">{err}</span>
-              <Button size="sm" variant="outline" onClick={load}>
-                重试
-              </Button>
-            </div>
-          ) : null}
-          {!candidates ? (
-            <div className="text-muted-foreground text-sm">加载中…</div>
-          ) : candidates.length === 0 ? (
-            <p className="text-muted-foreground text-sm">还没有发现 flag 候选。任务继续跑，找到后会出现在这里。</p>
-          ) : (
-            candidates.map((c) => (
-              <div key={c.value} className="flex flex-col gap-2 rounded-md border p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={c.verified ? "default" : "secondary"}>{c.verified ? "已验证" : "候选"}</Badge>
-                  <code className="text-sm break-all font-semibold">{c.value}</code>
-                  {!c.verified ? (
-                    <Button size="sm" variant="outline" disabled={busy !== ""} onClick={() => void verify(c.value)}>
-                      {busy === c.value ? "确认中…" : "确认为正确 flag"}
-                    </Button>
-                  ) : null}
-                </div>
-                {c.finding_id ? (
-                  <div className="text-muted-foreground text-xs">
-                    来源发现 #{c.finding_id} · {c.finding_name || ""} {c.severity ? `· ${c.severity}` : ""}
-                  </div>
-                ) : null}
-                {c.writeup ? (
-                  <details className="bg-muted/30 rounded border p-2 text-xs" open={!c.verified ? false : undefined}>
-                    <summary className="cursor-pointer font-medium">复现 WP（writeup）</summary>
-                    <pre className="mt-2 max-h-[480px] overflow-auto text-xs break-words whitespace-pre-wrap">{c.writeup}</pre>
-                  </details>
-                ) : null}
-              </div>
-            ))
+    <Card>
+      <CardHeader className="flex-row items-center justify-between">
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <FileTextIcon className="size-4" /> CTF 解题结果（Markdown）
+        </CardTitle>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={downloadDocx} disabled={downloading || !markdown}>
+            <FileDownIcon /> {downloading ? "生成中…" : "下载 Word"}
+          </Button>
+          {markdown && (
+            <Button size="sm" variant="outline" onClick={copy}>
+              {copied ? <CheckIcon /> : <CopyIcon />} 复制
+            </Button>
           )}
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      </CardHeader>
+      <CardContent>{content}</CardContent>
+    </Card>
   );
 }
