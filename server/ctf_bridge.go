@@ -205,6 +205,7 @@ func (s *Server) ctfBridgeGetLink(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "这个任务没有 Heimdall 记录（不是 CTF 场景创建或尚未启动）")
 		return
 	}
+	go s.ctfBridgeSyncStatus(id)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "link": link})
 }
 
@@ -252,3 +253,58 @@ func ctfAssetMode(assetMode string) bool {
 }
 
 var _ = url.URL{}
+
+
+// ctfVermilionStatus 把 CTF 引擎的 progress.status 映射成 vermilion 任务状态。
+func ctfVermilionStatus(heimdallStatus string) string {
+	switch strings.ToLower(strings.TrimSpace(heimdallStatus)) {
+	case "running", "starting", "queued":
+		return "running"
+	case "done":
+		return "done"
+	case "timeout":
+		return "timeout"
+	case "failed":
+		return "failed"
+	case "stopped", "stopping":
+		return "stopped"
+	}
+	return ""
+}
+
+// ctfBridgeSyncStatus 读取 CTF 引擎进度，把 vermilion 任务状态同步到真实状态。
+// CTF 任务不跑 vermilion 引擎，所以它们的生命周期状态由这里驱动。
+func (s *Server) ctfBridgeSyncStatus(taskID string) {
+	ctfBridgeMu.Lock()
+	link, ok := ctfBridgeLoad()[taskID]
+	ctfBridgeMu.Unlock()
+	if !ok {
+		return
+	}
+	st, body, err := ctfBridgeGET("/api/progress/" + url.PathEscape(link.Code) + "?project=" + url.QueryEscape(link.Project))
+	if err != nil || st >= 400 {
+		return
+	}
+	var p struct {
+		Status string `json:"status"`
+	}
+	if json.Unmarshal(body, &p) != nil {
+		return
+	}
+	mapped := ctfVermilionStatus(p.Status)
+	if mapped == "" {
+		return
+	}
+	t, ok := s.m.Task(taskID)
+	if !ok || t == nil {
+		return
+	}
+	if t.lifecycleSnapshot().Status == mapped {
+		return
+	}
+	if err := s.m.SetTaskStatus(taskID, mapped); err != nil {
+		log.Printf("[ctf] task %s 状态同步失败: %v", taskID, err)
+		return
+	}
+	log.Printf("[ctf] task %s 状态同步 → %s（CTF 引擎 %s）", taskID, mapped, p.Status)
+}

@@ -440,3 +440,133 @@ export function CtfGraphTab({ taskId }: { taskId: string }) {
     </div>
   );
 }
+
+
+export function CtfConversationTab({ taskId }: { taskId: string }) {
+  const { link, err: linkErr, reload: reloadLink } = useCtfLink(taskId);
+  const [progress, setProgress] = React.useState<Json | null>(null);
+  const [detail, setDetail] = React.useState<Json | null>(null);
+  const [err, setErr] = React.useState("");
+  const [callCount, setCallCount] = React.useState(0);
+  const latestIdRef = React.useRef("");
+
+  React.useEffect(() => {
+    if (!link) return;
+    const load = () => {
+      ctffetch<Json>(`/progress/${encodeURIComponent(link.code)}?project=${encodeURIComponent(link.project)}`)
+        .then(setProgress)
+        .catch(() => {});
+    };
+    load();
+    const t = window.setInterval(load, 5000);
+    return () => window.clearInterval(t);
+  }, [link]);
+
+  const loadCalls = React.useCallback(() => {
+    if (!link) return;
+    ctffetch<Json>(`/sessions/${encodeURIComponent(link.code)}?project=${encodeURIComponent(link.project)}`)
+      .then((r) => {
+        const items: Json[] = r.items || [];
+        setCallCount(items.length);
+        const top = items[0];
+        if (!top) return;
+        const id = String(top.id);
+        if (latestIdRef.current === id) return;
+        latestIdRef.current = id;
+        return ctffetch<Json>(`/sessions/${encodeURIComponent(link.code)}/${encodeURIComponent(id)}?project=${encodeURIComponent(link.project)}`)
+          .then(setDetail)
+          .catch((e) => setErr(errMsg(e)));
+      })
+      .catch((e) => setErr(errMsg(e)));
+  }, [link]);
+
+  React.useEffect(() => {
+    loadCalls();
+    const t = window.setInterval(loadCalls, 5000);
+    return () => window.clearInterval(t);
+  }, [loadCalls]);
+
+  function refresh() {
+    latestIdRef.current = "";
+    loadCalls();
+  }
+
+  if (linkErr) return <NoLink err={linkErr} retry={reloadLink} />;
+  if (!link) {
+    return (
+      <div className="text-muted-foreground flex items-center gap-2 text-sm">
+        <Loader2Icon className="size-4 animate-spin" /> 加载 CTF 任务…
+      </div>
+    );
+  }
+  if (err) return <NoLink err={err} retry={refresh} />;
+
+  const msgs: Json[] = (detail?.messages || []).filter((m: Json) => String(m.role) !== "system");
+  const textOf = (pt: Json) => String(pt?.text ?? pt?.content ?? "");
+  const st = String(progress?.status || "idle");
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-sm">
+          CTF 解题过程
+          {progress ? (
+            <span className="text-muted-foreground">
+              {" · "}状态 <b>{STATUS_LABEL[st] || st}</b> · turns {num(progress.turns)} · token {num(progress.tokens?.total_tokens)} · 已用{" "}
+              {progress.elapsed_sec != null ? fmtSecs(progress.elapsed_sec) : "—"}
+            </span>
+          ) : null}
+          <span className="text-muted-foreground"> · 已调用模型 {callCount} 次</span>
+        </div>
+        <Button size="sm" variant="outline" onClick={refresh}>
+          <RefreshCwIcon className="size-4" /> 刷新
+        </Button>
+      </div>
+
+      {!detail ? (
+        <div className="text-muted-foreground flex items-center gap-2 text-sm">
+          <Loader2Icon className="size-4 animate-spin" /> 加载对话…
+        </div>
+      ) : msgs.length === 0 ? (
+        <p className="text-muted-foreground text-sm">还没有对话内容（任务刚启动，稍等）。</p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {msgs.map((m, i) => {
+            const role = String(m.role || "");
+            const parts: Json[] = Array.isArray(m.parts) ? m.parts : [];
+            const isAssistant = role === "assistant";
+            return (
+              <div key={i} className={"rounded-md border p-3 text-sm " + (isAssistant ? "bg-card" : "bg-muted/40")}>
+                <div className="text-muted-foreground mb-1 text-[11px] font-semibold uppercase">{isAssistant ? "agent" : "user / 工具"}</div>
+                {parts.map((pt, j) => {
+                  if (pt.kind === "map" || pt.kind === "brief") {
+                    return (
+                      <div key={j}>
+                        <Badge variant="secondary">{pt.kind}</Badge>
+                        <pre className="max-h-80 overflow-auto text-xs break-all whitespace-pre-wrap">{textOf(pt)}</pre>
+                      </div>
+                    );
+                  }
+                  const text = textOf(pt);
+                  if (!isAssistant && text.startsWith("[tool_result]")) {
+                    return (
+                      <details key={j} className="text-xs">
+                        <summary className="text-muted-foreground cursor-pointer">🔧 工具结果（{text.length} 字）</summary>
+                        <pre className="max-h-80 overflow-auto text-xs break-all whitespace-pre-wrap">{text.replace(/^\[tool_result\]\s*/, "")}</pre>
+                      </details>
+                    );
+                  }
+                  return (
+                    <pre key={j} className="max-h-[600px] overflow-auto font-sans text-sm break-words whitespace-pre-wrap">
+                      {text}
+                    </pre>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

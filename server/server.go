@@ -543,6 +543,12 @@ func (s *Server) restoreTaskRuntimes() {
 	// occupants without live loops, which could permanently block the persistent
 	// FIFO. Paused loops remain idle; queued tasks are admitted below as slots allow.
 	for _, t := range m.List() {
+		// CTF 场景任务由 CTF 引擎执行：启动恢复时绝不能交给 vermilion 引擎（无 goal 会被立刻判 done）。
+		// 状态改成跟随 CTF 引擎进度（running/done/timeout/failed/stopped）。
+		if t.AssetMode == "ctf" {
+			go s.ctfBridgeSyncStatus(t.ID)
+			continue
+		}
 		lifecycle := t.lifecycleSnapshot()
 		window := t.windowSnapshot()
 		if !(lifecycle.Status == "created" && !window.startsAt.IsZero()) && !lifecycle.Queued && !isTerminalStatus(lifecycle.Status) && window.allowed(time.Now()) {
@@ -1490,6 +1496,11 @@ func (s *Server) resolvedTaskStatus(t *Task) string {
 		return "running"
 	}
 	lifecycle := t.lifecycleSnapshot()
+	// CTF 场景任务由 CTF 引擎执行，不走 vermilion engine：直接采用同步过来的 lifecycle.Status，
+	// 否则会落进下面「engine.Started 才算 running」的分支，永远显示 created。
+	if t.AssetMode == "ctf" && lifecycle.Status != "" {
+		return lifecycle.Status
+	}
 	if isTerminalStatus(lifecycle.Status) || lifecycle.Status == "stopping" {
 		return lifecycle.Status
 	}

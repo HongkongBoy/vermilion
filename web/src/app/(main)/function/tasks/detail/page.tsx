@@ -47,7 +47,7 @@ import type { LLMProfile, Task } from "@/lib/types";
 
 import { AssetsTab } from "./_tabs/assets-tab";
 import { BroadcastTab } from "./_tabs/broadcast-tab";
-import { CtfGraphTab, CtfSessionTab } from "./_tabs/ctf-tab";
+import { CtfConversationTab, CtfGraphTab } from "./_tabs/ctf-tab";
 import { CoverageGraphTab } from "./_tabs/coverage-graph-tab";
 import { FindingsTab } from "./_tabs/findings-tab";
 import { GraphTab } from "./_tabs/graph-tab";
@@ -62,7 +62,6 @@ import { TrajectoryTab } from "./_tabs/trajectory-tab";
 
 const TABS = [
   { value: "sessions", label: "会话" },
-  { value: "ctf-session", label: "CTF 会话" },
   { value: "ctf-graph", label: "CTF 探索图" },
   { value: "trajectory", label: "轨迹" },
   { value: "overview", label: "总览" },
@@ -293,15 +292,6 @@ function TaskDetailInner() {
     return () => clearInterval(timer);
   }, [load]);
 
-  // CTF 场景任务：进来默认看「CTF 会话」（Heimdall 的完整调用/messages），而不是空的普通会话 tab。
-  const ctfDefaultTabRef = React.useRef("");
-  React.useEffect(() => {
-    if (!task || task.asset_mode !== "ctf") return;
-    if (ctfDefaultTabRef.current === task.id) return;
-    ctfDefaultTabRef.current = task.id;
-    setTab("ctf-session");
-  }, [task]);
-
   async function togglePause() {
     if (task && ["done", "failed", "timeout"].includes(task.status)) return;
     const next = !paused;
@@ -432,7 +422,7 @@ function TaskDetailInner() {
           <TabsList variant="default" className="min-w-max">
             {TABS.filter((t) => {
               if (t.value === "software-audit") return task.asset_mode === "binary_audit";
-              if (t.value === "ctf-session" || t.value === "ctf-graph") return task.asset_mode === "ctf";
+              if (t.value === "ctf-graph") return task.asset_mode === "ctf";
               return true;
             }).map((t) => (
               <TabsTrigger key={t.value} value={t.value}>
@@ -508,10 +498,7 @@ function TaskDetailInner() {
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
         <TabsContent value="sessions" className="mt-0">
-          <SessionsTab taskId={id} />
-        </TabsContent>
-        <TabsContent value="ctf-session" className="mt-0">
-          <CtfSessionTab taskId={id} />
+          {task.asset_mode === "ctf" ? <CtfConversationTab taskId={id} /> : <SessionsTab taskId={id} />}
         </TabsContent>
         <TabsContent value="ctf-graph" className="mt-0">
           <CtfGraphTab taskId={id} />
