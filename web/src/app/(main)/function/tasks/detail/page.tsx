@@ -47,6 +47,7 @@ import type { LLMProfile, Task } from "@/lib/types";
 
 import { AssetsTab } from "./_tabs/assets-tab";
 import { BroadcastTab } from "./_tabs/broadcast-tab";
+import { CtfGraphTab, CtfSessionTab } from "./_tabs/ctf-tab";
 import { CoverageGraphTab } from "./_tabs/coverage-graph-tab";
 import { FindingsTab } from "./_tabs/findings-tab";
 import { GraphTab } from "./_tabs/graph-tab";
@@ -61,6 +62,8 @@ import { TrajectoryTab } from "./_tabs/trajectory-tab";
 
 const TABS = [
   { value: "sessions", label: "会话" },
+  { value: "ctf-session", label: "CTF 会话" },
+  { value: "ctf-graph", label: "CTF 探索图" },
   { value: "trajectory", label: "轨迹" },
   { value: "overview", label: "总览" },
   { value: "graph", label: "探索链路" },
@@ -418,7 +421,11 @@ function TaskDetailInner() {
         {/* Tabs */}
         <div className="no-scrollbar min-w-0 overflow-x-auto">
           <TabsList variant="default" className="min-w-max">
-            {TABS.filter((t) => t.value !== "software-audit" || task.asset_mode === "binary_audit").map((t) => (
+            {TABS.filter((t) => {
+              if (t.value === "software-audit") return task.asset_mode === "binary_audit";
+              if (t.value === "ctf-session" || t.value === "ctf-graph") return task.asset_mode === "ctf";
+              return true;
+            }).map((t) => (
               <TabsTrigger key={t.value} value={t.value}>
                 {t.label}
                 {t.value === "intercept" && interceptPendingCount > 0 && (
@@ -493,6 +500,12 @@ function TaskDetailInner() {
         <div className="flex min-w-0 flex-1 flex-col">
         <TabsContent value="sessions" className="mt-0">
           <SessionsTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="ctf-session" className="mt-0">
+          <CtfSessionTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="ctf-graph" className="mt-0">
+          <CtfGraphTab taskId={id} />
         </TabsContent>
         <TabsContent value="trajectory" className="mt-0">
           <TrajectoryTab key={id} taskId={id} />
