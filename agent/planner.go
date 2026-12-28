@@ -898,6 +898,9 @@ func (p *Planner) Plan(ctx context.Context, taskID int64, as *db.AssetStore, ts 
 	// 代码占有的 Bash/MCP 使用边界：对全部四级模板、DB 当前提示词、用户自定义模板和
 	// 旧任务快照一律追加，与 Guard 前置拦截行为保持一致。
 	sysBody += plannerBashGuardSpec
+	if IsCTFTask(taskID) {
+		sysBody += "\n\n【CTF 模式】这是 CTF 解题任务：只规划如何拿到 flag；方向要少而具体（注入利用、读文件、绕过滤等），不要做资产测绘、覆盖度、漏洞报告类规划；能交给一个 worker 脚本干完就别拆多条。"
+	}
 	if p.webSearch.Enabled {
 		sysBody += plannerWebResearchSpec
 	}

@@ -678,7 +678,13 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// The run-wide intent is not the current tool action. Do not forward it or
 	// inherit a parent run's background into the action reviewer.
 	ctx = intercept.WithReviewContext(ctx, runDir, intercept.ReviewBackground{})
-	overview := renderWorkerGraphOverview(tsx.graphOverviewData())
+	// CTF worker 不用整份 graph_overview（省上下文）：只给一句简短开场。
+	var overview string
+	if IsCTFTask(taskID) {
+		overview = "开始执行。先写脚本批量探测（python/bash 循环）；命令输出用 head/tail/grep 控制；拿到 flag 立刻停止并回报。"
+	} else {
+		overview = renderWorkerGraphOverview(tsx.graphOverviewData())
+	}
 	sysBody := workerSystem(w.proxyAddr, w.proxyCACert, w.workDir, runDir, name, w.taskPromptOverride(), isolationEnabled)
 	if w.wantConstraints() {
 	}
@@ -703,6 +709,9 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 		}
 	}
 	sysBody += "\n\n开始执行上面这条意图：只做它、只产生事实、assets、待审候选、做完即停。"
+	if IsCTFTask(taskID) {
+		sysBody += "\n\n【CTF 模式提示】你是 CTF 选手，唯一目标：拿到 flag。优先用 bash/python 写脚本批量探测/盲注，避免逐条手试；命令输出用 head/tail/grep 自己截断（大输出会溢写文件只留头部+路径）；拿到 flag 立刻回报并停止，不要写长篇报告、不要做资产测绘/覆盖度。"
+	}
 	system, boundary := deferredSystem(sysBody, def)
 	// 任务级 deadline(经 ctx 注入)夹逼本 run 的墙钟预算 + 决定收尾词(见 taskclock.go)。
 	tc := taskClockFrom(ctx)
@@ -727,6 +736,10 @@ func (w *Worker) execute(ctx context.Context, name string, taskID int64, as *db.
 	// 文件硬边界/大输出溢出目录/会话待办。差异字段在下方覆写：联网搜索七字段、行/墙钟预算、
 	// settlement（任务 deadline 夹逼时用 wrapupSettlementForTask）、Compaction/NonStreaming/MaxTokens。
 	opts := baseAgentOptions(runDir, w.workDir, w.proxyAddr, w.proxyCACert)
+	if IsCTFTask(taskID) {
+		// CTF 场景：工具输出上限调小（默认 30000 字符），大输出溢写文件只留头 + 路径。
+		opts.MaxToolOutputChars = 8000
+	}
 	opts.Provider = w.prov
 	opts.SystemPrompt = system
 	opts.DynamicBoundary = boundary
