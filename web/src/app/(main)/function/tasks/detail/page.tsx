@@ -47,7 +47,6 @@ import type { LLMProfile, Task } from "@/lib/types";
 
 import { AssetsTab } from "./_tabs/assets-tab";
 import { BroadcastTab } from "./_tabs/broadcast-tab";
-import { CtfConversationTab, CtfGraphTab, CtfResultTab, CtfTrajectoryTab } from "./_tabs/ctf-tab";
 import { CoverageGraphTab } from "./_tabs/coverage-graph-tab";
 import { FindingsTab } from "./_tabs/findings-tab";
 import { GraphTab } from "./_tabs/graph-tab";
@@ -62,7 +61,6 @@ import { TrajectoryTab } from "./_tabs/trajectory-tab";
 
 const TABS = [
   { value: "sessions", label: "会话" },
-  { value: "ctf-graph", label: "CTF 探索图" },
   { value: "trajectory", label: "轨迹" },
   { value: "overview", label: "总览" },
   { value: "graph", label: "探索链路" },
@@ -74,7 +72,6 @@ const TABS = [
   { value: "software-audit", label: "软件审计" },
   { value: "intercept", label: "拦截审批" },
   { value: "report", label: "报告" },
-  { value: "ctf-result", label: "结果" },
 ];
 
 function taskProfileIDs(task: Task): string[] {
@@ -421,14 +418,7 @@ function TaskDetailInner() {
         {/* Tabs */}
         <div className="no-scrollbar min-w-0 overflow-x-auto">
           <TabsList variant="default" className="min-w-max">
-            {TABS.filter((t) => {
-              if (task.asset_mode === "ctf") {
-                return ["sessions", "trajectory", "overview", "ctf-graph", "ctf-result"].includes(t.value);
-              }
-              if (t.value === "software-audit") return task.asset_mode === "binary_audit";
-              if (t.value === "ctf-graph" || t.value === "ctf-result") return false;
-              return true;
-            }).map((t) => (
+            {TABS.filter((t) => t.value !== "software-audit" || task.asset_mode === "binary_audit").map((t) => (
               <TabsTrigger key={t.value} value={t.value}>
                 {t.label}
                 {t.value === "intercept" && interceptPendingCount > 0 && (
@@ -502,16 +492,10 @@ function TaskDetailInner() {
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
         <TabsContent value="sessions" className="mt-0">
-          {task.asset_mode === "ctf" ? <CtfConversationTab taskId={id} /> : <SessionsTab taskId={id} />}
-        </TabsContent>
-        <TabsContent value="ctf-graph" className="mt-0">
-          <CtfGraphTab taskId={id} />
-        </TabsContent>
-        <TabsContent value="ctf-result" className="mt-0">
-          <CtfResultTab taskId={id} />
+          <SessionsTab taskId={id} />
         </TabsContent>
         <TabsContent value="trajectory" className="mt-0">
-          {task.asset_mode === "ctf" ? <CtfTrajectoryTab taskId={id} /> : <TrajectoryTab key={id} taskId={id} />}
+          <TrajectoryTab key={id} taskId={id} />
         </TabsContent>
         <TabsContent value="overview" className="mt-0">
           <OverviewTab taskId={id} />

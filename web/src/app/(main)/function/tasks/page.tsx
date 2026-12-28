@@ -1300,10 +1300,10 @@ const TaskRow = React.memo(function TaskRow({
       >
         {task.tokens ? (
           <span className="text-muted-foreground">
-            输入 <span className="text-foreground">{fmtTokens(task.tokens.input_tokens)}</span>
-            {" · 缓存 "}
+            入 <span className="text-foreground">{fmtTokens(task.tokens.input_tokens)}</span>
+            {" · 缓 "}
             <span className="text-foreground">{fmtTokens(task.tokens.cache_read_tokens)}</span>
-            {" · 输出 "}
+            {" · 出 "}
             <span className="text-foreground">{fmtTokens(task.tokens.output_tokens)}</span>
           </span>
         ) : (
@@ -1382,12 +1382,14 @@ const TaskCard = React.memo(function TaskCard({
         <StatusBadge domain="task" value={task.status} dot />
       </div>
 
-      <div
-        className="bg-muted/50 text-muted-foreground line-clamp-2 h-12 rounded-lg px-2.5 py-2 text-xs"
-        title={task.goal || undefined}
-      >
-        {task.goal || "（未填写目标）"}
-      </div>
+      {task.goal && (
+        <div
+          className="bg-muted/50 text-muted-foreground line-clamp-2 rounded-lg px-2.5 py-2 text-xs"
+          title={task.goal}
+        >
+          {task.goal}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
         <span className="text-muted-foreground">
@@ -1429,21 +1431,10 @@ const TaskCard = React.memo(function TaskCard({
           <span>{secs > 0 ? fmtDuration(secs) : "—"}</span>
           {task.tokens && (
             <span
-              className="inline-flex flex-wrap items-center gap-x-1.5"
               title={`输入 ${task.tokens.input_tokens} · 缓存 ${task.tokens.cache_read_tokens} · 输出 ${task.tokens.output_tokens}`}
             >
-              <span>Token</span>
-              <span>
-                输入 <span className="text-foreground font-medium">{fmtTokens(task.tokens.input_tokens)}</span>
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                缓存 <span className="text-foreground font-medium">{fmtTokens(task.tokens.cache_read_tokens)}</span>
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>
-                输出 <span className="text-foreground font-medium">{fmtTokens(task.tokens.output_tokens)}</span>
-              </span>
+              Token {fmtTokens(task.tokens.input_tokens)}/{fmtTokens(task.tokens.cache_read_tokens)}/
+              {fmtTokens(task.tokens.output_tokens)}
             </span>
           )}
         </div>
@@ -3246,7 +3237,6 @@ function CategoryManagementSheet({
                             <SelectItem value="vuln_research">漏洞挖掘</SelectItem>
                             <SelectItem value="code_audit">代码审计（仓库/文件/函数/污点）</SelectItem>
                             <SelectItem value="binary_audit">软件安全审计（APK/EXE 静态扫描）</SelectItem>
-                  <SelectItem value="ctf">CTF 解题（无需资产）</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -3407,28 +3397,6 @@ function CreateTaskSheet({
   onCategoriesChanged: () => void;
 }) {
   const [open, setOpen] = React.useState(false);
-
-  // 支持从任意功能页右上角的「新建任务」直接打开本抽屉：
-  // 1) 顶部栏/资产页带 ?new=1 跳转过来时，在本组件挂载时自动展开并清理 query；
-  // 2) 已经停留在任务页时，顶部栏通过自定义事件直接唤起已挂载的抽屉。
-  React.useEffect(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("new") === "1") {
-        setOpen(true);
-        params.delete("new");
-        const query = params.toString();
-        const nextURL = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
-        window.history.replaceState(window.history.state, "", nextURL);
-      }
-    } catch {
-      // URL 解析失败时忽略，不影响正常页面。
-    }
-    const handleOpenRequest = () => setOpen(true);
-    window.addEventListener("vermilion:open-new-task", handleOpenRequest);
-    return () => window.removeEventListener("vermilion:open-new-task", handleOpenRequest);
-  }, []);
-
   const [name, setName] = React.useState("");
   const [categoryID, setCategoryID] = React.useState<number | undefined>(undefined);
   const [description, setDescription] = React.useState("");
@@ -3465,10 +3433,6 @@ function CreateTaskSheet({
   const [executorAgents, setExecutorAgents] = React.useState<Agent[]>([]);
   // 【二开·P-INTENT·U2】止
   const [coverageEnabled, setCoverageEnabled] = React.useState(true); // 资产覆盖度功能;默认开。关闭=不计算/展示覆盖度、不累积范围、隐藏范围类工具(company 关联不受影响)
-  // 沙箱隔离 + 蜜罐识别与规避（任务级开关；初始值来自系统配置的全局默认 honeypot_avoidance_enabled）
-  const [honeypotAvoidanceEnabled, setHoneypotAvoidanceEnabled] = React.useState(false);
-  const [honeypotDefault, setHoneypotDefault] = React.useState(false);
-  const [honeypotRunnerAvailable, setHoneypotRunnerAvailable] = React.useState<boolean | null>(null);
   const [interceptRules, setInterceptRules] = React.useState<AssetInterceptRuleInput[]>([]); // 任务级资产拦截规则(仅本任务生效,不进全局表)
   // 方式1 文件上传:建任务前把文件暂存到 drafts/<draftId>/uploads/,拿回绝对路径追加进描述。
   const [uploading, setUploading] = React.useState(false);
@@ -3495,19 +3459,6 @@ function CreateTaskSheet({
       .then((r) => {
         const m = r.find((s) => s.name === "minihunt");
         if (m) setMinihuntMcpId(m.id);
-      })
-      .catch(() => {});
-  }, []);
-
-  // 创建任务：沙箱与蜜罐开关默认跟随系统配置的全局默认值。
-  React.useEffect(() => {
-    api
-      .settings()
-      .then((s) => {
-        const enabled = Boolean(s.honeypot_avoidance_enabled ?? s.anti_honeypot_enabled);
-        setHoneypotDefault(enabled);
-        setHoneypotAvoidanceEnabled(enabled);
-        setHoneypotRunnerAvailable(Boolean(s.honeypot_avoidance_runner_available));
       })
       .catch(() => {});
   }, []);
@@ -3681,7 +3632,6 @@ function CreateTaskSheet({
         // 【二开·P-INTENT·U2】止
         planHeartbeatSeconds: heartbeatSec,
         coverageEnabled,
-        honeypotAvoidanceEnabled,
         // 【二开·P-TPL·U2】起
         plannerPrompt: plannerPrompt.trim(),
         plannerTemplateId: plannerTemplateID ?? 0,
@@ -3730,7 +3680,6 @@ function CreateTaskSheet({
       setPreAgent("");
       setExecMode("worker");
       setCoverageEnabled(true);
-      setHoneypotAvoidanceEnabled(honeypotDefault);
       setInterceptRules([]);
       setUploadCount(0);
       draftIdRef.current = "";
@@ -3845,11 +3794,7 @@ function CreateTaskSheet({
                   <SelectItem value="binary_audit">软件安全审计（APK/EXE 静态扫描）</SelectItem>
                 </SelectContent>
               </Select>
-              <FieldDescription>
-                {assetMode === "ctf"
-                  ? "CTF 场景不需要资产模式：它只作标记，选 CTF 场景时自动带出；在下方「描述」里粘贴题目地址即可。"
-                  : "资产图模式标签：随任务落库，选场景自动带出；资产展示差异化后续按此实现。"}
-              </FieldDescription>
+              <FieldDescription>资产图模式标签：随任务落库，选场景自动带出；资产展示差异化后续按此实现。</FieldDescription>
             </Field>
             {/* 【二开·P-REVIEW·D12】止 */}
             {/* 【二开·minihunt】起 —— 小程序渗透场景：已打开小程序选择器（m 列表来自 minihunt MCP list_miniapps） */}
@@ -4288,25 +4233,7 @@ function CreateTaskSheet({
                     态势图仅展示资产不显示进度，agent 也不再获得范围类工具。关闭不影响「关联企业资产范围」。
                   </p>
                 </div>
-                              <div className="grid gap-2">
-                  <label htmlFor="honeypot-avoidance-enabled" className="flex items-center gap-2 text-sm">
-                    <Checkbox
-                      id="honeypot-avoidance-enabled"
-                      checked={honeypotAvoidanceEnabled}
-                      onCheckedChange={(v) => setHoneypotAvoidanceEnabled(!!v)}
-                    />
-                    沙箱隔离 + 蜜罐识别与规避
-                  </label>
-                  <p className="text-muted-foreground text-xs">
-                    开启后：本任务的 Bash/网络探测在一次性隔离 Runner 容器内执行（非 root、只读 rootfs、独立网络、出口白名单），并启用蜜罐识别与规避（疑似蜜罐目标记录线索并绕开）。
-                    关闭则直接在宿主执行——代码审计 / 软件安全审计等不需要沙箱的任务可以关掉，省资源。
-                    默认跟随「系统配置」里的全局开关（当前：{honeypotDefault ? "开" : "关"}）。
-                    {honeypotRunnerAvailable === false
-                      ? " ⚠ 沙箱 Runner 当前不可用，开启后任务会被拒绝创建。"
-                      : ""}
-                  </p>
-                </div>
-</CollapsibleContent>
+              </CollapsibleContent>
             </Collapsible>
           </div>
         </div>

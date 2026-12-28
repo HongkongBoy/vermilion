@@ -543,12 +543,6 @@ func (s *Server) restoreTaskRuntimes() {
 	// occupants without live loops, which could permanently block the persistent
 	// FIFO. Paused loops remain idle; queued tasks are admitted below as slots allow.
 	for _, t := range m.List() {
-		// CTF 场景任务由 CTF 引擎执行：启动恢复时绝不能交给 vermilion 引擎（无 goal 会被立刻判 done）。
-		// 状态改成跟随 CTF 引擎进度（running/done/timeout/failed/stopped）。
-		if t.AssetMode == "ctf" {
-			go s.ctfBridgeSyncStatus(t.ID)
-			continue
-		}
 		lifecycle := t.lifecycleSnapshot()
 		window := t.windowSnapshot()
 		if !(lifecycle.Status == "created" && !window.startsAt.IsZero()) && !lifecycle.Queued && !isTerminalStatus(lifecycle.Status) && window.allowed(time.Now()) {
@@ -1497,11 +1491,6 @@ func (s *Server) resolvedTaskStatus(t *Task) string {
 		return "running"
 	}
 	lifecycle := t.lifecycleSnapshot()
-	// CTF 场景任务由 CTF 引擎执行，不走 vermilion engine：直接采用同步过来的 lifecycle.Status，
-	// 否则会落进下面「engine.Started 才算 running」的分支，永远显示 created。
-	if t.AssetMode == "ctf" && lifecycle.Status != "" {
-		return lifecycle.Status
-	}
 	if isTerminalStatus(lifecycle.Status) || lifecycle.Status == "stopping" {
 		return lifecycle.Status
 	}
@@ -2216,13 +2205,6 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 	}
 	// 【二开·P-LOG·S13】INFO 记建任务全貌（在既有 [task] 行上补二开字段）。
 	log.Printf("[task] 新建任务 #%s «%s» 目标: %s（pre_agent=%q 	worker_count=%d planner_template_id=%d review_enabled=%v asset_mode=%s）", t.ID, req.Description, req.Goal, req.PreAgent, req.WorkerCount, req.PlannerTemplateID, reviewEnabled, assetMode)
-	// CTF 场景（asset_mode=ctf）：交给 Heimdall 原版 CTF 求解器（Pi solver → Observer → Claude SDK goal loop），
-	// 不走 vermilion 的 planner/worker 引擎；任务详情里通过 /api/ctf/bridge/{id} 拿到 Heimdall 的会话与探索图。
-	if ctfAssetMode(assetMode) {
-		go s.ctfBridgeLaunch(t, req.Description+" "+req.Goal)
-		writeJSON(w, 201, taskDTO(t, s.resolvedTaskStatus(t)))
-		return
-	}
 	// 共享的建后流程(seed + 种子意图 + 后台目标分解 + engine.Run),与 spawn_task 复用同一段。
 	// launchTask 内部异步,不阻塞 UI —— 目标分解在后台可见地进行。
 	s.launchTask(t, req.Description+" "+req.Goal, req.SeedFirstIntent != nil && *req.SeedFirstIntent)
