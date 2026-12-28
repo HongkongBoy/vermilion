@@ -95,6 +95,7 @@ export default function CtfTaskPage() {
   const [selectedNode, setSelectedNode] = React.useState("");
   const [evidence, setEvidence] = React.useState<Json | null>(null);
   const [ready, setReady] = React.useState(false);
+  const [tab, setTab] = React.useState<"overview" | "session" | "graph">("overview");
 
   React.useEffect(() => {
     const p = new URLSearchParams(window.location.search);
@@ -251,6 +252,30 @@ export default function CtfTaskPage() {
         </span>
       </div>
 
+      <div className="flex flex-wrap gap-1 border-b pb-1">
+        {(
+          [
+            ["overview", "总览"],
+            ["session", "会话"],
+            ["graph", "探索图"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={
+              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors " +
+              (tab === id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "overview" ? (
+        <>
       <Card>
         <CardHeader>
           <CardTitle className="text-base">最新进展</CardTitle>
@@ -271,6 +296,32 @@ export default function CtfTaskPage() {
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">提交 Flag</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center gap-2">
+          <Input value={flag} onChange={(e) => setFlag(e.target.value)} placeholder="flag{...}" className="w-72" />
+          <Button
+            size="sm"
+            disabled={busy !== "" || !flag.trim()}
+            onClick={async () => {
+              await post("/flags", { code, flag: flag.trim(), project_id: project });
+              setFlag("");
+            }}
+          >
+            提交
+          </Button>
+          <span className="text-muted-foreground text-xs">提交后平台/校验器会判定；观察者据结果生成复盘。</span>
+        </CardContent>
+      </Card>
+
+
+        </>
+      ) : null}
+
+      {tab === "graph" ? (
+        <>
       <Card>
         <CardHeader>
           <CardTitle className="text-base">探索图</CardTitle>
@@ -391,31 +442,155 @@ export default function CtfTaskPage() {
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">提交 Flag</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-2">
-          <Input value={flag} onChange={(e) => setFlag(e.target.value)} placeholder="flag{...}" className="w-72" />
-          <Button
-            size="sm"
-            disabled={busy !== "" || !flag.trim()}
-            onClick={async () => {
-              await post("/flags", { code, flag: flag.trim(), project_id: project });
-              setFlag("");
-            }}
-          >
-            提交
-          </Button>
-          <span className="text-muted-foreground text-xs">提交后平台/校验器会判定；观察者据结果生成复盘。</span>
-        </CardContent>
-      </Card>
+
+        </>
+      ) : null}
+
+      {tab === "session" ? <SessionPane code={code} project={project} /> : null}
 
       {!progress && !err ? (
         <div className="text-muted-foreground flex items-center gap-2 text-sm">
           <Loader2Icon className="size-4 animate-spin" /> 加载中…
         </div>
       ) : null}
+    </div>
+  );
+}
+
+
+function SessionPane({ code, project }: { code: string; project: string }) {
+  const [calls, setCalls] = React.useState<Json[] | null>(null);
+  const [err, setErr] = React.useState("");
+  const [callId, setCallId] = React.useState("");
+  const [detail, setDetail] = React.useState<Json | null>(null);
+  const [loadingDetail, setLoadingDetail] = React.useState(false);
+
+  const loadCalls = React.useCallback(() => {
+    setErr("");
+    ctf<Json>(`/sessions/${encodeURIComponent(code)}?project=${encodeURIComponent(project)}`)
+      .then((r) => {
+        const items: Json[] = r.items || [];
+        setCalls(items);
+        setCallId((prev) => prev || (items.length ? String(items[0].id) : ""));
+      })
+      .catch((e) => setErr(errMsg(e)));
+  }, [code, project]);
+
+  React.useEffect(() => {
+    loadCalls();
+    const t = window.setInterval(loadCalls, 15000);
+    return () => window.clearInterval(t);
+  }, [loadCalls]);
+
+  React.useEffect(() => {
+    if (!callId) return;
+    setLoadingDetail(true);
+    ctf<Json>(`/sessions/${encodeURIComponent(code)}/${encodeURIComponent(callId)}?project=${encodeURIComponent(project)}`)
+      .then(setDetail)
+      .catch((e) => toast.error(errMsg(e)))
+      .finally(() => setLoadingDetail(false));
+  }, [callId, code, project]);
+
+  if (err) {
+    return (
+      <div className="border-destructive/40 bg-destructive/5 text-destructive flex items-center gap-3 rounded-md border p-3 text-sm">
+        <span className="min-w-0 flex-1">{err}</span>
+        <Button size="sm" variant="outline" onClick={loadCalls}>
+          重试
+        </Button>
+      </div>
+    );
+  }
+  if (!calls) {
+    return (
+      <div className="text-muted-foreground flex items-center gap-2 text-sm">
+        <Loader2Icon className="size-4 animate-spin" /> 加载会话…
+      </div>
+    );
+  }
+
+  const msgs: Json[] = detail?.messages || [];
+  const cur = calls.find((c) => String(c.id) === callId);
+  const textOf = (pt: Json) => String(pt?.text ?? pt?.content ?? JSON.stringify(pt));
+
+  return (
+    <div className="flex flex-col gap-3 md:flex-row">
+      <Card className="md:w-80 md:shrink-0">
+        <CardHeader>
+          <CardTitle className="text-base">会话 · {calls.length} 次 LLM 调用</CardTitle>
+          <CardDescription>Heimdall 每次模型调用（点开看完整 messages）</CardDescription>
+        </CardHeader>
+        <CardContent className="max-h-[640px] overflow-auto">
+          {calls.length === 0 ? (
+            <p className="text-muted-foreground text-sm">还没有调用记录。</p>
+          ) : (
+            <div className="flex flex-col gap-1">
+              {calls.map((c) => {
+                const u = c.usage || {};
+                const active = String(c.id) === callId;
+                return (
+                  <button
+                    key={String(c.id)}
+                    type="button"
+                    onClick={() => setCallId(String(c.id))}
+                    className={"rounded border px-2 py-1 text-left text-xs " + (active ? "bg-muted font-medium" : "hover:bg-muted/50")}
+                  >
+                    <div>
+                      {String(c.role || "solver")} · {String(c.model || "—")}
+                    </div>
+                    <div className="text-muted-foreground">
+                      {c.ts ? new Date(Number(c.ts) * 1000).toLocaleString() : ""} · {c.n_messages ?? 0} msg ·{" "}
+                      {Number(u.input_tokens || 0) + Number(u.output_tokens || 0)} tok
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="min-w-0 flex-1">
+        <CardHeader>
+          <CardTitle className="text-base">{cur ? String(cur.role || "solver") + " · " + String(cur.model || "") : "选择一次调用"}</CardTitle>
+          <CardDescription>
+            {cur
+              ? `${cur.id} · ${cur.n_messages ?? 0} messages · in ${cur.usage?.input_tokens ?? 0} / out ${cur.usage?.output_tokens ?? 0} · inject: ${(cur.inject || []).join(", ") || "—"} · status ${cur.status ?? ""}`
+              : ""}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex max-h-[680px] flex-col gap-2 overflow-auto">
+          {loadingDetail && !detail ? <div className="text-muted-foreground text-sm">加载中…</div> : null}
+          {detail && msgs.length === 0 ? <p className="text-muted-foreground text-sm">这次调用没有 messages。</p> : null}
+          {msgs.map((m, i) => {
+            const role = String(m.role || "");
+            const parts: Json[] = Array.isArray(m.parts) ? m.parts : [];
+            if (role === "system") {
+              return (
+                <details key={i} className="bg-muted/30 rounded border p-2 text-xs">
+                  <summary className="text-muted-foreground cursor-pointer">system · {parts.length} 段</summary>
+                  {parts.map((pt, j) => (
+                    <pre key={j} className="mt-1 max-h-80 overflow-auto text-xs break-all whitespace-pre-wrap">
+                      {textOf(pt)}
+                    </pre>
+                  ))}
+                </details>
+              );
+            }
+            return (
+              <div key={i} className={"rounded border p-2 " + (role === "assistant" ? "bg-card" : "bg-muted/40")}>
+                <div className="text-muted-foreground mb-1 text-[11px] font-semibold uppercase">{role}</div>
+                {parts.map((pt, j) => (
+                  <div key={j}>
+                    {pt.kind === "map" || pt.kind === "brief" ? <Badge variant="secondary">{pt.kind}</Badge> : null}
+                    <pre className="max-h-96 overflow-auto text-xs break-all whitespace-pre-wrap">{textOf(pt)}</pre>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
     </div>
   );
 }
