@@ -2037,6 +2037,16 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 			if strings.TrimSpace(req.Goal) == "" && strings.TrimSpace(cat.DefaultGoal) != "" {
 				req.Goal = cat.DefaultGoal // 场景预设目标（人写了目标则不动）
 			}
+			// CTF 场景：目标框只填题目地址 URL；自动追加「找到 flag」的解题目标，让规划/求解知道要干什么。
+			if strings.Contains(strings.ToUpper(cat.Name), "CTF") || strings.EqualFold(strings.TrimSpace(cat.NKey), "ctf") {
+				g := strings.TrimSpace(req.Goal)
+				if g == "" {
+					g = "解出这道 CTF 题"
+				}
+				if !strings.Contains(strings.ToLower(g), "flag") {
+					req.Goal = g + "\n\n【CTF 目标】找到并获取本题的 flag。"
+				}
+			}
 			if req.ReviewEnabled == nil && cat.DefaultReviewEnabled {
 				reviewEnabled = true // 场景预设"默认开审核"（人显式传了则以人为准）
 			}

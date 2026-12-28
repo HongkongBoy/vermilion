@@ -3934,6 +3934,11 @@ function CreateTaskSheet({
                 value={goal}
                 onChange={(e) => setGoal(e.target.value)}
               />
+              {(categories.find((c) => c.id === categoryID)?.name ?? "").toUpperCase().includes("CTF") && (
+                <p className="text-muted-foreground text-xs">
+                  CTF 场景：这里只填题目地址 URL；系统会自动追加「找到 flag」作为解题目标。
+                </p>
+              )}
             </div>
             {categories.find((c) => c.id === categoryID)?.name !== "小程序渗透" && (
             <Field>
