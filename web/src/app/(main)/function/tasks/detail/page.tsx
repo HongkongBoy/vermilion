@@ -47,7 +47,7 @@ import type { LLMProfile, Task } from "@/lib/types";
 
 import { AssetsTab } from "./_tabs/assets-tab";
 import { BroadcastTab } from "./_tabs/broadcast-tab";
-import { CtfConversationTab, CtfGraphTab } from "./_tabs/ctf-tab";
+import { CtfConversationTab, CtfGraphTab, CtfResultTab, CtfTrajectoryTab } from "./_tabs/ctf-tab";
 import { CoverageGraphTab } from "./_tabs/coverage-graph-tab";
 import { FindingsTab } from "./_tabs/findings-tab";
 import { GraphTab } from "./_tabs/graph-tab";
@@ -74,6 +74,7 @@ const TABS = [
   { value: "software-audit", label: "软件审计" },
   { value: "intercept", label: "拦截审批" },
   { value: "report", label: "报告" },
+  { value: "ctf-result", label: "结果" },
 ];
 
 function taskProfileIDs(task: Task): string[] {
@@ -421,8 +422,11 @@ function TaskDetailInner() {
         <div className="no-scrollbar min-w-0 overflow-x-auto">
           <TabsList variant="default" className="min-w-max">
             {TABS.filter((t) => {
+              if (task.asset_mode === "ctf") {
+                return ["sessions", "trajectory", "overview", "ctf-graph", "ctf-result"].includes(t.value);
+              }
               if (t.value === "software-audit") return task.asset_mode === "binary_audit";
-              if (t.value === "ctf-graph") return task.asset_mode === "ctf";
+              if (t.value === "ctf-graph" || t.value === "ctf-result") return false;
               return true;
             }).map((t) => (
               <TabsTrigger key={t.value} value={t.value}>
@@ -503,8 +507,11 @@ function TaskDetailInner() {
         <TabsContent value="ctf-graph" className="mt-0">
           <CtfGraphTab taskId={id} />
         </TabsContent>
+        <TabsContent value="ctf-result" className="mt-0">
+          <CtfResultTab taskId={id} />
+        </TabsContent>
         <TabsContent value="trajectory" className="mt-0">
-          <TrajectoryTab key={id} taskId={id} />
+          {task.asset_mode === "ctf" ? <CtfTrajectoryTab taskId={id} /> : <TrajectoryTab key={id} taskId={id} />}
         </TabsContent>
         <TabsContent value="overview" className="mt-0">
           <OverviewTab taskId={id} />

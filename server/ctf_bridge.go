@@ -8,6 +8,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -20,6 +21,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"norma/llm"
 )
 
 const ctfBridgeProjectName = "vermilion-ctf"
@@ -307,4 +310,153 @@ func (s *Server) ctfBridgeSyncStatus(taskID string) {
 		return
 	}
 	log.Printf("[ctf] task %s 状态同步 → %s（CTF 引擎 %s）", taskID, mapped, p.Status)
+}
+
+
+type ctfDigestResponse struct {
+	Digest    string `json:"digest"`
+	CallID    string `json:"call_id"`
+	CallCount int    `json:"call_count"`
+	Status    string `json:"status"`
+	UpdatedAt int64  `json:"updated_at"`
+	Cached    bool   `json:"cached,omitempty"`
+}
+
+var (
+	ctfDigestMu    sync.Mutex
+	ctfDigestCache = map[string]ctfDigestResponse{}
+)
+
+const ctfDigestSystem = "你是 CTF 解题复盘助手。下面是自动解题 Agent 的思考/行动文字（可能是英文、很长、夹带工具输出）。请用中文、写给人类看，按时间顺序整理一份『解题思考记录』：主要尝试、关键发现、失败与纠正、当前结论和下一步。用 Markdown 列表，6-12 条要点，每条 1-2 句。不要编造；保留关键的 URL、参数、flag 原样。"
+
+// ctfBridgeDigest 用 vermilion 当前 LLM 把 CTF 最新一段对话翻成中文思考记录（按 callId 缓存）。
+func (s *Server) ctfBridgeDigest(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	ctfBridgeMu.Lock()
+	link, ok := ctfBridgeLoad()[id]
+	ctfBridgeMu.Unlock()
+	if !ok {
+		writeErr(w, http.StatusNotFound, "这个任务没有 CTF 记录")
+		return
+	}
+	status := ""
+	if st, body, err := ctfBridgeGET("/api/progress/" + url.PathEscape(link.Code) + "?project=" + url.QueryEscape(link.Project)); err == nil && st < 400 {
+		var p struct {
+			Status string `json:"status"`
+		}
+		if json.Unmarshal(body, &p) == nil {
+			status = p.Status
+		}
+	}
+	st, body, err := ctfBridgeGET("/api/sessions/" + url.PathEscape(link.Code) + "?project=" + url.QueryEscape(link.Project))
+	if err != nil || st >= 400 {
+		writeErr(w, http.StatusServiceUnavailable, "无法读取 CTF 会话记录")
+		return
+	}
+	var list struct {
+		Items []struct {
+			ID string `json:"id"`
+		} `json:"items"`
+	}
+	_ = json.Unmarshal(body, &list)
+	if len(list.Items) == 0 {
+		writeJSON(w, http.StatusOK, ctfDigestResponse{Status: status})
+		return
+	}
+	latest := list.Items[0].ID
+	key := id + "|" + latest
+	ctfDigestMu.Lock()
+	hit, cached := ctfDigestCache[key]
+	ctfDigestMu.Unlock()
+	if cached {
+		hit.Status = status
+		hit.CallCount = len(list.Items)
+		hit.Cached = true
+		writeJSON(w, http.StatusOK, hit)
+		return
+	}
+
+	st2, body2, err := ctfBridgeGET("/api/sessions/" + url.PathEscape(link.Code) + "/" + url.PathEscape(latest) + "?project=" + url.QueryEscape(link.Project))
+	if err != nil || st2 >= 400 {
+		writeErr(w, http.StatusServiceUnavailable, "无法读取 CTF 会话详情")
+		return
+	}
+	var detail struct {
+		Messages []struct {
+			Role  string `json:"role"`
+			Parts []struct {
+				Kind string `json:"kind"`
+				Text string `json:"text"`
+			} `json:"parts"`
+		} `json:"messages"`
+	}
+	_ = json.Unmarshal(body2, &detail)
+	const maxEach = 1200
+	const maxTotal = 24000
+	var sb strings.Builder
+	for _, m := range detail.Messages {
+		if m.Role != "assistant" {
+			continue
+		}
+		for _, p := range m.Parts {
+			if p.Kind != "text" {
+				continue
+			}
+			t := strings.TrimSpace(p.Text)
+			if t == "" {
+				continue
+			}
+			if len(t) > maxEach {
+				t = t[:maxEach] + "…"
+			}
+			sb.WriteString(t)
+			sb.WriteString("\n---\n")
+			if sb.Len() >= maxTotal {
+				break
+			}
+		}
+		if sb.Len() >= maxTotal {
+			break
+		}
+	}
+	text := sb.String()
+	if len(text) > maxTotal {
+		text = text[:maxTotal]
+	}
+	if strings.TrimSpace(text) == "" {
+		writeJSON(w, http.StatusOK, ctfDigestResponse{CallID: latest, CallCount: len(list.Items), Status: status})
+		return
+	}
+
+	cfg, okcfg := s.loadLLMConfig()
+	if !okcfg {
+		writeErr(w, http.StatusBadRequest, "vermilion 还没有可用的 LLM 配置，无法生成中文思考记录")
+		return
+	}
+	prov, err := cfg.NewProvider()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
+	defer cancel()
+	msg, _, _, err := prov.Complete(ctx, llm.CompletionRequest{
+		System:   []string{ctfDigestSystem},
+		Messages: []llm.Message{llm.UserText("下面是自动解题 Agent 的思考/行动记录：\n\n" + text)},
+	})
+	if err != nil {
+		writeErr(w, http.StatusBadGateway, "生成中文思考记录失败: "+err.Error())
+		return
+	}
+	resp := ctfDigestResponse{
+		Digest:    strings.TrimSpace(msg.Text()),
+		CallID:    latest,
+		CallCount: len(list.Items),
+		Status:    status,
+		UpdatedAt: time.Now().Unix(),
+	}
+	ctfDigestMu.Lock()
+	ctfDigestCache[key] = resp
+	ctfDigestMu.Unlock()
+	writeJSON(w, http.StatusOK, resp)
 }

@@ -1320,6 +1320,7 @@ func (s *Server) Handler() http.Handler {
 	// CTF 解题（Heimdall sidecar）：`/api/ctf/<path>` 代理到 127.0.0.1:8700 的 `/api/<path>`。
 	mux.HandleFunc("POST /api/ctf/model-sync", s.ctfModelSync)
 	mux.Handle("/api/ctf/", s.ctfProxyHandler())
+	mux.HandleFunc("GET /api/ctf/digest/{id}", s.ctfBridgeDigest)
 	mux.HandleFunc("GET /api/ctf/bridge/{id}", s.ctfBridgeGetLink)
 	mux.HandleFunc("POST /api/ctf/bridge/{id}/{action}", s.ctfBridgeControl)
 

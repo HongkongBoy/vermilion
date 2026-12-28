@@ -13,6 +13,8 @@ import { Loader2Icon, RefreshCwIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ExplorationGraph } from "@/components/exploration-graph";
+import type { Edge, TaskNode } from "@/lib/types";
 
 type Json = Record<string, any>;
 type Link = { project: string; code: string; url?: string };
@@ -258,8 +260,6 @@ export function CtfGraphTab({ taskId }: { taskId: string }) {
   const { link, err: linkErr, reload: reloadLink } = useCtfLink(taskId);
   const [graph, setGraph] = React.useState<Json | null>(null);
   const [err, setErr] = React.useState("");
-  const [selectedNode, setSelectedNode] = React.useState("");
-  const [evidence, setEvidence] = React.useState<Json | null>(null);
 
   const load = React.useCallback(() => {
     if (!link) return;
@@ -274,22 +274,6 @@ export function CtfGraphTab({ taskId }: { taskId: string }) {
     const t = window.setInterval(load, 10000);
     return () => window.clearInterval(t);
   }, [load]);
-
-  async function openNode(id: string) {
-    setSelectedNode(id);
-    setEvidence(null);
-    if (!link) return;
-    try {
-      const gr: Json = graph?.graph || graph || {};
-      const rev = gr?.publication?.revision || "";
-      const rec = await ctffetch<Json>(
-        `/node-evidence/${encodeURIComponent(link.code)}?node=${encodeURIComponent(id)}&project=${encodeURIComponent(link.project)}&revision=${encodeURIComponent(rev)}`,
-      );
-      setEvidence(rec);
-    } catch (e) {
-      setErr(errMsg(e));
-    }
-  }
 
   if (linkErr) return <NoLink err={linkErr} retry={reloadLink} />;
   if (!link) {
@@ -312,10 +296,36 @@ export function CtfGraphTab({ taskId }: { taskId: string }) {
   const nodes: Json[] = gr?.view?.nodes || graph?.view?.nodes || [];
   const edges: Json[] = gr?.view?.edges || graph?.view?.edges || [];
   const warming = graph?.warming_up === true || graph?.published === false;
-  const W = Math.max(800, num(gr?.width), ...nodes.map((n) => num(n.x) + num(n.width) + 40));
-  const H = Math.max(420, num(gr?.height), ...nodes.map((n) => num(n.y) + num(n.height) + 40));
-  const byId = new Map<string, Json>();
-  for (const n of nodes) byId.set(String(n.id), n);
+
+  const flowNodes: TaskNode[] = nodes.map((n) => {
+    const isStart = String(n.id) === "start" || n.group === "start";
+    const confirmed = n.status === "confirmed" || n.status === "proven";
+    const miss = n.status === "miss" || n.status === "tried-miss";
+    const summary = String(n.summary?.conclusion || n.label || n.id);
+    const basis = String(n.summary?.basis || "");
+    const uncertainty = String(n.summary?.uncertainty || "");
+    const steps: Json[] = Array.isArray(n.steps) ? n.steps : [];
+    const stepText = steps
+      .map((st, i) => `${i + 1}. ${st.action || ""} → ${st.result || ""}${st.assessment ? `（${st.assessment}）` : ""}`)
+      .join("\n");
+    return {
+      id: String(n.id),
+      type: isStart ? "task" : confirmed ? "fact" : "intent",
+      state: confirmed ? "done" : miss ? "blocked" : "open",
+      priority: 0,
+      origin: String(n.group || "ctf"),
+      ts: "",
+      payload: JSON.stringify({
+        summary,
+        basis,
+        uncertainty,
+        status: n.status || "",
+        steps: stepText,
+        evidenceRefs: n.evidenceRefs || [],
+      }),
+    } as TaskNode;
+  });
+  const flowEdges: Edge[] = edges.map((e) => ({ src: String(e.from), dst: String(e.to), rel: "yields" as const }));
 
   return (
     <div className="flex flex-col gap-3">
@@ -324,123 +334,22 @@ export function CtfGraphTab({ taskId }: { taskId: string }) {
           <RefreshCwIcon className="size-4" /> 刷新
         </Button>
         <span className="text-muted-foreground text-xs">
-          {nodes.length} 节点 / {edges.length} 条边 · 观察者 {warming ? "预热中（运行后约 11 分钟首次出图）" : "已发布"}
+          {nodes.length} 节点 / {edges.length} 条边 · 观察者 {warming ? "预热中（运行后约 11 分钟首次出图）" : "已发布"} · 点击节点看详情
         </span>
       </div>
 
       {nodes.length === 0 ? (
-        <p className="text-muted-foreground text-sm">观察者还没发布探索图。预热期间请先看「CTF 会话」里的完整对话。</p>
+        <p className="text-muted-foreground text-sm">观察者还没发布探索图。预热期间请先看「会话」里的完整解题过程。</p>
       ) : (
-        <div className="max-h-[600px] overflow-auto rounded-md border">
-          <div style={{ position: "relative", width: W, height: H }}>
-            <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }}>
-              {edges.map((e, i) => {
-                const a = byId.get(String(e.from));
-                const b = byId.get(String(e.to));
-                if (!a || !b) return null;
-                return (
-                  <line
-                    key={i}
-                    x1={num(a.x) + num(a.width) / 2}
-                    y1={num(a.y) + num(a.height) / 2}
-                    x2={num(b.x) + num(b.width) / 2}
-                    y2={num(b.y) + num(b.height) / 2}
-                    stroke="currentColor"
-                    strokeOpacity={0.25}
-                    strokeDasharray={e.dashes ? "4 4" : undefined}
-                  />
-                );
-              })}
-            </svg>
-            {nodes.map((n) => {
-              const id = String(n.id);
-              const active = selectedNode === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => void openNode(id)}
-                  className={
-                    "absolute overflow-hidden rounded-md border p-1 text-left text-[11px] leading-tight " +
-                    (active ? "ring-primary ring-2 " : "") +
-                    (n.status === "confirmed" || n.status === "proven"
-                      ? "border-emerald-500/60 bg-emerald-500/10"
-                      : n.status === "miss" || n.status === "tried-miss"
-                        ? "border-muted-foreground/40 bg-muted"
-                        : "bg-card")
-                  }
-                  style={{
-                    left: num(n.x),
-                    top: num(n.y),
-                    width: Math.max(80, num(n.width) || 140),
-                    height: Math.max(28, num(n.height) || 44),
-                  }}
-                  title={`${n.label || ""}\n${n.status || ""}`}
-                >
-                  <div className="h-full overflow-hidden">
-                    <span className="font-medium">{n.label || n.summary?.conclusion || id}</span>
-                    {n.status ? <span className="text-muted-foreground"> · {n.status}</span> : null}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {selectedNode ? (
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">节点证据 · {selectedNode}</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3 text-sm">
-            {(() => {
-              const n = nodes.find((x) => String(x.id) === selectedNode);
-              if (!n) return null;
-              const s = n.summary || {};
-              const steps: Json[] = n.steps || [];
-              return (
-                <>
-                  {s.conclusion ? <div><b>结论：</b>{s.conclusion}</div> : null}
-                  {s.basis ? <div className="text-muted-foreground"><b>依据：</b>{s.basis}</div> : null}
-                  {s.uncertainty ? <div className="text-muted-foreground"><b>不确定：</b>{s.uncertainty}</div> : null}
-                  {steps.length > 0 ? (
-                    <ol className="list-decimal space-y-1 pl-5">
-                      {steps.map((st, i) => (
-                        <li key={i}>
-                          <span className="font-medium">{st.action}</span> → {st.result}
-                          {st.assessment ? <span className="text-muted-foreground">（{st.assessment}）</span> : null}
-                        </li>
-                      ))}
-                    </ol>
-                  ) : null}
-                </>
-              );
-            })()}
-            {evidence ? (
-              <div className="flex flex-col gap-2">
-                <div className="text-muted-foreground text-xs">
-                  证据 {(evidence.items || []).length} 条{evidence.error ? ` · ${evidence.error}` : ""}
-                </div>
-                {(evidence.items || []).map((ev: Json, i: number) => (
-                  <div key={i} className="bg-muted/40 rounded border p-2">
-                    <div className="text-muted-foreground mb-1 text-xs">
-                      {ev.kind} · {ev.ref}
-                    </div>
-                    <pre className="max-h-60 overflow-auto text-xs break-all whitespace-pre-wrap">{ev.text}</pre>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-muted-foreground text-xs">加载证据…</div>
-            )}
+          <CardContent className="p-0">
+            <ExplorationGraph nodes={flowNodes} edges={flowEdges} className="h-[72vh]" />
           </CardContent>
         </Card>
-      ) : null}
+      )}
     </div>
   );
 }
-
 
 export function CtfConversationTab({ taskId }: { taskId: string }) {
   const { link, err: linkErr, reload: reloadLink } = useCtfLink(taskId);
@@ -449,6 +358,8 @@ export function CtfConversationTab({ taskId }: { taskId: string }) {
   const [err, setErr] = React.useState("");
   const [callCount, setCallCount] = React.useState(0);
   const latestIdRef = React.useRef("");
+  const [digest, setDigest] = React.useState<Json | null>(null);
+  const [digestLoading, setDigestLoading] = React.useState(false);
 
   React.useEffect(() => {
     if (!link) return;
@@ -485,6 +396,23 @@ export function CtfConversationTab({ taskId }: { taskId: string }) {
     const t = window.setInterval(loadCalls, 5000);
     return () => window.clearInterval(t);
   }, [loadCalls]);
+
+  React.useEffect(() => {
+    if (!detail) return;
+    let alive = true;
+    setDigestLoading(true);
+    ctffetch<Json>(`/digest/${encodeURIComponent(taskId)}`)
+      .then((r) => {
+        if (alive) setDigest(r);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setDigestLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [detail, taskId]);
 
   function refresh() {
     latestIdRef.current = "";
@@ -523,6 +451,27 @@ export function CtfConversationTab({ taskId }: { taskId: string }) {
         </Button>
       </div>
 
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">中文思考记录</CardTitle>
+          <CardDescription>由 vermilion 的 LLM 根据最新对话自动整理（按最新一次模型调用缓存）</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {digestLoading ? (
+            <div className="text-muted-foreground flex items-center gap-2 text-sm">
+              <Loader2Icon className="size-4 animate-spin" /> 正在整理中文思考记录…
+            </div>
+          ) : digest?.digest ? (
+            <pre className="font-sans text-sm break-words whitespace-pre-wrap">{String(digest.digest)}</pre>
+          ) : (
+            <p className="text-muted-foreground text-sm">还没有可整理的对话内容。</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <details className="rounded-md border p-2">
+        <summary className="text-muted-foreground cursor-pointer text-sm">查看原始对话（英文原文）</summary>
+        <div className="mt-2">
       {!detail ? (
         <div className="text-muted-foreground flex items-center gap-2 text-sm">
           <Loader2Icon className="size-4 animate-spin" /> 加载对话…
@@ -566,6 +515,141 @@ export function CtfConversationTab({ taskId }: { taskId: string }) {
             );
           })}
         </div>
+      )}
+        </div>
+      </details>
+    </div>
+  );
+}
+
+
+export function CtfTrajectoryTab({ taskId }: { taskId: string }) {
+  const { link, err: linkErr, reload: reloadLink } = useCtfLink(taskId);
+  const [progress, setProgress] = React.useState<Json | null>(null);
+  const [err, setErr] = React.useState("");
+  const [tick, setTick] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!link) return;
+    const load = () => {
+      ctffetch<Json>(`/progress/${encodeURIComponent(link.code)}?project=${encodeURIComponent(link.project)}`)
+        .then((p) => {
+          setProgress(p);
+          setErr("");
+        })
+        .catch((e) => setErr(errMsg(e)));
+    };
+    load();
+    const t = window.setInterval(load, 5000);
+    return () => window.clearInterval(t);
+  }, [link, tick]);
+
+  if (linkErr) return <NoLink err={linkErr} retry={reloadLink} />;
+  if (!link || (!progress && !err)) {
+    return (
+      <div className="text-muted-foreground flex items-center gap-2 text-sm">
+        <Loader2Icon className="size-4 animate-spin" /> 加载轨迹…
+      </div>
+    );
+  }
+  if (err) return <NoLink err={err} retry={() => setTick((x) => x + 1)} />;
+  const st = String(progress?.status || "idle");
+  const lines: any[] = Array.isArray(progress?.lines) ? progress!.lines : [];
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <div>
+          CTF 解题轨迹 · 状态 <b>{STATUS_LABEL[st] || st}</b> · turns {num(progress?.turns)} · tools {num(progress?.tools)} · token{" "}
+          {num(progress?.tokens?.total_tokens)} · 已用 {progress?.elapsed_sec != null ? fmtSecs(progress.elapsed_sec) : "—"}
+        </div>
+        <Button size="sm" variant="outline" onClick={() => setTick((x) => x + 1)}>
+          <RefreshCwIcon className="size-4" /> 刷新
+        </Button>
+      </div>
+      {lines.length === 0 ? (
+        <p className="text-muted-foreground text-sm">还没有轨迹。任务开始后这里会按时间显示每个动作。</p>
+      ) : (
+        <ol className="border-muted-foreground/20 relative ml-2 flex flex-col gap-3 border-l-2 pl-4">
+          {lines.map((l, i) => (
+            <li key={i} className="relative">
+              <span className="bg-primary absolute top-1.5 -left-[22px] size-2 rounded-full" />
+              <pre className="font-mono text-xs break-all whitespace-pre-wrap">{typeof l === "string" ? l : JSON.stringify(l)}</pre>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+export function CtfResultTab({ taskId }: { taskId: string }) {
+  const { link, err: linkErr, reload: reloadLink } = useCtfLink(taskId);
+  const [flags, setFlags] = React.useState<Json[] | null>(null);
+  const [progress, setProgress] = React.useState<Json | null>(null);
+  const [err, setErr] = React.useState("");
+
+  React.useEffect(() => {
+    if (!link) return;
+    const load = () => {
+      Promise.all([
+        ctffetch<{ items?: Json[] }>(`/flags?code=${encodeURIComponent(link.code)}&project=${encodeURIComponent(link.project)}`).catch(() => ({ items: [] })),
+        ctffetch<Json>(`/progress/${encodeURIComponent(link.code)}?project=${encodeURIComponent(link.project)}`).catch(() => null),
+      ])
+        .then(([f, p]) => {
+          setFlags(f.items || []);
+          setProgress(p);
+          setErr("");
+        })
+        .catch((e) => setErr(errMsg(e)));
+    };
+    load();
+    const t = window.setInterval(load, 5000);
+    return () => window.clearInterval(t);
+  }, [link]);
+
+  if (linkErr) return <NoLink err={linkErr} retry={reloadLink} />;
+  if (!link) {
+    return (
+      <div className="text-muted-foreground flex items-center gap-2 text-sm">
+        <Loader2Icon className="size-4 animate-spin" /> 加载结果…
+      </div>
+    );
+  }
+  if (err) return <NoLink err={err} retry={reloadLink} />;
+  const st = String(progress?.status || "idle");
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="text-sm">
+        解题结果 · 状态 <b>{STATUS_LABEL[st] || st}</b> · turns {num(progress?.turns)} · token {num(progress?.tokens?.total_tokens)}
+      </div>
+      {!flags ? (
+        <div className="text-muted-foreground flex items-center gap-2 text-sm">
+          <Loader2Icon className="size-4 animate-spin" /> 加载结果…
+        </div>
+      ) : flags.length === 0 ? (
+        <Card>
+          <CardContent className="text-muted-foreground p-6 text-sm">
+            {["running", "starting", "queued"].includes(st)
+              ? "还没有找到 flag —— 任务还在运行中，找到后会显示在这里。"
+              : "没有找到 flag。"}
+          </CardContent>
+        </Card>
+      ) : (
+        flags.map((f, i) => (
+          <Card key={i}>
+            <CardContent className="flex flex-col gap-1 p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={f.submit_correct ? "default" : "secondary"}>{f.submit_correct ? "已验证" : "候选"}</Badge>
+                <code className="text-sm break-all">{String(f.flag_value || "")}</code>
+              </div>
+              <div className="text-muted-foreground text-xs">
+                来源 {String(f.source || "—")}
+                {f.created_at ? " · " + new Date(Number(f.created_at) * 1000).toLocaleString() : ""}
+                {f.submit_correct === false ? " · 平台未通过" : ""}
+              </div>
+            </CardContent>
+          </Card>
+        ))
       )}
     </div>
   );
