@@ -59,6 +59,7 @@ import { SessionsTab } from "./_tabs/sessions-tab";
 import { SoftwareAuditPanel } from "./_tabs/software-audit-panel";
 import { TopologyTab } from "./_tabs/topology-tab";
 import { TrajectoryTab } from "./_tabs/trajectory-tab";
+import { TaskRail } from "./task-rail";
 
 const TABS = [
   { value: "sessions", label: "会话" },
@@ -368,7 +369,11 @@ function TaskDetailInner() {
   );
 
   return (
-    <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col gap-0">
+    <div className="flex min-h-svh w-full">
+      <aside className="bg-card hidden w-64 shrink-0 flex-col border-r lg:flex">
+        <TaskRail currentId={id} />
+      </aside>
+      <Tabs value={tab} onValueChange={setTab} className="flex min-w-0 flex-1 flex-col gap-0">
       {/* Top fixed area */}
       <header className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:px-6">
         <div className="flex items-center gap-2">
@@ -543,7 +548,8 @@ function TaskDetailInner() {
         </TabsContent>
         </div>
       </div>
-    </Tabs>
+      </Tabs>
+    </div>
   );
 }
 
