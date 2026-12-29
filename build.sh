@@ -94,7 +94,7 @@ if [ -z "${VERMILION_BUILD_VERSION:-}" ]; then
   if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     VERMILION_BUILD_VERSION="$(git describe --tags --always --dirty)"
   else
-    VERMILION_BUILD_VERSION="1.0.5"
+    VERMILION_BUILD_VERSION="1.0.6"
   fi
 fi
 # Release tags are commonly passed as v0.3.3; keep the binary version consistent.
@@ -177,6 +177,8 @@ package_binary() {
   # 直接跑 vermilion 本体的话更新完就再也起不来了。按目标系统只带对应的那一份。
   if [ "$goos" = "windows" ]; then
     cp start.bat "$package_root/"
+    [ -f 启动.bat ] && cp 启动.bat "$package_root/"
+    [ -f windows-bootstrap.ps1 ] && cp windows-bootstrap.ps1 "$package_root/"
   else
     cp start.sh "$package_root/"
     chmod +x "$package_root/start.sh"

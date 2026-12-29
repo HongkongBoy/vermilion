@@ -21,7 +21,17 @@ $lines = @(
 [IO.File]::WriteAllLines($propFile, $lines, (New-Object System.Text.UTF8Encoding($false)))
 
 $names = & docker ps --filter "name=vermilion-zap" --format "{{.Names}}" 2>$null
-if ($names -match 'vermilion-zap') { Write-Host "  [OK] OWASP ZAP MCP container running (8282)"; exit 0 }
+if ($names -match 'vermilion-zap') {
+  $sameMount = $true
+  try {
+    $mounts = docker inspect --format '{{json .Mounts}}' vermilion-zap 2>$null | ConvertFrom-Json
+    $src = ($mounts | Where-Object { $_.Destination -eq '/zap/mcp.properties' } | Select-Object -First 1).Source
+    if ($src) { $sameMount = ([IO.Path]::GetFullPath($src) -ieq [IO.Path]::GetFullPath($propFile)) }
+  } catch { $sameMount = $true }
+  if ($sameMount) { Write-Host "  [OK] OWASP ZAP MCP container running (8282)"; exit 0 }
+  Write-Host "  [..] OWASP ZAP config path changed, recreating container ..."
+  & docker rm -f vermilion-zap *> $null
+}
 
 & docker image inspect vermilion-zap:2.17.0 *> $null
 if ($LASTEXITCODE -ne 0) {

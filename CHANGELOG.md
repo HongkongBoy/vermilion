@@ -2,11 +2,25 @@
 
 本项目的重要变更记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.5**，Release 名称为 **vermilion-1.0.5**，Git Tag 为 **v1.0.5**。文末 `0.3.15` 及更早内容属于历史版本记录，不属于 `vermilion` 的版本号序列。
+版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.6**，Release 名称为 **vermilion-1.0.6**，Git Tag 为 **v1.0.6**。文末 `0.3.15` 及更早内容属于历史版本记录，不属于 `vermilion` 的版本号序列。
 
 ## [Unreleased]
 
 暂无。
+
+## [1.0.6] - 2026-12-29
+
+### 修复
+
+- **Windows 首次启动**：新增 `windows-bootstrap.ps1`，`启动.bat` 首次运行自动：
+  - 检查 8787 是否被占用；
+  - 有 `vermilion-pg` 容器则复用（读取其 POSTGRES_* 环境变量、等待数据库就绪）；没有容器且没有 `config.json` 时，用随机密码创建 `vermilion-pg`（`postgres:16-alpine`，数据卷 `vermilion-pg-data`）并生成 `config.json`；
+  - 已有 `config.json` 时沿用并检查数据库 TCP 可达（本地容器停着会自动启动）；`VERMILION_PG_DSN` 优先级最高；
+  - 检测到已有数据卷但没有容器/config.json 时拒绝随机密码初始化，避免与原库不匹配（保护数据）。
+- **批处理解析错误**：`启动.bat` / `start.bat` 改为纯 ASCII 批处理（`chcp 65001` 只用于让程序输出 UTF-8 日志），修复 cmd 把中文文本当命令执行；块内 echo 去掉裸括号。
+- **长路径参数截断**：`启动.bat` 改用 `for /f` 读取 `sandbox\vermilion.args`，避免 `set /p` 约 1023 字符截断导致 `vermilion.exe` 报未知 flag。
+- **安装目录变化 / 首次启动的容器**：`ensure-sandbox.ps1`、`ensure-zap.ps1` 发现容器挂载的安装目录变化时自动删除重建；egress / supervisor 增加 `--restart unless-stopped`，首次启动时等 vermilion 生成 `sandbox\shared\runner.pub` 后自动拉起。
+- `build.sh` 的 Windows 打包补充 `启动.bat` 与 `windows-bootstrap.ps1`。
 
 ## [1.0.5] - 2026-12-29
 

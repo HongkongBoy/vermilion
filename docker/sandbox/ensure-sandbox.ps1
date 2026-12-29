@@ -14,7 +14,7 @@ try {
   $netName = 'vermilion_control'
   $egressName = 'sandbox-egress'
   $supervisorName = 'sandbox-supervisor'
-  $imgTag = 'vermilion-sandbox:1.0.5'
+  $imgTag = 'vermilion-sandbox:1.0.6'
 
   # 0) docker 可用？
   docker version --format '{{.Server.Version}}' *> $null
@@ -56,11 +56,25 @@ try {
       Write-Host "  [..] sandbox-egress 镜像 $egImg 不是 $imgTag，重建容器"
       $egRun = $null
     }
+    if ($egRun) {
+      try {
+        $egMounts = docker inspect --format '{{json .Mounts}}' $egressName 2>$null | ConvertFrom-Json
+        $egSrc = ($egMounts | Where-Object { $_.Destination -eq '/run/artex/sandbox' } | Select-Object -First 1).Source
+        if ($egSrc) {
+          $egSrcNorm = [IO.Path]::GetFullPath($egSrc).TrimEnd('\').ToLowerInvariant()
+          $sbNorm = [IO.Path]::GetFullPath($sb).TrimEnd('\').ToLowerInvariant()
+          if ($egSrcNorm -ne $sbNorm) {
+            Write-Host "  [..] sandbox-egress 挂载目录已变化，重建容器"
+            $egRun = $null
+          }
+        }
+      } catch { }
+    }
   }
   if (-not $egRun) {
     docker rm -f $egressName *> $null
     $egArgs = @(
-      'run','-d','--name',$egressName,'--network',$netName,'--ip','172.30.0.2',
+      'run','-d','--restart','unless-stopped','--name',$egressName,'--network',$netName,'--ip','172.30.0.2',
       '--add-host','artex:host-gateway','-p','127.0.0.1:8795:8795','-p','127.0.0.1:8793:8793',
       '-v',"${sb}:/run/artex/sandbox:ro",'--label','io.artex.component=sandbox-egress',
       '--label','io.artex.supervisor=vermilion-supervisor','--entrypoint','/app/artex',$imgTag,
@@ -98,6 +112,29 @@ try {
       Write-Host "  [..] sandbox-supervisor 的镜像或内置 runner 镜像不是 $imgTag，重建容器"
       $supRun = $null
     }
+    if ($supRun) {
+      try {
+        $supMounts = docker inspect --format '{{json .Mounts}}' $supervisorName 2>$null | ConvertFrom-Json
+        $sbSrc = ($supMounts | Where-Object { $_.Destination -eq '/run/artex/sandbox' } | Select-Object -First 1).Source
+        $skillsSrc = ($supMounts | Where-Object { $_.Destination -eq '/run/artex/skills' } | Select-Object -First 1).Source
+        if ($sbSrc) {
+          $sbSrcNorm = [IO.Path]::GetFullPath($sbSrc).TrimEnd('\').ToLowerInvariant()
+          $sbNorm = [IO.Path]::GetFullPath($sb).TrimEnd('\').ToLowerInvariant()
+          if ($sbSrcNorm -ne $sbNorm) {
+            Write-Host "  [..] sandbox-supervisor 的 sandbox 挂载目录已变化，重建容器"
+            $supRun = $null
+          }
+        }
+        if ($supRun -and $skillsSrc) {
+          $skillsSrcNorm = [IO.Path]::GetFullPath($skillsSrc).TrimEnd('\').ToLowerInvariant()
+          $skillsNorm = [IO.Path]::GetFullPath((Join-Path $root 'skills')).TrimEnd('\').ToLowerInvariant()
+          if ($skillsSrcNorm -ne $skillsNorm) {
+            Write-Host "  [..] sandbox-supervisor 的 skills 挂载目录已变化，重建容器"
+            $supRun = $null
+          }
+        }
+      } catch { }
+    }
   }
   if (-not $supRun) {
     if (-not $imgId) { Write-Host "  [warn] 镜像 $imgTag 不存在，跳过 supervisor"; exit 0 }
@@ -106,7 +143,7 @@ try {
     $vmDir = "/run/desktop/mnt/host/$drive$rest"
     docker rm -f $supervisorName *> $null
     $supArgs = @(
-      'run','-d','--name',$supervisorName,'--network',$netName,'--ip','172.30.0.4',
+      'run','-d','--restart','unless-stopped','--name',$supervisorName,'--network',$netName,'--ip','172.30.0.4',
       '-p','127.0.0.1:8791:8791','-v','/var/run/docker.sock:/var/run/docker.sock',
       '-v',"${sb}:/run/artex/sandbox",'-v',"$root\skills:/run/artex/skills:ro",
       '-e',"VERMILION_SANDBOX_HOST_DIR=$vmDir",'-e','VERMILION_SANDBOX_CONTAINER_DIR=/run/artex/sandbox',
