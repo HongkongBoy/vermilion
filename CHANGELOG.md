@@ -2,14 +2,32 @@
 
 本项目的重要变更记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.6**，Release 名称为 **vermilion-1.0.6**，Git Tag 为 **v1.0.6**。文末 `0.3.15` 及更早内容属于历史版本记录，不属于 `vermilion` 的版本号序列。
+版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.7**，Release 名称为 **vermilion-1.0.7**，Git Tag 为 **v1.0.7**。文末 `0.3.15` 及更早内容属于历史版本记录，不属于 `vermilion` 的版本号序列。
 
 ## [Unreleased]
 
-### 修复（待发布）
+暂无。
+
+## [1.0.7] - 2026-12-29
+
+### 修复
 
 - **Windows 纯 Docker 首次部署**：`ensure-sandbox-tls.ps1` 在本机没有 `openssl.exe` 时改用已构建的沙箱镜像内的 openssl 生成证书；`ensure-sandbox.ps1` 先构建镜像再生成证书。
 - `windows-bootstrap.ps1` 修复全新环境没有 `vermilion-pg` 数据卷时被 Docker 的 “no such volume” 错误终止，以及 PostgreSQL 就绪轮询的同类终止问题；全新机器现在可以自动创建数据库容器并生成 `config.json`。
+- **Python 依赖安装**：`minihunt\requirements.txt` 补齐 `mcp`、`chardet`、`certifi`、`python-docx`、`openpyxl`、`pefile`，并改为 UTF-8 BOM 保存，修复中文 Windows 上 pip 按 GBK 解码 requirements 文件失败导致安装中止。
+- **旧 Godzilla 工具名数据库迁移**：新增启动迁移 `godzilla_mcp_tool_names_v1`，只对已有数据库当前生效提示词与模板中仍存在的错误指令做精确替换（Planner 的证据示例、trace_cleaner 的验证步骤、Worker 的旧 WebShell 纪律），统一为 `shell_list → shell_connect → command_exec`；不重写用户的其他修改。源码默认提示词与文档已同步。
+
+### 新增
+
+- **MobSF 自动部署 + 自动配置**：`启动.bat` 新增 `mobsf\ensure-mobsf.ps1`：已有 `mobsf` 容器则复用并读取其 `MOBSF_API_KEY`；没有则拉取 `opensecurity/mobile-security-framework-mobsf:latest`，用随机 API Key 创建 `127.0.0.1:8100 -> 8000` 容器。脚本把 API Key/URL 写入本机文件并通过环境变量传给应用，应用启动时同步到 settings；已有非本机 MobSF 地址时不覆盖。
+- **Godzilla MCP 随包自动启动**：Windows 发布包加入 `godzilla\`（Godzilla 4.01 MCP jar、headless、每机 token 初始化 Java 工具、干净模板库、自动启动脚本与 `godzilla-gui.bat`）。`启动.bat` 只检测 Java；存在时生成每台机器独立的随机 token（已有 data.db 的 token 保留）、启动 9527 端口 headless，并在应用启动时自动注册 MCP。发布包不含个人配置、Shell 数据或固定 token。
+- **minihunt 自动启动**：Windows 发布包纳入完整 `minihunt\`；检测到 Python 3.10+ 时自动安装缺失的 requirements 依赖（含 Python 的 frida 包）并后台启动 MCP（8801）。`minihunt\frida\` 仅包含 Frida 注入脚本与微信偏移配置；启动脚本不安装 Python 本身。
+- **Windows 启动入口**：`启动.bat` 在数据库/ZAP/沙箱之后、`start.bat` 之前依次调用 MobSF、Godzilla、minihunt 的准备脚本；缺少 Docker/Java/Python 时提示并继续启动核心服务，不阻断其他功能。
+- Windows 发布包纳入更新后的 `minihunt/`、`godzilla/`、`mobsf/` 及部署文档。
+
+### 变更
+
+- README、部署说明、docs/README 与版本号更新为 1.0.7；沙箱镜像标签更新为 `vermilion-sandbox:1.0.7`。
 
 ## [1.0.6] - 2026-12-29
 

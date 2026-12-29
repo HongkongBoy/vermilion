@@ -80,3 +80,15 @@ Thumbs.db
 *.exe
 tmp_*.py
 web/tsconfig.tsbuildinfo
+
+# --- launcher-managed local services (runtime files) ---
+/mobsf/api.key
+/mobsf/url.txt
+/godzilla/data.db
+/godzilla/data.db-wal
+/godzilla/data.db-shm
+/godzilla/mcp.token
+/godzilla/mcp.port
+/godzilla/logs/
+/minihunt/logs/
+!godzilla/data.template.db

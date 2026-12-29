@@ -20,9 +20,9 @@ import (
 	"strings"
 	"time"
 
-	"vermilion/config"
 	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib" // pgx database/sql driver ("pgx")
+	"vermilion/config"
 )
 
 //go:embed schema.sql
@@ -194,6 +194,9 @@ func OpenWithInitStatus(dsn string) (*DB, bool, error) {
 			if err := d.seedNewDeploymentDefaults(); err != nil {
 				return fmt.Errorf("seed new-deployment defaults: %w", err)
 			}
+		}
+		if err := d.seedLauncherServices(); err != nil {
+			return fmt.Errorf("seed launcher services: %w", err)
 		}
 		return nil
 	})
@@ -727,7 +730,6 @@ WHERE NOT EXISTS (SELECT 1 FROM intercept_rules WHERE name = $1)`,
 	}
 	return d.SetSetting("intercept_default_rules_v3", "done")
 }
-
 
 var builtinSkillNames = map[string]struct{}{
 	"api-recon":                                    {},

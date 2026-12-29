@@ -1,11 +1,21 @@
 # vermilion
 
-当前版本：**1.0.6**；Release 名称：**vermilion-1.0.6**；Git Tag：**v1.0.6**。
+当前版本：**1.0.7**；Release 名称：**vermilion-1.0.7**；Git Tag：**v1.0.7**。
 
 
 
  ⚠️ 仅限合法授权、自有系统与隔离靶场。审核、拦截和人工确认只是辅助控制，不能替代授权边界、目标隔离与操作者判断。
  
+---
+
+## 1.0.7 更新亮点
+
+- **纯 Docker 首次部署**：沙箱 TLS 生成不再要求本机 OpenSSL（使用沙箱镜像内 openssl）；修复全新库/无数据卷时 PostgreSQL 初始化的 Docker 错误终止。
+- **MobSF 全自动**：`启动.bat` 自动复用/创建 `mobsf` 容器、生成随机 API Key，并把 URL/Key 自动写入应用设置；无需手动开容器或填设置。
+- **Godzilla MCP 随包**：随包附带 Godzilla jar、headless、干净模板库与每机 token 初始化工具；检测到 Java 时自动启动并在应用中注册 MCP。
+- **minihunt 自动启动**：检测到 Python 3.10+ 时自动启动；requirements 缺失依赖（含 Python 的 frida 包）自动 pip 安装。`minihunt/frida/` 仅含注入脚本与偏移配置，不含 Python frida 包。
+- **依赖清单修复**：requirements.txt 补齐 `mcp`、`chardet`、`certifi`、`python-docx`、`openpyxl`、`pefile`，并改为 UTF-8 BOM，修复中文 Windows 上 pip 按 GBK 解码失败。
+
 ---
 
 ## 1.0.6 更新亮点
@@ -164,7 +174,7 @@ fact / finding 写回探索图
 | ⭐**vuln_dispatcher** | Planner 通过 `dispatch_finding_to_agent` 显式派发；`serial` + `by_task` | `spawn_task` / `append_finding_to_task` / `check_internal_asset_task` + 任务图、Finding、约束等只读工具 | Planner 确认 execution mode 证据前提后，执行约束检查、同资产去重，并新建或追加内网渗透子任务；默认不再订阅全局 `on_finding` |
 | ⭐**reporter**        | `on_tool_call(report_finding)`；`parallel` + `none` + 最多 5 并发（**一漏洞一报告**） | `update_finding_report` + 跨任务证据/执行过程/任务图查询 7 件 + 流量证据读取（`get_finding_traffic` 等）与补绑（`bind_finding_traffic`，reporter 独占）         | 读证据与执行过程自动撰写 Markdown 漏洞详细报告；按 `evidence_version` 防覆盖新证据，证据变化后报告自动标「待更新」                                                                        |
 | **retester**         | **无自动触发器**；从漏洞详情手动发起独立复测会话                                               | `get_finding_retest_context` + `record_finding_retest_result`（两件会话专用工具）                                                         | 读取原证据与补充说明，保存 reproduced/fixed/inconclusive 结论及实际证据；fixed 才按代码规则更新原漏洞状态                                                                         |
-| **trace_cleaner**    | Planner 通过 `dispatch_finding_to_agent` 显式派发；`serial` + `by_task`                  | 任务图、节点详情、Finding 查询 + `record_fact`；Godzilla MCP 由用户另行配置并授权                                                 | 核对本任务 `[投放]` 事实并列出清理计划，真实用户明确确认后逐项执行；默认不订阅全局 `on_finding`，不自动重建已删除 Agent                                                   |
+| **trace_cleaner**    | Planner 通过 `dispatch_finding_to_agent` 显式派发；`serial` + `by_task`                  | 任务图、节点详情、Finding 查询 + `record_fact`；Godzilla MCP 随包附带，检测到 Java 时由启动脚本自动启动并注册                                                 | 核对本任务 `[投放]` 事实并列出清理计划，真实用户明确确认后逐项执行；默认不订阅全局 `on_finding`，不自动重建已删除 Agent                                                   |
 
 > - 内置 agent 一律**不能声明 `executor_key`、不能作为意图执行器**；四个预置自定义 agent 默认也未声明，需要时可手动声明后当执行器用。
 > - 自定义 agent 执行意图时：活动流执行器名为 `exec:<key>`，工具 = worker 底座 + 它的绑定/技能/MCP，预算（循环次数/运行时长）用它自己的配置，单次执行无多轮会话态。

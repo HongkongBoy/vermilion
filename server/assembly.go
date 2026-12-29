@@ -14,11 +14,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"norma/skill"
+	actool "norma/tool"
 	"vermilion/agent"
 	"vermilion/db"
 	"vermilion/traffic"
-	"norma/skill"
-	actool "norma/tool"
 )
 
 // wireAgentAugment connects the PG agent_visibility table into the agent runtime:
@@ -323,6 +323,9 @@ func seedPrompts(pg *db.DB) {
 	}
 	if err := upgradeScenarioPromptsV3(pg); err != nil {
 		log.Printf("[prompts] 场景提示词 v3 迁移失败: %v", err)
+	}
+	if err := upgradeGodzillaToolNames(pg); err != nil {
+		log.Printf("[prompts] Godzilla 工具名提示词迁移失败: %v", err)
 	}
 	if err := upgradeScenarioPrompts(pg); err != nil {
 		log.Printf("[prompts] 场景提示词一致性迁移失败: %v", err)

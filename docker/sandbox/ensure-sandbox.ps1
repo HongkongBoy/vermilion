@@ -14,7 +14,7 @@ try {
   $netName = 'vermilion_control'
   $egressName = 'sandbox-egress'
   $supervisorName = 'sandbox-supervisor'
-  $imgTag = 'vermilion-sandbox:1.0.6'
+  $imgTag = 'vermilion-sandbox:1.0.7'
 
   # 0) docker 可用？
   docker version --format '{{.Server.Version}}' *> $null

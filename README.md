@@ -5,7 +5,7 @@
 > 仅限你拥有明确授权的系统、自有环境与隔离靶场。意图审核、提示词、正则拦截、模型裁决和人工确认都只是辅助控制，**不能替代授权边界、网络 ACL、目标隔离与操作者判断**。请勿将“网络可达”视为“获得授权”。
 
 > [!NOTE]
-> **1.0.6 修复**：Windows 发布包的 `启动.bat` 现在会自动检测 Docker、复用或创建 `vermilion-pg`、生成 `config.json`（新库使用随机密码），不需要手工建库；`启动.bat`/`start.bat` 改为纯 ASCII 批处理，修复 cmd 中文解析错误；沙箱/ZAP 容器在安装目录变化时自动重建，沙箱容器首次启动会等 `runner.pub` 生成后自动拉起。完整变更见 [CHANGELOG.md](CHANGELOG.md)。
+> **1.0.7 自动部署**：Windows 发布包现在只需安装并启动 Docker Desktop。双击 `启动.bat` 会自动准备 PostgreSQL、ZAP、沙箱和 **MobSF**，并将 MobSF 地址/API Key 自动写入数据库（无需手动开容器、填 URL/Key）；随包附带的 **Godzilla MCP** 在检测到 Java 时自动启动并注册；**minihunt** 在检测到 Python 3.10+ 时自动补齐 Python 依赖并启动。`启动.bat` 不安装 Java/Python 本身，缺少相应运行时会跳过该组件并在控制台提示。完整变更与边界见 [CHANGELOG.md](CHANGELOG.md) 和部署说明。
 
 > [!IMPORTANT]
 > **沙箱/蜜罐**：当前源码包含「沙箱隔离 + 蜜罐识别与规避」实现——`sandbox/`、`runner/`、`transporttls/`、`honeypotrules/` 包，cmd 的 `-runner` / `-sandbox-supervisor` / `-sandbox-egress-proxy` 模式与控制面接线；`启动.bat` 会调用 `sandbox/ensure-sandbox.ps1` 自动确保 `sandbox-egress` / `sandbox-supervisor` 容器并给 vermilion 传沙箱 flags。**Windows 部署见 §3.2**。OWASP ZAP MCP 预置（Docker 容器 `vermilion-zap`，127.0.0.1:8282，Authorization 头直接是密钥，来自 `VERMILION_MCP_SECRET_ZAP_KEY`，**无 Bearer 前缀**）与独立 Burp 数据包导出见 §2.7、§4.6。
@@ -31,7 +31,8 @@ vermilion 具备自主渗透、探索图、Planner-Worker、MCP、Skill 和报�
 | --- | --- | --- |
 | **0.1.2～0.1.7** | 已发布 | 意图审核、场景与模板、自定义执行器、Finding 编排、内网拓扑、任务轨迹、资产与凭据重构、Guard 规则管理及独立更新源等能力 |
 | **0.1.8** | 已发布 | 场景独立组件、Guard `judge` 与 ask 模型预审、Traffic 私有入口（历史发行说明；沙箱/反蜜罐当前实现见 §3.2） |
-| **1.0.6** | 最新发布 | Windows 一键启动（自动 PostgreSQL + config.json）；修复批处理中文解析与长参数截断；容器挂载目录变化自动重建 |
+| **1.0.7** | 最新发布 | 纯 Docker 首次部署修复（全新库、无本机 OpenSSL）；MobSF 自动部署并自动写入配置；Godzilla MCP 随包自动启动/注册；minihunt 自动启动并补齐 Python 依赖 |
+| **1.0.6** | 已发布 | Windows 一键启动（自动 PostgreSQL + config.json）；修复批处理中文解析与长参数截断；容器挂载目录变化自动重建 |
 | **1.0.5** | 已发布 | 修复沙箱 Egress 全部 502（补回 SetSandboxUpstreamProxy 接线）；修复镜像升级不自动重建容器；其余同 1.0.4 |
 | **1.0.4** | 已发布 | 沙箱隔离 + 蜜罐识别与规避；ZAP MCP / Burp 导出；CTF 场景；工作台 UI 设计 A；流量/对话归属修复（注意：该版沙箱经 Egress 的 HTTP 请求会 502） |
 | **1.0.3** | 已发布 | 发布包清理（不含个人配置/运行数据）；对话页状态实时显示「运行中」并对齐；仪表盘左右卡片上下对齐 |
@@ -355,7 +356,7 @@ Planner 规则匹配的是原始工具入参文本，不是 Shell AST；混淆�
 **架构**（控制面在 Windows 宿主 exe）：
 
 - **控制面** `vermilion.exe -addr :8787 -proxy :8788 ...`：另起 policy mTLS 监听 `0.0.0.0:8794`（`/api/internal/sandbox-egress/{health,authorize,denied,network-pool,honeypot}`）；用 `-runner-url https://127.0.0.1:8791` + mTLS 客户端证书连 Supervisor；runner capability 签名公钥写到 `-runner-public-key-out`。
-- **Supervisor**：Docker 容器 `sandbox-supervisor`（`vermilion-sandbox:1.0.6` 镜像，以 supervisor 模式运行，`-sandbox-supervisor`），持有 `/var/run/docker.sock`；为每任务创建一次性 Runner 容器与独立任务网络（任务网络池 172.28.0.0/16，每任务 /29）。
+- **Supervisor**：Docker 容器 `sandbox-supervisor`（`vermilion-sandbox:1.0.7` 镜像，以 supervisor 模式运行，`-sandbox-supervisor`），持有 `/var/run/docker.sock`；为每任务创建一次性 Runner 容器与独立任务网络（任务网络池 172.28.0.0/16，每任务 /29）。
 - **Egress 网关**：Docker 容器 `sandbox-egress`（同一镜像，172.30.0.2）：data 8792 / socks 8796 / admin 8793 / upstream 8795；对外只放行政策允许的目标，拒绝写 task security event。
 - **Runner**：非 root `65532:65532`、只读 rootfs、cap-drop ALL、no-new-privileges、seccomp=builtin、pids 256 / memory 1g / cpu 1.0；无 docker socket、无控制面数据与令牌；只能走 egress。
 
@@ -366,7 +367,7 @@ Planner 规则匹配的是原始工具入参文本，不是 Shell AST；混淆�
 
 **部署（Windows，Docker Desktop）**
 
-1. 构建镜像：`docker/sandbox/`（`Dockerfile` + `vermilion-linux-amd64`）已随仓库与部署目录提供；`ensure-sandbox.ps1` 在镜像缺失时会自动 `docker build -t vermilion-sandbox:1.0.6 docker/sandbox`（首次要拉 python:3.12-slim-bookworm / docker:29.10.1-cli，需联网）。也可手工：`docker build -t vermilion-sandbox:1.0.6 docker/sandbox`。
+1. 构建镜像：`docker/sandbox/`（`Dockerfile` + `vermilion-linux-amd64`）已随仓库与部署目录提供；`ensure-sandbox.ps1` 在镜像缺失时会自动 `docker build -t vermilion-sandbox:1.0.7 docker/sandbox`（首次要拉 python:3.12-slim-bookworm / docker:29.10.1-cli，需联网）。也可手工：`docker build -t vermilion-sandbox:1.0.7 docker/sandbox`。
 2. `sandbox/ensure-sandbox-tls.ps1`（首次）：生成内部 CA、3 张服务端证书（SAN 覆盖 supervisor / egress / 控制面）、3 张客户端证书、2 个 token，放 `sandbox/{certs,secrets}`；本机没有 `openssl` 时自动使用已构建沙箱镜像内的 openssl，不需要额外安装 OpenSSL。
 3. `启动.bat` 调用 `sandbox/ensure-sandbox.ps1`：确保 `vermilion_control` 网络（172.30.0.0/24）、`sandbox-egress`(172.30.0.2)、`sandbox-supervisor`(172.30.0.4) 容器在跑，写 `sandbox/vermilion.args`；随后交给 `start.bat` 以 `vermilion.exe %SANDBOX_ARGS%` 带 flags 守护启动。若容器镜像 tag 或 supervisor 内置 runner 镜像与当前镜像不一致，脚本会自动删除并重建容器。
 4. 设置里 `honeypot_avoidance_enabled=true`（默认 false）；新建任务 `honeypot_avoidance_enabled: true` 即启用（任务快照位 `anti_honeypot_enabled`）。
@@ -485,27 +486,33 @@ chmod +x build.sh install.sh
 
 Docker Compose 使用 `Dockerfile.source` 构建当前二开源码，`Dockerfile.sandbox` 构建 Sandbox 运行时；发布构建覆盖 Linux amd64/arm64、macOS amd64/arm64 和 Windows amd64。服务器安装、离线构建、Windows 注意事项、反向代理与排障见 [部署手册](docs/VERMILION-部署手册.md)。
 
-#### 5.1.4 Windows 发布包（vermilion-1.0.6.zip）
+#### 5.1.4 Windows 发布包（vermilion-1.0.7.zip）
 
-GitHub Release `v1.0.6` 的 Windows 包 `vermilion-1.0.6.zip`（与 `selfupdate` 的 `vermilion-<版本>.zip` 命名一致）解压后为 `vermilion-1.0.6/`：
+Windows 包 `vermilion-1.0.7.zip`（与 `selfupdate` 的 `vermilion-<版本>.zip` 命名一致；发布后对应 GitHub Release `v1.0.7`）解压后为 `vermilion-1.0.7/`：
 
 | 路径 | 说明 |
 | --- | --- |
 | `vermilion.exe` | 内嵌 Web 前端的 Windows amd64 主程序 |
 | `start.bat` | 守护启动脚本：退出码 75（一键更新 / 回滚）立即重启，其它异常指数退避重启 |
-| `启动.bat` | 推荐入口：先调用 `windows-bootstrap.ps1` 自动准备数据库与 `config.json`，再运行可选的 `zap\ensure-zap.ps1` / `sandbox\ensure-sandbox.ps1`，最后交给 `start.bat`；**不含任何固定密钥或默认数据库密码** |
+| `启动.bat` | 推荐入口：先调用 `windows-bootstrap.ps1` 自动准备数据库与 `config.json`，再依次准备 ZAP / 沙箱 / MobSF；检测到 Java 时自动启动 Godzilla MCP，检测到 Python 3.10+ 时自动启动 minihunt；最后交给 `start.bat`。**不含任何固定密钥、默认数据库密码或 MCP token** |
 | `windows-bootstrap.ps1` | 首次启动准备：检查 8787、复用或创建 `vermilion-pg`、生成/校验 `config.json`、检查数据库可达 |
 | `config.example.json` | 数据库连接样例。发布包**不包含** `config.json`；首次双击 `启动.bat` 会自动生成（使用已有/新建的 `vermilion-pg`）。使用外部数据库时可参考本文件手工创建 |
-| `skills/`、`minihunt/` | 内置 Skill 与小程序引擎（minihunt 配置为空白占位） |
+| `skills/`、`minihunt/` | 内置 Skill 与小程序引擎（minihunt 配置为空白占位）；检测到 Python 3.10+ 时自动补齐 requirements 依赖并启动，MCP 端口 8801 |
+| `mobsf/` | MobSF 自动部署脚本（复用/创建 `mobsf` 容器，自动生成 API Key 与 URL 文件；应用启动时自动写入设置） |
+| `godzilla/` | 随包 Godzilla 4.01 MCP（jar + headless + 干净模板库 + 每机 token 初始化工具 + `godzilla-gui.bat`）；需要本机 Java |
 | `sandbox/`、`docker/`、`zap/` | 沙箱（supervisor / egress）与 OWASP ZAP 的 Windows 部署脚本、Dockerfile 和 linux/amd64 沙箱二进制 |
 | `README.md`、`部署说明.md` | 文档 |
 
-- 首次部署：安装并启动 Docker Desktop（Linux 容器引擎；沙箱 / ZAP 可选用），双击 `启动.bat`。脚本会自动复用已有 `vermilion-pg` 容器；没有容器且没有 `config.json` 时，会用随机密码创建 `postgres:16-alpine` 容器并生成 `config.json`，然后启动服务。打开 `http://127.0.0.1:8787/setup` 设置管理员密码。
+- 首次部署：安装并启动 Docker Desktop（Linux 容器引擎；ZAP / 沙箱 / MobSF 均可自动部署），双击 `启动.bat`。脚本会自动准备 `vermilion-pg` 与 `config.json`，构建/启动 ZAP、沙箱和 MobSF，然后启动服务；打开 `http://127.0.0.1:8787/setup` 设置管理员密码。首次拉取 MobSF/沙箱/ZAP 镜像需要联网，耗时取决于网络。
 - 使用已有 PostgreSQL 时，可参考 `config.example.json` 手动创建 `config.json`，或设置环境变量 `VERMILION_PG_DSN`；已有 `config.json` 不会被覆盖。
 - `启动.bat` 负责首次准备（数据库/config）和可选组件；`start.bat` 只负责守护运行和更新重启，不能替代首次准备。若 8787 已被占用（例如另一个 vermilion 正在运行），`启动.bat` 会提示先关闭并退出。
 - 沙箱首次构建会拉取 `python:3.12-slim-bookworm` 与 Docker CLI 镜像，详见 §3.2。
+- **MobSF（自动部署 + 自动配置）**：启动脚本复用已有 `mobsf` 容器，或拉取 `opensecurity/mobile-security-framework-mobsf:latest` 并以随机 API Key 创建 `127.0.0.1:8100 -> 8000` 容器；应用启动时自动写入 `mobsf.url` / `mobsf.api_key` / `mobsf.enabled=true`。已有非本机 MobSF 地址时不会覆盖。
+- **Godzilla MCP（随包，需要 Java）**：`启动.bat` 只检测 Java；存在时自动生成每台机器独立的随机 token、启动 9527 端口的 MCP 并注册到应用。没有 Java 会跳过。MCP 只支持已保存 Shell 的管理/执行（没有 `shell_add`/`shell_create`/`shell_test`）；需要先用 `godzilla\godzilla-gui.bat` 在 Godzilla 界面添加 Shell。
+- **minihunt（需要 Python 3.10+）**：启动脚本只检测 Python 并后台启动 `minihunt\mcp_server.py`；缺少 frida 或其它 requirements 依赖时会自动 `pip install`（需要 pip 与网络）。`minihunt\frida\` 是 Frida 注入脚本/微信偏移配置，不包含 Python 的 frida 包；Python 本身、Java 本身不会由启动脚本安装。
 - 一键更新：需由 `start.bat` / `start.sh` 守护启动时才可用（`vermilion.exe` 退出码 75 触发重启换装）；直接运行 `vermilion.exe` 时更新后不会自动拉起。更新包只替换 `vermilion.exe`，不会改写本地的 `启动.bat`、`sandbox/` 等文件。
-- 发布包不包含 `config.json`、`data/`、`jwt.key`、任何 LLM Key 或运行数据。**1.0.3 及更早的 Windows 包内 `config.json` 曾带固定示例数据库口令，不应继续使用**；升级到 1.0.6 时请更换该数据库口令，并按 `config.example.json` 自行填写连接。
+- 发布包不包含 `config.json`、`data/`、`jwt.key`、任何 LLM Key、MobSF API Key、Godzilla `data.db`/`mcp.token` 或运行数据；这些敏感文件都在本机首次运行时生成。**1.0.3 及更早的 Windows 包内 `config.json` 曾带固定示例数据库口令，不应继续使用**；升级到 1.0.7 时请更换该数据库口令，并按 `config.example.json` 自行填写连接。
+- **1.0.7 修复/新增**：纯 Docker 首次部署不再要求本机 OpenSSL，修复全新库（无数据卷）创建被 Docker 错误终止；`启动.bat` 自动部署 MobSF 并写入配置；Godzilla MCP 随包自动启动/注册；minihunt 自动启动并补齐 requirements 依赖；requirements.txt 改为 UTF-8 BOM 修复中文 Windows pip 解码失败。
 - **1.0.5 修复**：1.0.4 的沙箱经 Egress 的 HTTP(S) 请求全部 502（`cmd/vermilion` 漏接 `SetSandboxUpstreamProxy`）。
 - **1.0.6 修复**：Windows 首次启动自动准备数据库/config；`启动.bat`/`start.bat` 改为纯 ASCII 并修复批处理解析；`ensure-sandbox.ps1` 在镜像、内置 runner 镜像或安装目录变化时重建容器；沙箱容器带重启策略，首次运行等 `runner.pub` 生成后自动拉起。
 
@@ -578,6 +585,7 @@ vermilion 自 `0.1.2` 起使用独立版本序列。
 | 1.0.4 | 2026-12-29 | 沙箱隔离 + 蜜罐识别与规避；OWASP ZAP MCP 与 Burp 导出；CTF 场景及 Word 报告；工作台设计 A；流量/对话归属修复 |
 | 1.0.5 | 2026-12-29 | 修复沙箱 Egress 全部 502（补回 SetSandboxUpstreamProxy 接线）；ensure-sandbox.ps1 在镜像变化时自动重建容器 |
 | 1.0.6 | 2026-12-29 | Windows 一键启动（自动 PostgreSQL + config.json）；修复批处理中文解析与长参数截断；容器挂载目录变化自动重建 |
+| 1.0.7 | 2026-12-29 | 纯 Docker 首次部署修复（无本机 OpenSSL、全新库）；MobSF 自动部署/配置；Godzilla MCP 随包自动启动；minihunt 自动启动与依赖补齐；requirements.txt BOM 修复 |
 
 完整新增、修复、迁移和已知限制见 [CHANGELOG.md](CHANGELOG.md)。
 

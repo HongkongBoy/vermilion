@@ -1,0 +1,41 @@
+﻿# Minihunt 依赖清单（首次安装：pip install -r requirements.txt）
+# 系统要求：Windows + Python 3.10+（建议 3.11/3.12）
+
+# ===== 抓包引擎（src/proxy_capture.py，mitmdump 核心通道）=====
+mitmproxy>=12.0
+# mitmproxy 11/12 依赖 passlib 1.7.4：它会读 bcrypt.__about__ 并用 >72 字节密码
+# 做后端自检；bcrypt 5.x 删了 __about__ 且对超长密码抛 ValueError →
+# mitmdump 导入期直接崩，local 模式子进程 code=1。锁 4.0.x 保持兼容。
+bcrypt>=4.0,<4.1
+
+# ===== Web 服务（webapp_server.py / webapp/routes.py / webapp/ws.py）=====
+fastapi>=0.115
+uvicorn>=0.30
+pydantic>=2.7
+python-multipart>=0.0.9
+
+# ===== AI Provider HTTP 客户端（webapp/ai/providers.py / agent.py）=====
+httpx>=0.27
+
+# ===== 小程序引擎（src/engine.py：Frida 注入 + CDP WebSocket）=====
+frida>=17.0.0,<18
+websockets>=12.0,<14
+
+# ===== WMPF 调试协议（src/third_party/wmpf_debug_pb2.py 生成代码要求 >=6.31.1）=====
+protobuf>=6.31.1
+
+# ===== wxapkg 解密/反编译（src/wxapkg.py）=====
+# Crypto 与 Cryptodome 双命名空间都备齐（wxapkg.py 回退链两个都试）
+pycryptodome
+pycryptodomex
+jsbeautifier>=1.15.0
+
+# ===== MCP Server（mcp_server.py / FastMCP）与通用文本编码检测 =====
+mcp>=1.16.0,<2
+chardet>=5.0
+
+# ===== vermilion 报告导出（python-docx / openpyxl）与 Windows PE 审计（pefile）=====
+certifi>=2024.0
+python-docx>=1.1
+openpyxl>=3.1
+pefile>=2023.2.7

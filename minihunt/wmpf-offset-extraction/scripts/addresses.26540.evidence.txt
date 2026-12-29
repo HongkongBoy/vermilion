@@ -1,0 +1,44 @@
+DLL: C:\Users\25787\AppData\Roaming\Tencent\xwechat\xplugin\plugins\RadiumWMPF\26540\extracted\runtime\flue.dll
+ImageBase: 0x180000000
+
+LoadStartHookOffset: func 0x309c5e0..0x309c8b0
+CDPFilterHookOffset: func 0x3d1e310..0x3d217e0
+CastToJsonHookOffset: func 0xcbca540..0xcbca830
+
+Magic disp hits:
+  0x8 (LaunchConfig[2]/filter_type):
+    func 0x309c5e0 @ 0x18309c67a: cmovs r8, qword ptr [r15 + 8]
+    func 0x309c5e0 @ 0x18309c6ca: mov qword ptr [rdx + 8], 0x51
+    func 0x309c5e0 @ 0x18309c6e2: mov r8, qword ptr [r14 + 8]
+    func 0x309c5e0 @ 0x18309c7d1: mov rcx, qword ptr [rdi + 8]
+    func 0x309c5e0 @ 0x18309c889: lock xadd dword ptr [rcx + 8], eax
+    func 0x309c5e0 @ 0x18309c899: mov rax, qword ptr [rax + 8]
+  0x10 (RemoteDebugConfig[1]):
+    func 0x309c5e0 @ 0x18309c65c: mov rcx, qword ptr [rax + 0x10]
+    func 0x309c5e0 @ 0x18309c784: mov rax, qword ptr [r14 + 0x10]
+    func 0x309c5e0 @ 0x18309c80c: mov rcx, qword ptr [rcx + 0x10]
+    func 0x3d1e310 @ 0x183d1e53d: and rdx, qword ptr [rsi + 0x10]
+    func 0x3d1e310 @ 0x183d1e819: mov rax, qword ptr [r14 + 0x10]
+    func 0x3d1e310 @ 0x183d1e8e4: lea rbp, [rdi + 0x10]
+  0x40 (LaunchConfig[0]):
+    func 0x309c5e0 @ 0x18309c645: mov rax, qword ptr [rsi + 0x40]
+    func 0x309c5e0 @ 0x18309c6c2: lea rdx, [rsp + 0x40]
+    func 0x309c5e0 @ 0x18309c801: mov rax, qword ptr [rsi + 0x40]
+    func 0x3d1e310 @ 0x183d1fa07: mov qword ptr [rsp + 0x40], rcx
+    func 0x3d1e310 @ 0x183d1fa44: mov rdx, qword ptr [rsp + 0x40]
+    func 0x3d1e310 @ 0x183d2070e: lea rcx, [rax + 0x40]
+  0x1e0 (SceneOffset):
+    func 0x309c5e0 @ 0x18309c81e: cmp dword ptr [rcx + 0x1e0], 0x44d
+    func 0x3d18730 @ 0x183d18760: cmp dword ptr [rcx + 0x1e0], 0x44d
+  0x288 (WebSocketURLString):
+    func 0x3d18730 @ 0x183d1877d: mov rdx, qword ptr [rax + 0x288]
+    func 0x3d18730 @ 0x183d187df: lea rcx, [rax + 0x288]
+  0x2ec (RemoteDebugMode):
+    func 0x309c5e0 @ 0x18309c815: cmp dword ptr [rcx + 0x2ec], 1
+    func 0x3d18730 @ 0x183d18757: cmp dword ptr [rcx + 0x2ec], 1
+  0x608 (RemoteDebugConfig[0]):
+    func 0x309c5e0 @ 0x18309c805: mov rcx, qword ptr [rax + 0x608]
+    func 0x3d18730 @ 0x183d18747: mov rcx, qword ptr [rax + 0x608]
+    func 0x3d18730 @ 0x183d1894f: mov rcx, qword ptr [rax + 0x608]
+  0x650 (LaunchConfig[1]):
+    func 0x309c5e0 @ 0x18309c843: mov rcx, qword ptr [rax + 0x650]
