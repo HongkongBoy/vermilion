@@ -2,19 +2,39 @@
 
 本项目的重要变更记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.3**，Release 名称为 **vermilion-1.0.3**，Git Tag 为 **v1.0.3**。文末 `0.3.15` 及更早内容是上游 VERMILION 历史，不属于 `vermilion` 的版本号序列。
+版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.4**，Release 名称为 **vermilion-1.0.4**，Git Tag 为 **v1.0.4**。文末 `0.3.15` 及更早内容是上游 VERMILION 历史，不属于 `vermilion` 的版本号序列。
 
 ## [Unreleased]
 
+暂无。
+
+## [1.0.4] - 2026-12-29
+
 ### 新增
 
-- **沙箱镜像自动构建**：`ensure-sandbox.ps1` 在 `vermilion-sandbox:1.0.3` 缺失时自动 `docker build docker/sandbox`（Dockerfile + linux 二进制随仓库/部署目录 `docker/sandbox/` 提供）；新电脑双击 `启动.bat` 可自动拉基础镜像并构建。
-- **系统配置页内置「沙箱与蜜罐」卡片组**（`/system/settings`，不再单独占侧栏）：全局 `honeypot_avoidance_enabled` 开关（PUT /api/settings）、Runner 可用性 + 实时指标、活跃 Runner 列表、任务策略快照表（蜜罐标记 / Runner 状态 / 沙箱错误）。
-- **沙箱隔离 + 蜜罐识别与规避（ARTEX-Pro 0.3.21 移植）**：三方合并（base ARTEX 0.3.15）+ 控制面接线；`sandbox/`、`runner/`、`transporttls/`、`honeypotrules/` 包，`-runner` / `-sandbox-supervisor` / `-sandbox-egress-proxy` 三模式；Windows（Docker Desktop）部署：`docker/sandbox/Dockerfile`（vermilion-sandbox:1.0.3）、`sandbox/ensure-sandbox-tls.ps1`、`sandbox/ensure-sandbox.ps1`、`启动.bat` 第 9 段自动保证 egress/supervisor 容器并带 flags 启动；`sandbox/hostbind.go` 做 Docker Desktop VM 路径映射。实测：启用 honeypot 的任务在隔离 Runner 容器执行（UID 65532、只读 rootfs、独立任务网络、capdrop ALL），任务 done 后回收。
-- **OWASP ZAP MCP 预置（Docker）**：`mcp_servers` 预置 `OWASP ZAP`（http://127.0.0.1:8282，全部 agent 可见）；MCP env 支持 `${VERMILION_MCP_SECRET_***}` 从进程环境变量解析；`启动.bat` 第 8 段调 `zap/ensure-zap.ps1` 生成 key/配置并构建启动 Docker 镜像 `vermilion-zap:2.17.0`（zaproxy 2.17.0 + MCP addon）。
-- **独立 Burp 数据包导出**：漏洞详情「关联流量」头部「下载 Burp 包」→ zip（index.md + 每条绑定 request/response .http，按复现顺序，HTTP/1.1 报文）。
-- README 增加「文档与源码差异」重要说明：当前源码没有 OpenSandbox/Sandbox 与 Worker 反蜜罐实现（历史设计文档），并补 OWASP ZAP 预置、Burp 导出章节。
-- 沙箱移植：ARTEX-Pro 的 `sandbox/`、`runner/`、`transporttls/`、`honeypotrules/` 包与 `-runner` / `-sandbox-supervisor` / `-sandbox-egress-proxy` 子进程模式已搬入（编译通过）；控制面集成被 ARTEX 特有的 Task 字段/蜜罐/运行窗口/端口策略耦合阻断，评估见 `docs/sandbox-port-assessment.md`（WIP 在 git stash）。
+- **沙箱隔离 + 蜜罐识别与规避（ARTEX-Pro 0.3.21 移植）**：三方合并（base ARTEX 0.3.15）并完成控制面接线；新增 `sandbox/`、`runner/`、`transporttls/`、`honeypotrules/` 包及 `-runner` / `-sandbox-supervisor` / `-sandbox-egress-proxy` 模式；Windows（Docker Desktop）下 `docker/sandbox/Dockerfile`（`vermilion-sandbox:1.0.4`，含 linux/amd64 运行时）、`sandbox/ensure-sandbox-tls.ps1`、`sandbox/ensure-sandbox.ps1` 生成 mTLS 材料与容器；`sandbox/hostbind.go` 处理 Docker Desktop 路径映射。实测：启用蜜罐规避的任务经隔离 Runner 执行（UID 65532、只读 rootfs、独立任务网络、capdrop ALL），任务结束后容器回收。
+- **沙箱默认值与开关**：全局 `honeypot_avoidance_enabled` 默认关闭；新建任务可任务级选择「沙箱隔离 + 蜜罐识别与规避」（默认跟随全局）；系统设置页（`/system/settings`）新增「沙箱与蜜罐」卡片组（全局开关、Runner 可用性 / 实时指标、活跃 Runner 表、任务策略快照）。
+- **OWASP ZAP MCP 预置（Docker）**：`mcp_servers` 预置 `OWASP ZAP`（`http://127.0.0.1:8282`，全部 agent 可见）；MCP env 支持 `${VERMILION_MCP_SECRET_***}` 从进程环境变量展开；`docker/zap/Dockerfile` 构建 `vermilion-zap:2.17.0`（zaproxy 2.17.0 + MCP addon），`zap/ensure-zap.ps1` 生成密钥 / 配置并启动容器。注意 MCP 请求头直接携带密钥，**无 Bearer 前缀**。
+- **独立 Burp 数据包导出**：漏洞详情「关联流量」可导出 zip（`index.md` + 每条绑定 request/response `.http`，按复现顺序、HTTP/1.1 报文）；支持按复选框只导出选中项（`?bindings=...`，重新编号 `01..`）。
+- **CTF 场景（按需启用）**：在 vermilion 自己的 Planner-Worker 引擎内支持 CTF 任务（分类名包含 `CTF` 或 `nkey=ctf`）——目标只填题目 URL 并自动追加找 flag 目标；默认 `worker_count=1`、关闭资产覆盖、开启种子意图、单次工具输出 8000 字符；Planner 追加 CTF 解题地图与模式提示；超时结算前生成 Hint 并续跑；从会话 / 节点 / Finding 中按 `ident{...}` 提取 flag 候选，人工确认后可在「结果」页查看解题报告并导出 Word（内嵌 python-docx 脚本）。
+- **场景与漏洞分类完善**：8 个内置场景的任务描述改为逐类覆盖清单与最小危害红线（含小程序渗透、软件安全审计）；扩展 `vulnclass` 分类并显示中文标签；Worker 提示词集成 Godzilla MCP 工作流；Finding 详情改为单列卡片流，状态卡置顶。
+- **工作台界面（设计 A）**：新增 `TopAppBar`（仪表盘 / 对话 / 任务 / 发现 / 流量 / 资产 / 工具 / 系统 + 新建任务 / 搜索 / 主题 / 账号）；任务详情左侧 `TaskRail`；`/function/tasks` 统一入口（无 `new` 参数时进入最近活跃任务详情，`?new=1` 打开新建任务抽屉），`/function/tasks/manage` 为完整任务中心；默认 `vermillion` 预设改为浅色「设计 A · 浅色工作台」调色板。
+- **Windows 发布包（`vermilion-1.0.4.zip`）**：包含 `vermilion.exe`、`start.bat`、`启动.bat`、`config.example.json`、`skills/`、`minihunt/`、`sandbox/`、`docker/`、`zap/`、README 与部署说明；`启动.bat` 先运行可选的 ZAP / 沙箱安装脚本再交给守护启动。**不再包含带数据库口令的 `config.json`**。
+
+### 修复
+
+- **流量按任务归属**：`HostTaskMap` 额外记录 `host:port` 键，前端分组优先按 URL 的 host:port 归属，修复同一主机的多个 CTF 任务全部落入「多任务共享主机」的问题；后端 `traffic.PageQuery` 新增 `HostPorts`（按 `scheme://host:port/` 前缀匹配），`GET /api/traffic?task_id=` 优先按端口精确过滤，实测 4 个任务分别为 2022 / 5 / 4 / 80 条（全量 2180）。
+- **流量分组页大小**：按任务分组视角默认 500 条 / 页（并增加 500 选项），避免默认 50 条时「全部任务」第一页只出现最新任务。
+- **对话任务关联**：触发运行创建对话后调用 `LinkConversationTasks`（原来定义了但从未调用），新对话正确挂到任务；`ConversationTasks` 改为 `LEFT JOIN tasks`，被删任务的关联仍可展示；**删除任务时一并删除其关联对话**（会话活动通过外键级联），不再产生孤儿对话。
+- **更新检查文案**：更新卡片不再把所有错误都显示成「无法连接 GitHub」，改为展示后端实际原因（网络失败 / 限流 / 仓库不可访问或无 Release）；404 文案同步修正。
+- **稳定性**：修复修改密码 500（合并遗漏 `jwtKeyPath`）；恢复合并丢失的若干后台循环（系统采样、运行窗口、反蜜罐评估、Runner 回收）；Windows CPU 采样改用 `GetSystemTimes`；聊天轮次进行中任务状态显示「运行中」。
+- **页面缓存**：Web UI HTML 使用 `no-cache`、静态 chunk 长缓存，并下发 `Clear-Site-Data: cache`，避免升级后浏览器继续用旧前端。
+- **CTF 之外的界面复用**：任务详情保留完整宽度 Tabs（此前窄右栏方案导致探索链路等页面被挤压，已回退）；去掉全局 2px 硬边框 / 硬阴影，统一 1px 边框与柔和阴影。
+
+### 变更与移除
+
+- CTF 改为 vermilion 场景 + 任务详情内页，不再依赖外部 Heimdall sidecar；独立 `/ctf` 页面与侧栏入口已移除（`server/ctf_proxy.go`、`ctf_bridge.go` 等旧路由 / 代码仍待清理）。
+- 默认主题名由「朱红粗野」改为「设计 A · 浅色工作台」（`theme_preset=vermillion` 默认值不变）。
 
 ## [1.0.3] - 2026-12-23
 

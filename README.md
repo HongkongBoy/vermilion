@@ -5,10 +5,10 @@
 > 仅限你拥有明确授权的系统、自有环境与隔离靶场。意图审核、提示词、正则拦截、模型裁决和人工确认都只是辅助控制，**不能替代授权边界、网络 ACL、目标隔离与操作者判断**。请勿将“网络可达”视为“获得授权”。
 
 > [!NOTE]
-> **1.0.3 亮点**：发布包清理——不再携带任何个人配置/运行数据（minihunt 的 LLM 配置、会话记录、artifacts 等已移除）；对话页任务状态改为实时（运行中）并对齐；仪表盘左右卡片上下对齐。完整变更见 [CHANGELOG.md](CHANGELOG.md)。
+> **1.0.4 亮点**：ARTEX-Pro 沙箱隔离 + 蜜罐识别与规避移植（Windows/Docker Desktop，见 §3.3）；OWASP ZAP MCP 预置与 Burp 数据包导出；新增按需启用的 CTF 场景（flag 候选与人工确认、解题报告 Markdown/Word）；顶部工作台导航与浅色「设计 A」主题；修复流量/对话的任务归属。完整变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 > [!IMPORTANT]
-> **沙箱/蜜罐（2026-12-25 已按 ARTEX-Pro 0.3.21 移植并实测）**：当前源码包含「沙箱隔离 + 蜜罐识别与规避」实现——`sandbox/`、`runner/`、`transporttls/`、`honeypotrules/` 包，cmd 的 `-runner` / `-sandbox-supervisor` / `-sandbox-egress-proxy` 模式与控制面接线；`启动.bat` 第 9 段自动确保 `sandbox-egress` / `sandbox-supervisor` 容器并给 vermilion 传沙箱 flags。**Windows 部署见 §3.3**。⚠️ 下文 §3.2 与 §5.1.3~5.1.5 的 OpenSandbox 章节是早期设计文档（OpenSandbox 代码不在本仓库），与现在的实现（ARTEX-Pro Supervisor / Egress / Runner）不同，**以 §3.3 为准**。OWASP ZAP MCP 预置（Docker 容器 `vermilion-zap`，127.0.0.1:8282，Authorization 头直接是密钥，来自 `VERMILION_MCP_SECRET_ZAP_KEY`，**无 Bearer 前缀**）与独立 Burp 数据包导出见 §2.7、§4.6。
+> **沙箱/蜜罐（2026-12-25 已按 ARTEX-Pro 0.3.21 移植并实测）**：当前源码包含「沙箱隔离 + 蜜罐识别与规避」实现——`sandbox/`、`runner/`、`transporttls/`、`honeypotrules/` 包，cmd 的 `-runner` / `-sandbox-supervisor` / `-sandbox-egress-proxy` 模式与控制面接线；`启动.bat` 会调用 `sandbox/ensure-sandbox.ps1` 自动确保 `sandbox-egress` / `sandbox-supervisor` 容器并给 vermilion 传沙箱 flags。**Windows 部署见 §3.3**。⚠️ 下文 §3.2 与 §5.1.3~5.1.5 的 OpenSandbox 章节是早期设计文档（OpenSandbox 代码不在本仓库），与现在的实现（ARTEX-Pro Supervisor / Egress / Runner）不同，**以 §3.3 为准**。OWASP ZAP MCP 预置（Docker 容器 `vermilion-zap`，127.0.0.1:8282，Authorization 头直接是密钥，来自 `VERMILION_MCP_SECRET_ZAP_KEY`，**无 Bearer 前缀**）与独立 Burp 数据包导出见 §2.7、§4.6。
 
 ## 目录
 
@@ -31,7 +31,8 @@
 | --- | --- | --- |
 | **0.1.2～0.1.7** | 已发布 | 意图审核、场景与模板、自定义执行器、Finding 编排、内网拓扑、任务轨迹、资产与凭据重构、Guard 规则管理及独立更新源等能力 |
 | **0.1.8** | 已发布 | 场景独立组件、Guard `judge` 与 ask 模型预审、Traffic 私有入口（历史发行说明；沙箱/反蜜罐当前实现见 §3.3） |
-| **1.0.3** | 最新发布 | 发布包清理（不含个人配置/运行数据）；对话页状态实时显示「运行中」并对齐；仪表盘左右卡片上下对齐 |
+| **1.0.4** | 最新发布 | ARTEX-Pro 沙箱隔离+蜜罐；ZAP MCP / Burp 导出；CTF 场景；工作台 UI 设计 A；流量/对话归属修复 |
+| **1.0.3** | 已发布 | 发布包清理（不含个人配置/运行数据）；对话页状态实时显示「运行中」并对齐；仪表盘左右卡片上下对齐 |
 | **1.0.2** | 已发布 | 默认主题恢复「朱红粗野」并迁移旧主题设置；系统配置页单列列表；Windows 发布包与本地部署对齐（minihunt / 启动.bat 等），资产命名 vermilion-版本号.zip |
 | **1.0.1** | 已发布 | 任务发现页状态列对齐与新建任务入口修复、流量按任务归属分组与筛选、发现状态样式统一及其他界面体验优化 |
 
@@ -97,13 +98,25 @@ chmod +x deploy.sh
 
 图中**红色块是新增的可控点，棕色块是配套能力**；逐项能力见上表，机制说明见第二章。
 
+### 1.5 界面与导航（设计 A · 1.0.4）
+
+1.0.4 把默认主题预设 `vermillion` 调整为浅色「设计 A · 浅色工作台」，并重排导航：
+
+- **顶栏**：`TopAppBar` 取代旧的左侧图标 Dock——品牌、`仪表盘 / 对话 / 任务 / 发现 / 流量 / 资产 / 工具 / 系统` 八个主导航、**新建任务**、全局搜索、版本与更新、主题切换和账号入口。
+- **任务入口**：`/function/tasks` 是统一入口（无 `?new=1` 时跳到最近活跃任务详情；`?new=1` 直接打开新建任务抽屉）；`/function/tasks/manage` 是完整任务中心；任务详情左侧 `TaskRail` 列出任务并支持切换。
+- **任务详情**：保留完整宽度的 Tabs（会话 / 轨迹 / 总览 / 探索链路 / 播报板 / 发现 / 复测 / 测试资产 / 资产覆盖图 / 软件审计 / 拦截审批 / 报告），不把主视图挤进右侧检查器；CTF 任务另有「结果」页。
+- **系统设置**：更新检查卡片、沙箱与蜜罐卡片组、MCP / Agent / 主题等设置集中展示；更新检查失败时显示后端返回的真实原因（网络失败、限流、仓库无 Release 等），不再统一显示「无法连接 GitHub」。
+- **去粗野化**：去掉旧品牌皮肤里的 2px 黑框、暖黄 hover 和硬阴影，统一为 1px 边框、8px 圆角和柔和阴影；登录页保留黑色系。
+
+可在顶栏主题切换中改用「粗野风」「柔彩」「橘橙」等其它预设。
+
 ## 二、任务创建、执行与编排
 
 探索图、Planner-Worker 循环、MCP/Skill 和基础报告属于上游既有能力；本章集中介绍二开增加或强化的任务流程。
 
 ### 2.1 场景与任务创建
 
-首启自动播种六个场景，每个场景绑定默认 Planner/Worker 模板与审核开关：
+首启自动播种八个内置场景，每个场景绑定默认 Planner/Worker 模板与审核开关；CTF 场景按需创建（见 §2.8）：
 
 | 场景   | 默认审核  | 典型用途              |
 | ---- | ----- | ----------------- |
@@ -113,6 +126,9 @@ chmod +x deploy.sh
 | 漏洞利用 | **开** | 已确认漏洞的验证与深入利用     |
 | 漏洞挖掘 | 关     | 未知漏洞的探测与验证        |
 | 代码审计 | 关     | 源码可达性分析与漏洞审计      |
+| 小程序渗透 | 关 | 微信小程序及其后端的漏洞测试（minihunt 引擎） |
+| 软件安全审计 | 关 | Android / iOS / Windows 安装包与二进制静态审计（MobSF / PE） |
+| CTF（手动创建） | 关 | CTF 题目：目标填题目地址 URL，系统自动围绕 flag 解题 |
 
 - **场景即预设包**：保存默认任务描述、资产模式、审核开关、种子意图及其执行器、Planner/Worker 模板，以及各自的 MCP、Skill、Tools 组件集合（组件能力见 [§2.2](#22-提示词与场景独立组件)）。
 - **创建时可调整**：选择场景后自动带出默认值，提示词、审核、资产模式、种子意图和 Worker 数仍可修改；组件区域为只读摘要，最终配置以创建事务为准。
@@ -255,11 +271,21 @@ chmod +x deploy.sh
 内置一条 `OWASP ZAP` MCP（`mcp_servers` 行，http 传输，`http://127.0.0.1:8282`），默认启用、全部 agent 可见，凭据用 `${VERMILION_MCP_SECRET_ZAP_KEY}` 引用启动进程的环境变量（MCP `env` 会在连接时展开 `${VERMILION_MCP_SECRET_***}`，密钥不落库）。
 
 - 容器镜像：`docker/zap/Dockerfile`（基于 `ghcr.io/zaproxy/zaproxy:2.17.0`，构建时安装 `mcp` addon），镜像名 `vermilion-zap:2.17.0`
-- `启动.bat` 第 8 段调用 `zap/ensure-zap.ps1`：生成 `zap/mcp.key`（首次）与 `zap/mcp.properties`（`mcp.enabled=true`、`mcp.port=8282`、`mcp.securityKeyEnabled=true`、`mcp.securityKey=<key>`、`mcp.secureOnly=false`），镜像不存在就 `docker build`，然后
+- `启动.bat` 调用 `zap/ensure-zap.ps1`：生成 `zap/mcp.key`（首次）与 `zap/mcp.properties`（`mcp.enabled=true`、`mcp.port=8282`、`mcp.securityKeyEnabled=true`、`mcp.securityKey=<key>`、`mcp.secureOnly=false`），镜像不存在就 `docker build`，然后
   `docker run -d --name vermilion-zap -p 127.0.0.1:8282:18282 -v <...>\zap\mcp.properties:/zap/mcp.properties:ro vermilion-zap:2.17.0`（MCP addon 只绑容器内 127.0.0.1:8282，entrypoint 用 python3 转发出 0.0.0.0:18282）
 - 随后 `set /p VERMILION_MCP_SECRET_ZAP_KEY=<zap\mcp.key`，供 vermilion 解析 MCP env 使用
 - 手动排查：`docker logs vermilion-zap`；镜像首次构建要拉取 zaproxy 基础镜像，较慢；构建/启动失败不影响其他功能（可选）
 - 注意：ZAP 容器占用的 8282 只绑定 `127.0.0.1`；要停掉可 `docker stop vermilion-zap`
+
+### 2.8 CTF 场景（按需启用）
+
+CTF 是 1.0.4 新增的按需场景：默认不自动播种，在 **功能 → 任务 → 场景管理** 创建名称包含 `CTF`（或 `nkey=ctf`）的任务分类后生效，`asset_mode` 用普通渗透即可。CTF 任务仍由 vermilion 自己的 Planner-Worker 引擎执行，不依赖外部引擎或额外容器。
+
+- **创建表单**：目标只填题目地址 URL，描述填题目描述或提示；目标未提到 flag 时，创建时自动追加 `【CTF 目标】找到并获取本题的 flag。`
+- **精简默认**：未指定时 `worker_count=1`，关闭资产覆盖，开启种子意图（建完立即开始），`plan_heartbeat_seconds=3600`；单次工具输出上限 8000 字符；Planner / Worker 追加 CTF 模式提示与「CTF 解题地图」（CONFIRMED / TRIED-MISS / ANGLES / TENSION / HINTS）。
+- **flag 候选**：从会话 / 探索节点 / 正式发现的文本中提取 `ident{...}` 形式（如 `flag{...}`、`hongta{...}`；正则 `[A-Za-z][A-Za-z0-9_-]{1,33}\{[^{}\r\n]{4,200}\}`）。任务详情「结果」页列出候选、来源 Finding 与解题 writeup，可人工点击确认（`POST /api/ctf/flags/{任务ID}/verify`，确认状态存于 `data/ctf-flags.json`）。
+- **结果报告**：CTF 任务详情用「结果」页替代「报告」页——Markdown 解题报告（flag、来源 Finding、复现 WP），支持复制与「下载 Word」（`GET /api/ctf/flags/{任务ID}/report`、`/docx`）。Word 导出复用审计 Python：本机需有 Python 3 与 `python-docx`。
+- **超时续跑**：任务超时结算前会生成简短续跑提示（Hint 节点）并重新接续该任务，而不是直接结束；其它场景行为不变。
 
 
 ## 三、安全控制与隔离执行
@@ -393,7 +419,7 @@ OpenSandbox 需要部署注入或 UI 显式配置。裸二进制或无部署注�
 **架构**（与上游 ARTEX-Pro 一致，控制面在 Windows 宿主 exe）：
 
 - **控制面** `vermilion.exe -addr :8787 -proxy :8788 ...`：另起 policy mTLS 监听 `0.0.0.0:8794`（`/api/internal/sandbox-egress/{health,authorize,denied,network-pool,honeypot}`）；用 `-runner-url https://127.0.0.1:8791` + mTLS 客户端证书连 Supervisor；runner capability 签名公钥写到 `-runner-public-key-out`。
-- **Supervisor**：Docker 容器 `sandbox-supervisor`（`vermilion-sandbox:1.0.3` 镜像，--entrypoint /app/artex，-sandbox-supervisor），持有 `/var/run/docker.sock`；为每任务创建一次性 Runner 容器与独立网络 `artex-tasknet-<instance>-<taskID>`（任务网络池 172.28.0.0/16，每任务 /29）。
+- **Supervisor**：Docker 容器 `sandbox-supervisor`（`vermilion-sandbox:1.0.4` 镜像，--entrypoint /app/artex，-sandbox-supervisor），持有 `/var/run/docker.sock`；为每任务创建一次性 Runner 容器与独立网络 `artex-tasknet-<instance>-<taskID>`（任务网络池 172.28.0.0/16，每任务 /29）。
 - **Egress 网关**：Docker 容器 `sandbox-egress`（同一镜像，172.30.0.2）：data 8792 / socks 8796 / admin 8793 / upstream 8795；对外只放行政策允许的目标，拒绝写 task security event。
 - **Runner**：非 root `65532:65532`、只读 rootfs、cap-drop ALL、no-new-privileges、seccomp=builtin、pids 256 / memory 1g / cpu 1.0；无 docker socket、无控制面数据与令牌；只能走 egress。
 
@@ -404,9 +430,9 @@ OpenSandbox 需要部署注入或 UI 显式配置。裸二进制或无部署注�
 
 **部署（Windows，Docker Desktop）**
 
-1. 构建镜像：`docker/sandbox/`（`Dockerfile` + `vermilion-linux-amd64`）已随仓库与部署目录提供；`ensure-sandbox.ps1` 在镜像缺失时会自动 `docker build -t vermilion-sandbox:1.0.3 docker/sandbox`（首次要拉 python:3.12-slim-bookworm / docker:29.10.1-cli，需联网）。也可手工：`docker build -t vermilion-sandbox:1.0.3 docker/sandbox`。
+1. 构建镜像：`docker/sandbox/`（`Dockerfile` + `vermilion-linux-amd64`）已随仓库与部署目录提供；`ensure-sandbox.ps1` 在镜像缺失时会自动 `docker build -t vermilion-sandbox:1.0.4 docker/sandbox`（首次要拉 python:3.12-slim-bookworm / docker:29.10.1-cli，需联网）。也可手工：`docker build -t vermilion-sandbox:1.0.4 docker/sandbox`。
 2. `sandbox/ensure-sandbox-tls.ps1`（首次）：生成内部 CA、3 张服务端证书（SAN sandbox-supervisor/sandbox-egress/artex）、3 张客户端证书、2 个 token，放 `sandbox/{certs,secrets}`。
-3. `启动.bat` 第 9 段调用 `sandbox/ensure-sandbox.ps1`：确保 `vermilion_control` 网络（172.30.0.0/24）、`sandbox-egress`(172.30.0.2)、`sandbox-supervisor`(172.30.0.4) 容器在跑，写 `sandbox/vermilion.args`；随后 `vermilion.exe %SANDBOX_ARGS%` 带 flags 启动。
+3. `启动.bat` 调用 `sandbox/ensure-sandbox.ps1`：确保 `vermilion_control` 网络（172.30.0.0/24）、`sandbox-egress`(172.30.0.2)、`sandbox-supervisor`(172.30.0.4) 容器在跑，写 `sandbox/vermilion.args`；随后交给 `start.bat` 以 `vermilion.exe %SANDBOX_ARGS%` 带 flags 守护启动。
 4. 设置里 `honeypot_avoidance_enabled=true`（默认 false）；新建任务 `honeypot_avoidance_enabled: true` 即启用（任务快照位 `anti_honeypot_enabled`）。
    创建任务对话框底部有「**沙箱隔离 + 蜜罐识别与规避**」复选框（默认取全局设置；可任务级关闭，如代码审计/软件安全审计等不需要沙箱的任务可省资源）。API：`POST /api/tasks` 传 `honeypot_avoidance_enabled` true/false；不传则跟随全局。
 5. UI：**系统配置**页（`/system/settings`）内置「沙箱与蜜罐」卡片组（紧接 UpdateCard 之后）——全局开关、Runner 可用性/实时指标、活跃 Runner 表、任务策略快照表（honeypot 标记 + runner 状态 + 沙箱错误）。
@@ -587,6 +613,25 @@ chmod +x build.sh install.sh
 
 Docker Compose 使用 `Dockerfile.source` 构建当前二开源码，`Dockerfile.sandbox` 构建 Sandbox 运行时；发布构建覆盖 Linux amd64/arm64、macOS amd64/arm64 和 Windows amd64。服务器安装、离线构建、Windows 注意事项、反向代理与排障见 [部署手册](docs/VERMILION-部署手册.md)。
 
+#### 5.1.7 Windows 发布包（vermilion-1.0.4.zip）
+
+GitHub Release `v1.0.4` 的 Windows 包 `vermilion-1.0.4.zip`（与 `selfupdate` 的 `vermilion-<版本>.zip` 命名一致）解压后为 `vermilion-1.0.4/`：
+
+| 路径 | 说明 |
+| --- | --- |
+| `vermilion.exe` | 内嵌 Web 前端的 Windows amd64 主程序 |
+| `start.bat` | 守护启动脚本：退出码 75（一键更新 / 回滚）立即重启，其它异常指数退避重启 |
+| `启动.bat` | 便捷入口：先运行可选的 `zap\ensure-zap.ps1` / `sandbox\ensure-sandbox.ps1`，再交给 `start.bat`；**不含任何密钥或默认数据库密码** |
+| `config.example.json` | 数据库连接样例。发布包**不包含** `config.json`，首次需复制为 `config.json` 并填写自己的 PostgreSQL 连接 |
+| `skills/`、`minihunt/` | 内置 Skill 与小程序引擎（minihunt 配置为空白占位） |
+| `sandbox/`、`docker/`、`zap/` | 沙箱（ARTEX-Pro supervisor / egress）与 OWASP ZAP 的 Windows 部署脚本、Dockerfile 和 linux/amd64 沙箱二进制 |
+| `README.md`、`部署说明.md` | 文档 |
+
+- 首次部署：准备 PostgreSQL（连接写入 `config.json`）与 Docker Desktop（Linux 容器引擎；沙箱 / ZAP 可选用）；双击 `启动.bat` 或 `start.bat`；打开 `http://127.0.0.1:8787/setup` 设置管理员密码。
+- `启动.bat` 只是可选组件的便捷封装；不用沙箱 / ZAP 时直接运行 `start.bat` 即可。沙箱首次构建会拉取 `python:3.12-slim-bookworm` 与 Docker CLI 镜像，详见 §3.3。
+- 一键更新：需由 `start.bat` / `start.sh` 守护启动时才可用（`vermilion.exe` 退出码 75 触发重启换装）；直接运行 `vermilion.exe` 时更新后不会自动拉起。更新包只替换 `vermilion.exe`，不会改写本地的 `启动.bat`、`sandbox/` 等文件。
+- 发布包不包含 `config.json`、`data/`、`jwt.key`、任何 LLM Key 或运行数据。**1.0.3 及更早的 Windows 包内 `config.json` 曾带固定示例数据库口令，不应继续使用**；升级到 1.0.4 时请更换该数据库口令，并按 `config.example.json` 自行填写连接。
+
 ### 5.2 LLM 配置与运行稳定性
 
 多模型配置、轮询池、健康检查、熔断与故障转移属于上游基础能力；二开补充了任务级配置链和运行稳定性增强：
@@ -615,6 +660,7 @@ export VERMILION_DB_URL='postgres://vermilion:<密码>@127.0.0.1:5432/vermilion?
 - 0.1.7 会为拦截规则补充 `tags` / `agents` 字段，并执行 Planner 规则标签和凭据关系等幂等迁移。
 - 0.1.8 的数据库 `schemaVersion` 为 7，升级包括 `fallback_action` 与 Guard 逻辑身份归一；仍采用启动期幂等迁移，不能用配置导入替代。
 - 版本检查、Release 元数据和更新包来自 `HongkongBoy/vermilion`，更新包保留 SHA256 完整性校验。
+- 更新检查失败时，卡片显示后端返回的真实原因（网络失败、GitHub 限流、仓库不可访问或尚未发布正式 Release）；发布新版本需创建正式 Release 并上传 `vermilion-<版本号>.zip` 与 `SHA256SUMS`，仅打 tag 不够。
 - `docker compose down` 保留数据；`docker compose down -v` 会删除数据库卷且不可恢复。
 
 ### 5.4 任务归档与恢复
@@ -654,6 +700,10 @@ vermilion 自 `0.1.2` 起使用独立版本序列，与原版 VERMILION 版本�
 | 0.1.6 | 2026-11-14 | 自定义执行器自领与 CAS、Planner 控制开关即时生效、双路径互斥修复 |
 | 0.1.7 | 2026-11-22 | 全 Agent 轨迹、内外网资产分区、凭据关系、服务明细、规则标签与 Agent 作用域、Planner 数据库正则规则、MCP 匹配修复及独立更新源 |
 | 0.1.8 | 2026-11-28 | 场景独立组件、Guard `judge` 与 ask 模型预审、Worker 反蜜罐、OpenSandbox P3～P5 安全生命周期与生产准入、Traffic 私有入口与正文捕获 |
+| 1.0.1 | 2026-12-23 | 任务发现状态列对齐、新建任务入口修复、流量按任务归属分组与筛选、发现状态样式统一 |
+| 1.0.2 | 2026-12-23 | 默认主题恢复粗野风并迁移旧设置；系统配置页单列；Windows 发布包与本地部署对齐；发布资产命名 `vermilion-<版本>.zip` |
+| 1.0.3 | 2026-12-23 | 发布包清理个人配置/运行数据；对话页任务状态实时显示「运行中」；仪表盘左右卡片上下对齐 |
+| 1.0.4 | 2026-12-29 | ARTEX-Pro 沙箱隔离 + 蜜罐移植；OWASP ZAP MCP 与 Burp 导出；CTF 场景及 Word 报告；工作台设计 A；流量/对话归属修复 |
 
 完整新增、修复、迁移和已知限制见 [CHANGELOG.md](CHANGELOG.md)。
 
