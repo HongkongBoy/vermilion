@@ -196,11 +196,11 @@ func (d *DB) ConversationTasks(convIDs []int64) (map[int64][]ConversationTaskRef
 		return out, nil
 	}
 	rows, err := d.Query(`
-SELECT ct.conversation_id, t.id, COALESCE(t.name, ''), COALESCE(t.description, ''), COALESCE(t.status, '')
+SELECT ct.conversation_id, ct.task_id, COALESCE(t.name, ''), COALESCE(t.description, ''), COALESCE(t.status, '')
 FROM conversation_tasks ct
-JOIN tasks t ON t.id = ct.task_id
+LEFT JOIN tasks t ON t.id = ct.task_id
 WHERE ct.conversation_id = ANY($1::bigint[])
-ORDER BY ct.conversation_id, t.id`, convIDs)
+ORDER BY ct.conversation_id, ct.task_id`, convIDs)
 	if err != nil {
 		return nil, err
 	}

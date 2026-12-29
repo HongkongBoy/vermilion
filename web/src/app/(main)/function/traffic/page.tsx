@@ -89,7 +89,7 @@ function requestWithHost(raw: string, exchange: TrafficExchange): string {
 // Fixed method set (server filters exact-match); avoids deriving options from a
 // single page, which would only ever list the methods on that page.
 const METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"];
-const PAGE_SIZES = [25, 50, 100, 200];
+const PAGE_SIZES = [25, 50, 100, 200, 500];
 type HostCountSortDirection = "asc" | "desc";
 
 // Server-sortable columns. The list is sent to the backend verbatim as `sort`,
@@ -106,7 +106,7 @@ export default function TrafficPage() {
   const [selectedFlows, setSelectedFlows] = React.useState<Set<string>>(() => new Set());
   const [linking, setLinking] = React.useState(false);
   const [page, setPage] = React.useState(0);
-  const [size, setSize] = React.useState(50);
+  const [size, setSize] = React.useState(500);
   const [host, setHost] = React.useState(""); // raw host input
   const [hostQ, setHostQ] = React.useState(""); // debounced → server
   const [query, setQuery] = React.useState(""); // raw free-text input
