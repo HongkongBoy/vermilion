@@ -74,12 +74,12 @@ export function ShellSidebar() {
   const norm = path.replace(/\/+$/, "");
 
   return (
-    <aside className="border-foreground bg-[#fff8e8] sticky top-0 hidden h-svh w-[76px] shrink-0 flex-col items-center border-r-2 lg:flex">
+    <aside className="border-border bg-[#fff8e8] sticky top-0 hidden h-svh w-[76px] shrink-0 flex-col items-center border-r lg:flex">
       <Link
         prefetch={false}
         href="/dashboard"
         title="VERMILION · 重明战队"
-        className="border-foreground flex h-16 w-full shrink-0 items-center justify-center border-b-2"
+        className="border-border flex h-16 w-full shrink-0 items-center justify-center border-b"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/logo.png" alt="vermilion" width={36} height={36} className="size-9 shrink-0" />
@@ -98,10 +98,10 @@ export function ShellSidebar() {
               aria-label={item.label}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex w-full shrink-0 flex-col items-center justify-center gap-1 border-2 px-1 py-1.5 transition-all",
+                "flex w-full shrink-0 flex-col items-center justify-center gap-1 border px-1 py-1.5 transition-all",
                 active
-                  ? "border-foreground bg-primary text-white shadow-[3px_3px_0_0_var(--foreground)]"
-                  : "text-foreground hover:border-foreground hover:bg-[#ffe9b8]",
+                  ? "border-border bg-primary text-white shadow-sm"
+                  : "text-foreground hover:border-border hover:bg-[#ffe9b8]",
               )}
             >
               <Icon className="size-5" />

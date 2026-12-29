@@ -377,7 +377,7 @@ export default function MCPPage() {
         <button
           type="button"
           onClick={openAdd}
-          className="text-foreground/70 border-foreground/70 hover:bg-muted/60 hover:shadow-sm flex min-h-[116px] flex-col items-center justify-center gap-2 rounded-md border border-dashed transition"
+          className="text-foreground/70 border-border/70 hover:bg-muted/60 hover:shadow-sm flex min-h-[116px] flex-col items-center justify-center gap-2 rounded-md border border-dashed transition"
         >
           <PlusIcon className="size-6" />
           <span className="text-sm">添加 MCP</span>

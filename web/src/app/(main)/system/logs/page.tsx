@@ -259,7 +259,7 @@ export default function LogsPage() {
             const el = e.currentTarget;
             stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
           }}
-          className="border-foreground bg-card h-[calc(100vh-14rem)] overflow-auto border-2 p-4 font-mono text-xs leading-relaxed"
+          className="border-border bg-card h-[calc(100vh-14rem)] overflow-auto border p-4 font-mono text-xs leading-relaxed"
         >
           {hasMore && (
             <div className="flex justify-center py-2">
@@ -278,7 +278,7 @@ export default function LogsPage() {
           {filtered.length === 0 ? (
             <p className="py-10 text-center text-muted-foreground">暂无日志。</p>
           ) : (
-            <ol className="border-foreground relative flex flex-col gap-2 border-l-2 pl-4">
+            <ol className="border-border relative flex flex-col gap-2 border-l pl-4">
             {filtered.map((l) => {
               const body =
                 l.tag && l.text.startsWith("[" + l.tag + "]")
@@ -287,8 +287,8 @@ export default function LogsPage() {
               const tid = taskOf(l.text);
               return (
                 <li key={l.seq} className="relative">
-                  <span className="border-foreground bg-primary absolute top-3 left-[-1.14rem] size-2.5 border-2" />
-                  <div className="border-foreground bg-card flex items-start gap-2 border-2 px-2 py-1.5">
+                  <span className="border-border bg-primary absolute top-3 left-[-1.14rem] size-2.5 border" />
+                  <div className="border-border bg-card flex items-start gap-2 border px-2 py-1.5">
                   <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", levelDot[l.level])} />
                   <span className="shrink-0 tabular-nums text-muted-foreground">{fmtTime(l.ts)}</span>
                   {tid && (

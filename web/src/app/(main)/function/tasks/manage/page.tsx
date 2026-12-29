@@ -993,7 +993,7 @@ export default function TasksPage() {
                     },
                   ].map((col) => (
                     <div key={col.key} className="flex min-w-0 flex-col gap-3">
-                      <div className="border-foreground flex items-center gap-2 border-b-2 pb-2">
+                      <div className="border-border flex items-center gap-2 border-b pb-2">
                         <span className={cn("size-2.5", col.cls)} />
                         <span className="text-sm font-black tracking-wide">{col.label}</span>
                         <span className="text-muted-foreground text-xs tabular-nums">{col.tasks.length}</span>

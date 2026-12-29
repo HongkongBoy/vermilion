@@ -908,7 +908,7 @@ export default function LLMPage() {
                     }
                   }}
                   className={cn(
-                    "cursor-pointer gap-0 py-4 outline-none transition-colors hover:border-foreground/30",
+                    "cursor-pointer gap-0 py-4 outline-none transition-colors hover:border-border/30",
                     p.is_default && "border-amber-400/50 bg-amber-400/5",
                   )}
                 >

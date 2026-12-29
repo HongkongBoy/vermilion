@@ -569,7 +569,7 @@ export function CtfTrajectoryTab({ taskId }: { taskId: string }) {
       {lines.length === 0 ? (
         <p className="text-muted-foreground text-sm">还没有轨迹。任务开始后这里会按时间显示每个动作。</p>
       ) : (
-        <ol className="border-muted-foreground/20 relative ml-2 flex flex-col gap-3 border-l-2 pl-4">
+        <ol className="border-muted-foreground/20 relative ml-2 flex flex-col gap-3 border-l pl-4">
           {lines.map((l, i) => (
             <li key={i} className="relative">
               <span className="bg-primary absolute top-1.5 -left-[22px] size-2 rounded-full" />

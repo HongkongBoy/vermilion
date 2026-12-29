@@ -204,10 +204,10 @@ export default function CommandsPage() {
           ) : commands.length === 0 ? (
             <div className="text-muted-foreground py-12 text-center text-sm">暂无工具执行记录</div>
           ) : (
-            <ol className="border-foreground relative flex flex-col gap-3 border-l-2 pl-4">
+            <ol className="border-border relative flex flex-col gap-3 border-l pl-4">
               {commands.map((cmd) => (
                 <li key={cmd.id} className="relative">
-                  <span className="border-foreground bg-primary absolute top-4 left-[-1.4rem] size-3 border-2" />
+                  <span className="border-border bg-primary absolute top-4 left-[-1.4rem] size-3 border" />
                   <div
                     role="button"
                     tabIndex={0}
@@ -216,7 +216,7 @@ export default function CommandsPage() {
                       if (e.key === "Enter") setSelected(cmd);
                     }}
                     className={cn(
-                      "border-foreground bg-card flex cursor-pointer flex-col gap-2 border-2 p-3 shadow-[4px_4px_0_0_var(--foreground)] transition-transform hover:-translate-y-0.5",
+                      "border-border bg-card flex cursor-pointer flex-col gap-2 border p-3 shadow-sm transition-transform hover:-translate-y-0.5",
                       selected?.id === cmd.id && "bg-accent",
                     )}
                   >

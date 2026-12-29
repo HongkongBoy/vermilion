@@ -338,7 +338,7 @@ export function PromptTemplateManager({ open, onOpenChange, adapter }: PromptTem
                         key={v}
                         type="button"
                         onClick={() => insertVar(v)}
-                        className="bg-accent hover:border-foreground cursor-pointer rounded border px-1.5 py-0.5 font-mono text-[11px]"
+                        className="bg-accent hover:border-border cursor-pointer rounded border px-1.5 py-0.5 font-mono text-[11px]"
                       >
                         {v}
                       </button>

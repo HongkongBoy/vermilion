@@ -111,7 +111,7 @@ export function TopAppBar() {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-[13px] transition-colors",
+                "flex shrink-0 items-center gap-1.5 border-b px-3 py-3 text-[13px] transition-colors",
                 active
                   ? "border-[#ff5a2e] text-white"
                   : "border-transparent text-[#8b98a6] hover:text-[#dfe6ee]",

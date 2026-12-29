@@ -47,7 +47,7 @@ export function AuthGroup({
             <li
               key={item.id ?? i}
               className={cn(
-                "space-y-1.5 rounded-md border border-l-2 p-3",
+                "space-y-1.5 rounded-md border border-l p-3",
                 tone === "verified" ? "border-l-emerald-500" : "border-l-amber-500",
               )}
             >

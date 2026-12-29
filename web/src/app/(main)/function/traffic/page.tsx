@@ -875,14 +875,14 @@ export default function TrafficPage() {
         </div>
 
         {selected && (
-          <aside className="border-foreground bg-card flex h-[calc(100vh-15rem)] w-[440px] shrink-0 flex-col overflow-hidden border-2 shadow-[6px_6px_0_0_var(--foreground)]">
-            <div className="border-foreground flex items-center justify-between border-b-2 px-4 py-2">
+          <aside className="border-border bg-card flex h-[calc(100vh-15rem)] w-[440px] shrink-0 flex-col overflow-hidden border shadow-sm">
+            <div className="border-border flex items-center justify-between border-b px-4 py-2">
               <span className="text-xs font-black tracking-wide">流量详情</span>
               <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
                 ✕ 关闭
               </Button>
             </div>
-            <div className="border-foreground border-b-2 px-4 py-3">
+            <div className="border-border border-b px-4 py-3">
               <div className="flex items-center gap-2">
                 <MethodBadge method={selected.method} />
                 <Badge variant="secondary" className={cn("font-mono tabular-nums", statusTone(selected.status))}>

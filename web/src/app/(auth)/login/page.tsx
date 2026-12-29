@@ -95,7 +95,7 @@ export default function LoginPage() {
   return (
     <div className="vm-login flex h-dvh bg-[#0f0c0b] text-[#f2ece4]">
       {/* Left panel */}
-      <div className="relative hidden overflow-hidden border-r-2 border-[#2b211d] bg-[#141010] p-12 lg:flex lg:w-[42%] lg:flex-col lg:justify-between">
+      <div className="relative hidden overflow-hidden border-r border-[#2b211d] bg-[#141010] p-12 lg:flex lg:w-[42%] lg:flex-col lg:justify-between">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0"

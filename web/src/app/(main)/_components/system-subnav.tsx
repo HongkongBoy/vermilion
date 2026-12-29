@@ -34,7 +34,7 @@ export function SystemSubNav() {
     .sort((a, b) => b.length - a.length)[0];
 
   return (
-    <aside className="border-foreground bg-card w-full shrink-0 border-2 p-2 shadow-[4px_4px_0_0_var(--foreground)] lg:w-[210px]">
+    <aside className="border-border bg-card w-full shrink-0 border p-2 shadow-sm lg:w-[210px]">
       <div className="text-primary px-2 pb-1 font-mono text-[10px] uppercase tracking-[0.24em]">System</div>
       <nav className="flex flex-col gap-0.5">
         {items.map((it) => {
@@ -50,7 +50,7 @@ export function SystemSubNav() {
               className={cn(
                 "flex items-center gap-2 px-2 py-1.5 text-sm transition-colors",
                 isActive
-                  ? "bg-primary font-bold text-white shadow-[2px_2px_0_0_var(--foreground)]"
+                  ? "bg-primary font-bold text-white shadow-sm"
                   : "hover:bg-accent",
               )}
             >

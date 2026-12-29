@@ -105,7 +105,7 @@ function AgentGridCard({
           {/* 【二开·P-TPL·U8】起 —— 「提示词：模板库 →」chip：打开 planner模板管理 Sheet（span 而非 <a>/<button>：button 内不能嵌交互元素） */}
           {onOpenPlannerTemplates && (
             <span
-              className="hover:border-foreground cursor-pointer rounded border px-1.5 py-0.5"
+              className="hover:border-border cursor-pointer rounded border px-1.5 py-0.5"
               title="planner 提示词由模板库管理；新建任务时选择模板，未选则用默认模板打底"
               onClick={(e) => {
                 e.stopPropagation();
@@ -117,7 +117,7 @@ function AgentGridCard({
           )}
           {onOpenWorkerTemplates && (
             <span
-              className="hover:border-foreground cursor-pointer rounded border px-1.5 py-0.5"
+              className="hover:border-border cursor-pointer rounded border px-1.5 py-0.5"
               title="worker 提示词由模板库管理；新建任务时选择模板，未选则用默认模板打底"
               onClick={(e) => {
                 e.stopPropagation();

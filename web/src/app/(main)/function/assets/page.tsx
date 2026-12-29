@@ -275,8 +275,8 @@ export default function AssetsPage() {
             type="button"
             onClick={() => setAssetSection("ext")}
             className={cn(
-              "border-foreground flex items-center justify-between border-2 px-3 py-2 text-left text-sm font-bold",
-              assetSection === "ext" ? "bg-primary text-white shadow-[4px_4px_0_0_var(--foreground)]" : "bg-card hover:bg-accent",
+              "border-border flex items-center justify-between border px-3 py-2 text-left text-sm font-bold",
+              assetSection === "ext" ? "bg-primary text-white shadow-sm" : "bg-card hover:bg-accent",
             )}
           >
             <span>外网资产</span>
@@ -286,8 +286,8 @@ export default function AssetsPage() {
             type="button"
             onClick={() => setAssetSection("int")}
             className={cn(
-              "border-foreground flex items-center justify-between border-2 px-3 py-2 text-left text-sm font-bold",
-              assetSection === "int" ? "bg-primary text-white shadow-[4px_4px_0_0_var(--foreground)]" : "bg-card hover:bg-accent",
+              "border-border flex items-center justify-between border px-3 py-2 text-left text-sm font-bold",
+              assetSection === "int" ? "bg-primary text-white shadow-sm" : "bg-card hover:bg-accent",
             )}
           >
             <span>内网资产</span>
@@ -297,8 +297,8 @@ export default function AssetsPage() {
             type="button"
             onClick={() => setAssetSection("other")}
             className={cn(
-              "border-foreground flex items-center justify-between border-2 px-3 py-2 text-left text-sm font-bold",
-              assetSection === "other" ? "bg-primary text-white shadow-[4px_4px_0_0_var(--foreground)]" : "bg-card hover:bg-accent",
+              "border-border flex items-center justify-between border px-3 py-2 text-left text-sm font-bold",
+              assetSection === "other" ? "bg-primary text-white shadow-sm" : "bg-card hover:bg-accent",
             )}
           >
             <span>其他资产</span>

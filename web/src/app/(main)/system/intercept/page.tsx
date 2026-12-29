@@ -815,7 +815,7 @@ export default function InterceptPage() {
         onClick={() => setTagFilter(id)}
         className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors ${
           active
-            ? "border-foreground bg-foreground text-background"
+            ? "border-border bg-foreground text-background"
             : "border-border bg-card text-muted-foreground hover:text-foreground"
         }`}
       >
@@ -1093,7 +1093,7 @@ export default function InterceptPage() {
                       onClick={() => toggleFormTag(t)}
                       className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
                         on
-                          ? "border-foreground bg-foreground text-background"
+                          ? "border-border bg-foreground text-background"
                           : "border-border bg-card text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -1125,7 +1125,7 @@ export default function InterceptPage() {
                   onClick={() => toggleFormAgent("all")}
                   className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
                     form.agents.includes("all")
-                      ? "border-foreground bg-foreground text-background"
+                      ? "border-border bg-foreground text-background"
                       : "border-border bg-card text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -1140,7 +1140,7 @@ export default function InterceptPage() {
                       onClick={() => toggleFormAgent(a.key)}
                       className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
                         on
-                          ? "border-foreground bg-foreground text-background"
+                          ? "border-border bg-foreground text-background"
                           : "border-border bg-card text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -1416,7 +1416,7 @@ export default function InterceptPage() {
                             }
                             className={`rounded-full border px-2 py-0.5 text-[11px] transition-colors ${
                               on
-                                ? "border-foreground bg-foreground text-background"
+                                ? "border-border bg-foreground text-background"
                                 : "border-border bg-card text-muted-foreground hover:text-foreground"
                             }`}
                           >
@@ -1464,7 +1464,7 @@ export default function InterceptPage() {
                   onClick={() => toggleBatchTag(t)}
                   className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
                     on
-                      ? "border-foreground bg-foreground text-background"
+                      ? "border-border bg-foreground text-background"
                       : "border-border bg-card text-muted-foreground hover:text-foreground"
                   }`}
                 >

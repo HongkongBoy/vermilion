@@ -64,10 +64,10 @@ export function HubView({ section }: { section: string }) {
               key={item.id}
               prefetch={false}
               href={(item as { url?: string }).url ?? "#"}
-              className="border-foreground bg-white shadow-[6px_6px_0_0_var(--foreground)] hover:shadow-[8px_8px_0_0_var(--foreground)] group flex flex-col gap-3 border-2 p-5 transition-all hover:-translate-x-0.5 hover:-translate-y-0.5"
+              className="border-border bg-white shadow-sm hover:shadow-md group flex flex-col gap-3 border p-5 transition-all hover:-translate-x-0.5 hover:-translate-y-0.5"
             >
               <div className="flex items-center gap-3">
-                <span className="border-foreground bg-accent flex size-10 shrink-0 items-center justify-center border-2">
+                <span className="border-border bg-accent flex size-10 shrink-0 items-center justify-center border">
                   {Icon ? <Icon className="size-5" /> : null}
                 </span>
                 <span className="text-lg font-bold">{item.title}</span>

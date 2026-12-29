@@ -24,7 +24,7 @@ const components: Components = {
   ),
   hr: () => <hr className="my-2 border-border" />,
   blockquote: ({ node, ...p }) => (
-    <blockquote className="my-1 border-l-2 border-border pl-2.5 text-muted-foreground" {...p} />
+    <blockquote className="my-1 border-l border-border pl-2.5 text-muted-foreground" {...p} />
   ),
   pre: ({ node, ...p }) => (
     <pre className="my-1.5 overflow-auto rounded-md bg-muted/70 p-2.5 text-xs leading-relaxed" {...p} />

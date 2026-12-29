@@ -132,7 +132,7 @@ function TopoCard({ data, selected }: NodeProps<TopoCardNode>) {
         "flex h-full w-full flex-col justify-center gap-0.5 rounded-lg border bg-white px-3 py-2 shadow-none transition-shadow hover:shadow-md dark:bg-neutral-900",
         "border-[#666666] dark:border-neutral-600",
         data.toneDashed && "border-dashed",
-        data.connectFrom && "border-2 border-[#4d90fe]",
+        data.connectFrom && "border border-[#4d90fe]",
         selected && "border-[#4d90fe] shadow-md ring-1 ring-[#4d90fe]/40",
       )}
       style={{ width: NODE_W, height: NODE_H, borderColor }}
@@ -628,7 +628,7 @@ function TopologyCanvasInner({
           {Object.entries(EDGE_KIND_META).map(([kind, meta]) => (
             <span key={kind} className="inline-flex items-center gap-1.5" title={meta.hint}>
               <span
-                className={cn("w-5 border-t-2", meta.dash ? "border-dashed" : "border-solid")}
+                className={cn("w-5 border-t", meta.dash ? "border-dashed" : "border-solid")}
                 style={{ borderColor: meta.stroke }}
               />
               {meta.label}

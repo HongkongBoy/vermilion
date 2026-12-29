@@ -446,7 +446,7 @@ function TaskDetailInner() {
 
       {/* Tab content */}
       <div className="flex flex-1 flex-col gap-4 p-4 lg:flex-row lg:p-6">
-        <aside className="border-foreground bg-card flex w-full shrink-0 flex-col gap-3 border-2 p-4 shadow-[6px_6px_0_0_var(--foreground)] lg:w-[300px]">
+        <aside className="border-border bg-card flex w-full shrink-0 flex-col gap-3 border p-4 shadow-sm lg:w-[300px]">
           <div>
             <div className="text-primary font-mono text-[10px] uppercase tracking-[0.24em]">Task</div>
             <div className="mt-1 font-mono text-sm font-bold">#{task.id}</div>
@@ -457,19 +457,19 @@ function TaskDetailInner() {
             </div>
           </div>
 
-          <div className="bg-muted/60 border-foreground border-2 p-2 text-xs">
+          <div className="bg-muted/60 border-border border p-2 text-xs">
             <div className="text-muted-foreground mb-1 font-mono text-[10px] uppercase tracking-wider">目标</div>
             <div className="line-clamp-4">{task.goal}</div>
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="border-foreground border-2 p-2">
+            <div className="border-border border p-2">
               <div className="text-muted-foreground">目标进度</div>
               <div className="text-lg font-bold tabular-nums">
                 {task.goals_total ? `${task.goals_met ?? 0}/${task.goals_total}` : "—"}
               </div>
             </div>
-            <div className="border-foreground border-2 p-2">
+            <div className="border-border border p-2">
               <div className="text-muted-foreground">在途 Worker</div>
               <div className="text-lg font-bold tabular-nums">{task.in_flight ?? 0}</div>
             </div>
@@ -477,19 +477,19 @@ function TaskDetailInner() {
 
           {task.findings && (
             <div className="grid grid-cols-4 gap-1 text-center text-xs">
-              <div className="border-foreground border-2 p-1">
+              <div className="border-border border p-1">
                 <div className="font-bold text-rose-600 tabular-nums">{task.findings.critical}</div>
                 <div className="text-muted-foreground text-[10px]">严重</div>
               </div>
-              <div className="border-foreground border-2 p-1">
+              <div className="border-border border p-1">
                 <div className="font-bold text-red-600 tabular-nums">{task.findings.high}</div>
                 <div className="text-muted-foreground text-[10px]">高危</div>
               </div>
-              <div className="border-foreground border-2 p-1">
+              <div className="border-border border p-1">
                 <div className="font-bold text-amber-600 tabular-nums">{task.findings.medium}</div>
                 <div className="text-muted-foreground text-[10px]">中危</div>
               </div>
-              <div className="border-foreground border-2 p-1">
+              <div className="border-border border p-1">
                 <div className="font-bold text-slate-500 tabular-nums">{task.findings.low}</div>
                 <div className="text-muted-foreground text-[10px]">低危</div>
               </div>
