@@ -3,7 +3,7 @@
 //   - 小程序渗透 worker 补「最小化危害（最高优先）」条款。
 //   - 重写软件安全审计 planner（覆盖看板/去重省 token / 硬底线）并同步 worker 场景段。
 //   - 内置 worker 模板刷新为代码最新种子（godzilla MCP 真实工具流程：shell_list → shell_connect → command_exec，
-//     去掉不存在的 shell_create/shell_add/shell_test 文案）。
+//     只保留实际存在的 Godzilla 工具名）。
 package server
 
 import (

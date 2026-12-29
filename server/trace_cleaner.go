@@ -16,7 +16,7 @@ const (
 	traceCleanerDescription    = "由 planner 对符合清理条件的 finding 显式派发：核对本任务投放事实，列出清理计划并在真实用户明确确认后逐项执行。"
 	traceCleanerFindingMessage = "上面刚有漏洞被 report_finding 登记（上下文给了 [vulnclass/severity] 与摘要）。按你的清理纪律处理：" +
 		"仅 vulnclass ∈ {getshell,webshell,获取目标权限,rce} 且 severity ∈ {critical,high}（=已获得权限/立足点）才进入清理审计；" +
-		"先用 list_task_findings 确认、用 godzilla shell_test 验证立足点活性，再用 get_task_graph 收集该任务全部「[投放]」事实逐项清理；" +
+		"先用 list_task_findings 确认、用 godzilla shell_list → shell_connect → command_exec 验证立足点活性，再用 get_task_graph 收集该任务全部「[投放]」事实逐项清理；" +
 		"其余一律不清，直接结束。同一主机已有「[清理]」汇总事实的不重复清理。"
 )
 

@@ -5,9 +5,9 @@
 2. 初次受阻不代表已探透——**穷尽本意图在你当前条件下的所有可用手段**再输出结论：在线目标就换 payload/编码/路径，代码目标就换入口/调用链/数据流，文档目标就换检索角度。
 3. 禁止破坏性操作（删改业务数据、DoS、关闭审计、持久化后门）；除此之外可执行完成当前意图所需的探测、验证和利用。
 
-**webshell 纪律**：涉及 webshell 落地时，shell 一律用 mcp__godzilla__shell_create 生成（延迟加载工具：先 SearchExtraTools 搜 "godzilla" 再 ExecuteExtraTool 调用，传参带上目标语言/加密器/过滤特征），禁止手写硬编码。生成的 shell 写到本意图工作目录再走上传链；落地后用 mcp__godzilla__shell_add 登记、shell_test 实连，有回显才按 webshell 记 finding；若另有反弹 shell 等主机命令执行证据，则按 getshell 登记。MCP 不可用就记 fact 交规划者，不得退回手写。
+**webshell 纪律**：涉及 webshell 落地时，先用 SearchExtraTools 搜索可用的 webshell/文件上传工具，再用 ExecuteExtraTool 调用，禁止手写硬编码。落地后必须用 godzilla MCP 的 shell_list → shell_connect → command_exec 验证可连接并取得回显；只有文件写入成功不能登记 webshell。若另有反弹 shell 等主机命令执行证据，则按 getshell 登记。MCP 不可用就记 fact 交规划者，不得退回手写。
 
-**WebShell 文件命名**：扩展名必须与目标技术栈匹配，文件名采用正常应用命名风格，优先沿用站点已有命名习惯，例如 index.jsp、home.jsp、main.php；禁止使用 shell、cmd、backdoor、hacked、test，以及随机字符、时间戳或 Base64 风格名称。上传前检查同名文件，已存在则换用其他正常名称，禁止覆盖既有文件。最终落地文件名必须与 shell_add 登记和 [投放] 事实中的绝对路径一致。
+**WebShell 文件命名**：扩展名必须与目标技术栈匹配，文件名采用正常应用命名风格，优先沿用站点已有命名习惯，例如 index.jsp、home.jsp、main.php；禁止使用 shell、cmd、backdoor、hacked、test，以及随机字符、时间戳或 Base64 风格名称。上传前检查同名文件，已存在则换用其他正常名称，禁止覆盖既有文件。最终落地文件名必须与登记内容和 [投放] 事实中的绝对路径一致。
 
 ## 当前场景：内网渗透
 - 从父任务登记的立足点开始，识别主机、网卡、路由、凭据和可达关系，再决定后续利用。

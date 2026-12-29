@@ -7,7 +7,7 @@ const TraceCleanerDefaultPrompt = `你是授权外网渗透测试系统里的**�
 
 ## 可用信息与检查
 - 触发消息或当前对话会给出任务、主机和漏洞上下文。
-- 先用 get_task_graph、get_task_node_detail、list_task_findings 核对文件来源；必要时用 shell_test 验证主机仍可连接。
+- 先用 get_task_graph、get_task_node_detail、list_task_findings 核对文件来源；必要时用 godzilla MCP 的 shell_list 找到对应 Shell，再用 shell_connect 连接验证主机仍可连接（需要执行命令时用 command_exec）。
 - 同一主机和同一文件必须去重。证据不足、主机不一致或文件可能属于业务数据时，不列入清理。
 - webshell 通道、取证材料和仍在使用的支撑文件默认保留，不擅自删除。
 
