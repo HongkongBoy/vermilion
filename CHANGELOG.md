@@ -2,7 +2,7 @@
 
 本项目的重要变更记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.5**，Release 名称为 **vermilion-1.0.5**，Git Tag 为 **v1.0.5**。文末 `0.3.15` 及更早内容是上游 VERMILION 历史，不属于 `vermilion` 的版本号序列。
+版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.5**，Release 名称为 **vermilion-1.0.5**，Git Tag 为 **v1.0.5**。文末 `0.3.15` 及更早内容属于历史版本记录，不属于 `vermilion` 的版本号序列。
 
 ## [Unreleased]
 
@@ -89,7 +89,7 @@
 
 ### 一键更新发布源迁移至 `HongkongBoy/vermilion`
 
-- `selfupdate.Repo` 从上游 `Autumn-27/vermilion` 切换为 `HongkongBoy/vermilion`，版本检查、Release 元数据与更新包下载统一走二开项目仓库，避免将上游 VERMILION 的独立版本序列误作 vermilion 更新；前端无需单独配置，仓库信息及 Release 页面链接由后端响应自动派生。
+- `selfupdate.Repo` 固定为 `HongkongBoy/vermilion`，版本检查、Release 元数据与更新包下载统一走本仓库；前端无需单独配置，仓库信息及 Release 页面链接由后端响应自动派生。
 - 保持 GitHub HTTPS 域名白名单、SHA256SUMS 完整性校验和发布包命名约定不变；`go test ./selfupdate` 通过。
 
 ### planner 拦截规则标签化、生效链 bug 修复与在线实测（x.x.x.x 已部署 0.1.7）
@@ -266,7 +266,7 @@
 ### 安全与发布
 
 - 新增首启安装令牌、文件工具任务目录边界与 `python_interpreter` 校验。
-- Docker Compose 改为通过 `Dockerfile.source` 从当前二开源码构建，避免误拉上游镜像；JWT key 持久化到数据目录。
+- Docker Compose 改为通过 `Dockerfile.source` 从当前二开源码构建，避免误拉其它来源的镜像；JWT key 持久化到数据目录。
 - 新增脱敏 `config-export/` 示例包：不含 LLM 档和密钥，MCP 默认禁用；`retester` / `trace_cleaner` 是可选配置，不冒充源码 seed。
 - 修正 review 种子提示词与升级 SQL，使“预审只写建议、人工或自动处置才改状态”的文案和代码行为一致。
 
