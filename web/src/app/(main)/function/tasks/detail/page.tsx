@@ -223,7 +223,7 @@ function TaskDetailInner() {
   const [task, setTask] = React.useState<Task | null>(null);
   const [paused, setPaused] = React.useState(false);
   const [loaded, setLoaded] = React.useState(false);
-  const [tab, setTab] = React.useState("overview");
+  const [tab, setTab] = React.useState("sessions");
   const [interceptPendingCount, setInterceptPendingCount] = React.useState(0);
   const [profiles, setProfiles] = React.useState<LLMProfile[]>([]);
   const [archiving, setArchiving] = React.useState(false);
@@ -422,77 +422,131 @@ function TaskDetailInner() {
           </Button>
         </div>
         <p className="truncate text-xs text-muted-foreground">{task.goal}</p>
+        {/* Tabs */}
+        <div className="no-scrollbar min-w-0 overflow-x-auto">
+          <TabsList variant="default" className="min-w-max">
+            {TABS.filter((t) => {
+              if (t.value === "software-audit") return task.asset_mode === "binary_audit";
+              if (t.value === "ctf-result") return task.category_nkey === "ctf";
+              if (t.value === "report" && task.category_nkey === "ctf") return false;
+              return true;
+            }).map((t) => (
+              <TabsTrigger key={t.value} value={t.value}>
+                {t.label}
+                {t.value === "intercept" && interceptPendingCount > 0 && (
+                  <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-none text-white">
+                    {interceptPendingCount > 99 ? "99+" : interceptPendingCount}
+                  </span>
+                )}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
       </header>
 
-      {/* 设计稿 A：中间常驻会话流 + 右侧检查器（其它 tab 收进右栏） */}
-      <div className="flex min-h-0 flex-1">
-        <div className="min-h-0 min-w-0 flex-1 overflow-auto p-4 lg:p-6">
-          <SessionsTab taskId={id} />
-        </div>
-        <aside className="bg-card hidden w-[440px] shrink-0 flex-col border-l lg:flex">
-          <div className="no-scrollbar flex items-center gap-0 overflow-x-auto border-b px-2 pt-1.5">
-            <TabsList variant="default" className="min-w-max">
-              {TABS.filter((t) => {
-                if (t.value === "sessions") return false;
-                if (t.value === "software-audit") return task.asset_mode === "binary_audit";
-                if (t.value === "ctf-result") return task.category_nkey === "ctf";
-                if (t.value === "report" && task.category_nkey === "ctf") return false;
-                return true;
-              }).map((t) => (
-                <TabsTrigger key={t.value} value={t.value}>
-                  {t.label}
-                  {t.value === "intercept" && interceptPendingCount > 0 && (
-                    <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-none text-white">
-                      {interceptPendingCount > 99 ? "99+" : interceptPendingCount}
-                    </span>
-                  )}
-                </TabsTrigger>
-              ))}
-            </TabsList>
+      {/* Tab content */}
+      <div className="flex flex-1 flex-col gap-4 p-4 lg:flex-row lg:p-6">
+        <aside className="border-foreground bg-card flex w-full shrink-0 flex-col gap-3 border-2 p-4 shadow-[6px_6px_0_0_var(--foreground)] lg:w-[300px]">
+          <div>
+            <div className="text-primary font-mono text-[10px] uppercase tracking-[0.24em]">Task</div>
+            <div className="mt-1 font-mono text-sm font-bold">#{task.id}</div>
+            <h2 className="mt-1 line-clamp-2 text-lg font-bold">{task.name || task.description}</h2>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <StatusBadge domain="task" value={task.status} dot />
+              <StatusBadge domain="engine" value={engineMode} />
+            </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto p-3">
-<TabsContent value="trajectory" className="mt-0">
-  <TrajectoryTab key={id} taskId={id} />
-</TabsContent>
-<TabsContent value="overview" className="mt-0">
-  <OverviewTab taskId={id} />
-</TabsContent>
-<TabsContent value="graph" className="mt-0">
-  <GraphTab taskId={id} />
-</TabsContent>
-<TabsContent value="broadcast" className="mt-0">
-  <BroadcastTab taskId={id} />
-</TabsContent>
-<TabsContent value="findings" className="mt-0">
-  <FindingsTab taskId={id} />
-</TabsContent>
-<TabsContent value="retests" className="mt-0">
-  <RetestsTab key={id} taskId={id} />
-</TabsContent>
-<TabsContent value="assets" className="mt-0">
-  <AssetsTab taskId={id} />
-</TabsContent>
-<TabsContent value="coverage" className="mt-0">
-  {topologyEnabled ? (
-    <TopologyTab taskId={id} coverageEnabled={task?.coverage_enabled !== false} />
-  ) : (
-    <CoverageGraphTab taskId={id} coverageEnabled={task?.coverage_enabled !== false} />
-  )}
-</TabsContent>
-<TabsContent value="software-audit" className="mt-0">
-  <SoftwareAuditPanel taskId={id} />
-</TabsContent>
-<TabsContent value="intercept" className="mt-0">
-  <InterceptTab taskId={id} />
-</TabsContent>
-<TabsContent value="report" className="mt-0">
-  <ReportTab taskId={id} assetMode={task?.asset_mode} />
-</TabsContent>
-<TabsContent value="ctf-result" className="mt-0">
-  <CtfResultTab taskId={id} />
-</TabsContent>
+
+          <div className="bg-muted/60 border-foreground border-2 p-2 text-xs">
+            <div className="text-muted-foreground mb-1 font-mono text-[10px] uppercase tracking-wider">目标</div>
+            <div className="line-clamp-4">{task.goal}</div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="border-foreground border-2 p-2">
+              <div className="text-muted-foreground">目标进度</div>
+              <div className="text-lg font-bold tabular-nums">
+                {task.goals_total ? `${task.goals_met ?? 0}/${task.goals_total}` : "—"}
+              </div>
+            </div>
+            <div className="border-foreground border-2 p-2">
+              <div className="text-muted-foreground">在途 Worker</div>
+              <div className="text-lg font-bold tabular-nums">{task.in_flight ?? 0}</div>
+            </div>
+          </div>
+
+          {task.findings && (
+            <div className="grid grid-cols-4 gap-1 text-center text-xs">
+              <div className="border-foreground border-2 p-1">
+                <div className="font-bold text-rose-600 tabular-nums">{task.findings.critical}</div>
+                <div className="text-muted-foreground text-[10px]">严重</div>
+              </div>
+              <div className="border-foreground border-2 p-1">
+                <div className="font-bold text-red-600 tabular-nums">{task.findings.high}</div>
+                <div className="text-muted-foreground text-[10px]">高危</div>
+              </div>
+              <div className="border-foreground border-2 p-1">
+                <div className="font-bold text-amber-600 tabular-nums">{task.findings.medium}</div>
+                <div className="text-muted-foreground text-[10px]">中危</div>
+              </div>
+              <div className="border-foreground border-2 p-1">
+                <div className="font-bold text-slate-500 tabular-nums">{task.findings.low}</div>
+                <div className="text-muted-foreground text-[10px]">低危</div>
+              </div>
+            </div>
+          )}
+
+          <div className="text-muted-foreground space-y-0.5 text-[11px]">
+            <div>创建：{task.created_at || "—"}</div>
+            {task.completed_at ? <div>结束：{task.completed_at}</div> : null}
+            <div>模式：{task.asset_mode || "—"}</div>
           </div>
         </aside>
+        <div className="flex min-w-0 flex-1 flex-col">
+        <TabsContent value="sessions" className="mt-0">
+          <SessionsTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="trajectory" className="mt-0">
+          <TrajectoryTab key={id} taskId={id} />
+        </TabsContent>
+        <TabsContent value="overview" className="mt-0">
+          <OverviewTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="graph" className="mt-0">
+          <GraphTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="broadcast" className="mt-0">
+          <BroadcastTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="findings" className="mt-0">
+          <FindingsTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="retests" className="mt-0">
+          <RetestsTab key={id} taskId={id} />
+        </TabsContent>
+        <TabsContent value="assets" className="mt-0">
+          <AssetsTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="coverage" className="mt-0">
+          {topologyEnabled ? (
+            <TopologyTab taskId={id} coverageEnabled={task?.coverage_enabled !== false} />
+          ) : (
+            <CoverageGraphTab taskId={id} coverageEnabled={task?.coverage_enabled !== false} />
+          )}
+        </TabsContent>
+        <TabsContent value="software-audit" className="mt-0">
+          <SoftwareAuditPanel taskId={id} />
+        </TabsContent>
+        <TabsContent value="intercept" className="mt-0">
+          <InterceptTab taskId={id} />
+        </TabsContent>
+        <TabsContent value="report" className="mt-0">
+          <ReportTab taskId={id} assetMode={task?.asset_mode} />
+        </TabsContent>
+        <TabsContent value="ctf-result" className="mt-0">
+          <CtfResultTab taskId={id} />
+        </TabsContent>
+        </div>
       </div>
       </Tabs>
     </div>
