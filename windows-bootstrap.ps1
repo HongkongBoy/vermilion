@@ -73,8 +73,8 @@ try {
             }
             if ($hostPort -le 0) { Out-Fail "容器 $container 没有映射 5432 端口，无法自动生成 config.json。" }
         } else {
-            & docker volume inspect $volume *> $null
-            if ($LASTEXITCODE -eq 0) {
+            $volumes = @(& docker volume ls --format '{{.Name}}' 2>$null)
+            if ($volumes -contains $volume) {
                 Out-Fail "检测到已有数据卷 $volume 但没有 $container 容器，且 config.json 不存在。为避免随机密码与旧数据不匹配，请恢复原 config.json 或设置 VERMILION_PG_DSN；如确定丢弃旧数据，可手动删除数据卷后重试。"
             }
             $hostPort = 5433
@@ -91,14 +91,16 @@ try {
             Out-Info "首次运行：创建 PostgreSQL 容器 $container（端口 $hostPort，随机密码，数据卷 $volume）..."
             & docker run -d --name $container -e "POSTGRES_USER=$dbUser" -e "POSTGRES_PASSWORD=$dbPass" -e "POSTGRES_DB=$dbName" -p "${hostPort}:5432" -v "${volume}:/var/lib/postgresql/data" --restart unless-stopped postgres:16-alpine | Out-Null
             if ($LASTEXITCODE -ne 0) {
-                & docker rm -f $container *> $null
+                try { & docker rm -f $container *> $null } catch { }
                 Out-Fail "创建 PostgreSQL 容器失败（可能是无法拉取 postgres:16-alpine 或端口被占用）。请检查后重试。"
             }
         }
         $ready = $false
         for ($i = 0; $i -lt 60; $i++) {
-            & docker exec $container pg_isready -U $dbUser -d $dbName *> $null
-            if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            try {
+                & docker exec $container pg_isready -U $dbUser -d $dbName *> $null
+                if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+            } catch { }
             Start-Sleep -Seconds 1
         }
         if (-not $ready) {
@@ -134,8 +136,10 @@ try {
                 Out-Info "启动 PostgreSQL 容器 vermilion-pg ..."
                 & docker start vermilion-pg | Out-Null
                 for ($i = 0; $i -lt 30; $i++) {
-                    & docker exec vermilion-pg pg_isready -U $cfg.database.user -d $cfg.database.dbname *> $null
-                    if ($LASTEXITCODE -eq 0) { break }
+                    try {
+                        & docker exec vermilion-pg pg_isready -U $cfg.database.user -d $cfg.database.dbname *> $null
+                        if ($LASTEXITCODE -eq 0) { break }
+                    } catch { }
                     Start-Sleep -Seconds 1
                 }
             }

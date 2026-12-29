@@ -20,13 +20,6 @@ try {
   docker version --format '{{.Server.Version}}' *> $null
   if ($LASTEXITCODE -ne 0) { Write-Host '  [skip] Docker 未运行，蜜罐识别与规避沙箱不可用'; exit 0 }
 
-  # 1) TLS 材料
-  if (-not (Test-Path (Join-Path $sb 'certs\policy-server.crt'))) {
-    Write-Host '  [..] 生成沙箱 TLS 材料...'
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $sb 'ensure-sandbox-tls.ps1') -BaseDir $sb
-  }
-  if (-not (Test-Path (Join-Path $sb 'certs\policy-server.crt'))) { Write-Host '  [warn] 沙箱 TLS 材料缺失，跳过沙箱'; exit 0 }
-
   # 2) control 网络
   $netExists = (docker network ls --format '{{.Name}}' | Select-String -SimpleMatch $netName)
   if (-not $netExists) {
@@ -47,6 +40,13 @@ try {
     $imgExists = (docker images --format '{{.Repository}}:{{.Tag}}' | Select-String -SimpleMatch $imgTag)
     if (-not $imgExists) { Write-Host "  [warn] 沙箱镜像构建失败，跳过沙箱"; exit 0 }
   }
+
+  # 2.6) TLS 材料（镜像已就绪：本机没有 openssl 时使用镜像内的 openssl 生成）
+  if (-not (Test-Path (Join-Path $sb 'certs\policy-server.crt'))) {
+    Write-Host '  [..] 生成沙箱 TLS 材料...'
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $sb 'ensure-sandbox-tls.ps1') -BaseDir $sb -Image $imgTag
+  }
+  if (-not (Test-Path (Join-Path $sb 'certs\policy-server.crt'))) { Write-Host '  [warn] 沙箱 TLS 材料缺失，跳过沙箱'; exit 0 }
 
   # 3) egress 容器（172.30.0.2）
   $egRun = (docker ps --filter "name=$egressName" --format '{{.Names}}' | Select-String -SimpleMatch $egressName)

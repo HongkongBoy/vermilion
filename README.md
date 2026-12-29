@@ -367,7 +367,7 @@ Planner 规则匹配的是原始工具入参文本，不是 Shell AST；混淆�
 **部署（Windows，Docker Desktop）**
 
 1. 构建镜像：`docker/sandbox/`（`Dockerfile` + `vermilion-linux-amd64`）已随仓库与部署目录提供；`ensure-sandbox.ps1` 在镜像缺失时会自动 `docker build -t vermilion-sandbox:1.0.6 docker/sandbox`（首次要拉 python:3.12-slim-bookworm / docker:29.10.1-cli，需联网）。也可手工：`docker build -t vermilion-sandbox:1.0.6 docker/sandbox`。
-2. `sandbox/ensure-sandbox-tls.ps1`（首次）：生成内部 CA、3 张服务端证书（SAN 覆盖 supervisor / egress / 控制面）、3 张客户端证书、2 个 token，放 `sandbox/{certs,secrets}`。
+2. `sandbox/ensure-sandbox-tls.ps1`（首次）：生成内部 CA、3 张服务端证书（SAN 覆盖 supervisor / egress / 控制面）、3 张客户端证书、2 个 token，放 `sandbox/{certs,secrets}`；本机没有 `openssl` 时自动使用已构建沙箱镜像内的 openssl，不需要额外安装 OpenSSL。
 3. `启动.bat` 调用 `sandbox/ensure-sandbox.ps1`：确保 `vermilion_control` 网络（172.30.0.0/24）、`sandbox-egress`(172.30.0.2)、`sandbox-supervisor`(172.30.0.4) 容器在跑，写 `sandbox/vermilion.args`；随后交给 `start.bat` 以 `vermilion.exe %SANDBOX_ARGS%` 带 flags 守护启动。若容器镜像 tag 或 supervisor 内置 runner 镜像与当前镜像不一致，脚本会自动删除并重建容器。
 4. 设置里 `honeypot_avoidance_enabled=true`（默认 false）；新建任务 `honeypot_avoidance_enabled: true` 即启用（任务快照位 `anti_honeypot_enabled`）。
    创建任务对话框底部有「**沙箱隔离 + 蜜罐识别与规避**」复选框（默认取全局设置；可任务级关闭，如代码审计/软件安全审计等不需要沙箱的任务可省资源）。API：`POST /api/tasks` 传 `honeypot_avoidance_enabled` true/false；不传则跟随全局。

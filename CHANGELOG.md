@@ -6,7 +6,10 @@
 
 ## [Unreleased]
 
-暂无。
+### 修复（待发布）
+
+- **Windows 纯 Docker 首次部署**：`ensure-sandbox-tls.ps1` 在本机没有 `openssl.exe` 时改用已构建的沙箱镜像内的 openssl 生成证书；`ensure-sandbox.ps1` 先构建镜像再生成证书。
+- `windows-bootstrap.ps1` 修复全新环境没有 `vermilion-pg` 数据卷时被 Docker 的 “no such volume” 错误终止，以及 PostgreSQL 就绪轮询的同类终止问题；全新机器现在可以自动创建数据库容器并生成 `config.json`。
 
 ## [1.0.6] - 2026-12-29
 
