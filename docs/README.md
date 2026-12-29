@@ -1,11 +1,19 @@
 # vermilion
 
-当前版本：**1.0.4**；Release 名称：**vermilion-1.0.4**；Git Tag：**v1.0.4**。
+当前版本：**1.0.5**；Release 名称：**vermilion-1.0.5**；Git Tag：**v1.0.5**。
 
 
 
  ⚠️ 仅限合法授权、自有系统与隔离靶场。审核、拦截和人工确认只是辅助控制，不能替代授权边界、目标隔离与操作者判断。
  
+---
+
+## 1.0.5 更新亮点
+
+- **修复沙箱 Egress 全部 502**：`cmd/vermilion` 补回 `SetSandboxUpstreamProxy` 接线（与 `cmd/artex` 一致），沙箱经出口网关的 HTTP(S) 放行恢复正常（实测 example.com 200、受保护地址 403）。
+- **修复沙箱容器升级不重建**：`ensure-sandbox.ps1` 会比较容器镜像 tag 和 supervisor 内置 runner 镜像 ID，不一致时自动重建 egress/supervisor。
+- 发布包与沙箱镜像更新为 `vermilion-1.0.5` / `vermilion-sandbox:1.0.5`。
+
 ---
 
 ## 1.0.4 更新亮点

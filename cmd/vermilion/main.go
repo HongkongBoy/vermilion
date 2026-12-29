@@ -35,7 +35,7 @@ import (
 
 // version is the build version, injected at release time via
 // -ldflags "-X main.version=<tag>". Defaults to the current release for local builds.
-var version = "1.0.4"
+var version = "1.0.5"
 
 const banner = `
 __      __  _____   ____    __  __   ___   _      ___    ___    _   _
@@ -261,6 +261,17 @@ runnerMode                     = flag.Bool("runner", false, "run the isolated Wo
 		log.Fatalf("open stores: %v", err)
 	}
 	defer mgr.Close()
+	if strings.TrimSpace(*sandboxEgressUpstreamProxy) != "" {
+		trafficRecorder := mgr.Traffic()
+		if trafficRecorder == nil {
+			log.Printf("[sandbox-egress] 已配置出口代理，但流量记录代理未启用")
+			return 1
+		}
+		if err := trafficRecorder.SetSandboxUpstreamProxy(*sandboxEgressUpstreamProxy); err != nil {
+			log.Printf("[sandbox-egress] 出口代理配置无效: %v", err)
+			return 1
+		}
+	}
 
 	// Surviving this long means a freshly swapped-in build actually works, so drop
 	// the upgrade marker and stop counting attempts. Until it fires, every boot

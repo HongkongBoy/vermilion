@@ -2,11 +2,19 @@
 
 本项目的重要变更记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.4**，Release 名称为 **vermilion-1.0.4**，Git Tag 为 **v1.0.4**。文末 `0.3.15` 及更早内容是上游 VERMILION 历史，不属于 `vermilion` 的版本号序列。
+版本说明：`vermilion` 从 `0.1.2` 起使用独立版本序列。当前版本为 **1.0.5**，Release 名称为 **vermilion-1.0.5**，Git Tag 为 **v1.0.5**。文末 `0.3.15` 及更早内容是上游 VERMILION 历史，不属于 `vermilion` 的版本号序列。
 
 ## [Unreleased]
 
 暂无。
+
+## [1.0.5] - 2026-12-29
+
+### 修复
+
+- **沙箱 Egress 请求全部返回 502**：`cmd/vermilion/main.go` 合并时漏掉了 `trafficRecorder.SetSandboxUpstreamProxy(*sandboxEgressUpstreamProxy)` 接线（`cmd/artex/main.go` 已有）。流量代理收到带 `artex-sandbox` 能力令牌的请求后会因 `Sandbox egress upstream is not configured` 失败，导致沙箱内所有经出口网关的 HTTP(S) 请求 502。现已补上同款接线；实测沙箱访问 `http://example.com/` 返回 200，访问受保护地址 `127.0.0.1:8787` 被出口以 `protected_destination` 拒绝（403）。
+- **`ensure-sandbox.ps1` 升级镜像不生效**：原脚本只判断容器是否存在，镜像 tag 从 1.0.3 → 1.0.4 或 supervisor 内置 runner 镜像变化时仍会复用旧容器。现会比较 egress / supervisor 的 `.Config.Image` 与 `$imgTag`，并校验 supervisor 的 `-sandbox-image` 是否为当前镜像 ID；不一致自动删除并重建容器。
+- Windows 发布包 `vermilion-1.0.5.zip` 同步以上修复；沙箱镜像 tag 更新为 `vermilion-sandbox:1.0.5`。
 
 ## [1.0.4] - 2026-12-29
 

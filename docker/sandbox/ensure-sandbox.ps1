@@ -14,7 +14,7 @@ try {
   $netName = 'vermilion_control'
   $egressName = 'sandbox-egress'
   $supervisorName = 'sandbox-supervisor'
-  $imgTag = 'vermilion-sandbox:1.0.4'
+  $imgTag = 'vermilion-sandbox:1.0.5'
 
   # 0) docker 可用？
   docker version --format '{{.Server.Version}}' *> $null
@@ -50,6 +50,13 @@ try {
 
   # 3) egress 容器（172.30.0.2）
   $egRun = (docker ps --filter "name=$egressName" --format '{{.Names}}' | Select-String -SimpleMatch $egressName)
+  if ($egRun) {
+    $egImg = (docker inspect --format '{{.Config.Image}}' $egressName 2>$null)
+    if ($egImg -ne $imgTag) {
+      Write-Host "  [..] sandbox-egress 镜像 $egImg 不是 $imgTag，重建容器"
+      $egRun = $null
+    }
+  }
   if (-not $egRun) {
     docker rm -f $egressName *> $null
     $egArgs = @(
@@ -79,8 +86,20 @@ try {
 
   # 4) supervisor 容器（172.30.0.4，需要 docker.sock；宿主路径映射到 Docker Desktop VM 路径）
   $supRun = (docker ps --filter "name=$supervisorName" --format '{{.Names}}' | Select-String -SimpleMatch $supervisorName)
+  $imgId = (docker images --no-trunc --format '{{.ID}}' $imgTag | Select-Object -First 1)
+  if ($supRun) {
+    $supImg = (docker inspect --format '{{.Config.Image}}' $supervisorName 2>$null)
+    $supArgsNow = docker inspect --format '{{json .Args}}' $supervisorName 2>$null | ConvertFrom-Json
+    $supSandboxImage = $null
+    for ($i = 0; $i -lt $supArgsNow.Count - 1; $i++) {
+      if ($supArgsNow[$i] -eq '-sandbox-image') { $supSandboxImage = $supArgsNow[$i + 1]; break }
+    }
+    if ($supImg -ne $imgTag -or $supSandboxImage -ne $imgId) {
+      Write-Host "  [..] sandbox-supervisor 的镜像或内置 runner 镜像不是 $imgTag，重建容器"
+      $supRun = $null
+    }
+  }
   if (-not $supRun) {
-    $imgId = (docker images --no-trunc --format '{{.ID}}' $imgTag | Select-Object -First 1)
     if (-not $imgId) { Write-Host "  [warn] 镜像 $imgTag 不存在，跳过 supervisor"; exit 0 }
     $drive = $sb.Substring(0,1).ToLower()
     $rest = $sb.Substring(2).Replace('\','/')
