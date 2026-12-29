@@ -1104,6 +1104,21 @@ func (s *Server) runTriggeredRun(execution context.Context, item triggeredRun) {
 			return
 		}
 	}
+	// 会话 → 任务 关联（对话页「按任务分组」用）。以前从没调用 LinkConversationTasks → 全部落「未归属」。
+	var convLinkIDs []int64
+	if item.taskID > 0 {
+		convLinkIDs = append(convLinkIDs, item.taskID)
+	}
+	for _, tid := range item.taskIDs {
+		if tid > 0 && (len(convLinkIDs) == 0 || tid != convLinkIDs[0]) {
+			convLinkIDs = append(convLinkIDs, tid)
+		}
+	}
+	if len(convLinkIDs) > 0 {
+		if err := pg.LinkConversationTasks(c.ID, convLinkIDs); err != nil {
+			log.Printf("[trigger] link conversation %d to tasks failed: %v", c.ID, err)
+		}
+	}
 	busyKey := s.convBusyKey(c.ID)
 	s.chatMu.Lock()
 	if s.conversationDeleting[busyKey] {

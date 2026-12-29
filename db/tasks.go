@@ -891,6 +891,11 @@ DELETE FROM assets a USING deletable d WHERE a.id=d.id`, id, expID)
 		}
 		result.LLMRecordsDeleted, _ = res.RowsAffected()
 	}
+	// 任务删除时一并清理与它关联的对话（conversation_tasks / conversation_activities 通过 FK 级联）。
+	// 以前这里漏了清理 → 删任务后这些对话还在「对话」页，变成指向已删任务的孤儿分组。
+	if _, err := tx.Exec(`DELETE FROM conversations WHERE id IN (SELECT conversation_id FROM conversation_tasks WHERE task_id=$1)`, id); err != nil {
+		return result, err
+	}
 	// llm_usage (the token metering ledger) is intentionally NOT deleted with the
 	// task — it is kept as historical accounting even after the task is gone.
 	if _, err := tx.Exec(`DELETE FROM tasks WHERE id=$1`, id); err != nil {
