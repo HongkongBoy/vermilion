@@ -10,7 +10,7 @@
 
 ## 1.0.5 更新亮点
 
-- **修复沙箱 Egress 全部 502**：`cmd/vermilion` 补回 `SetSandboxUpstreamProxy` 接线（与 `cmd/artex` 一致），沙箱经出口网关的 HTTP(S) 放行恢复正常（实测 example.com 200、受保护地址 403）。
+- **修复沙箱 Egress 全部 502**：`cmd/vermilion` 补回 `SetSandboxUpstreamProxy` 接线，沙箱经出口网关的 HTTP(S) 放行恢复正常（实测 example.com 200、受保护地址 403）。
 - **修复沙箱容器升级不重建**：`ensure-sandbox.ps1` 会比较容器镜像 tag 和 supervisor 内置 runner 镜像 ID，不一致时自动重建 egress/supervisor。
 - 发布包与沙箱镜像更新为 `vermilion-1.0.5` / `vermilion-sandbox:1.0.5`。
 
@@ -18,7 +18,7 @@
 
 ## 1.0.4 更新亮点
 
-- **沙箱隔离 + 蜜罐识别与规避**：按 ARTEX-Pro 0.3.21 移植并在 Windows + Docker Desktop 实测；系统设置页内置「沙箱与蜜罐」卡片组，新建任务可任务级开关。
+- **沙箱隔离 + 蜜罐识别与规避**：在 Windows + Docker Desktop 环境验证；系统设置页内置「沙箱与蜜罐」卡片组，新建任务可任务级开关。
 - **OWASP ZAP MCP 与 Burp 导出**：预置 ZAP MCP（Docker，`vermilion-zap:2.17.0`）；漏洞关联流量可导出完整或选中的 Burp `.http` 数据包。
 - **CTF 场景**：按需创建 `CTF` 场景——目标只填题目 URL，自动追加找 flag 目标；提取 flag 候选并人工确认，在任务详情「结果」页查看解题报告、复制或下载 Word。
 - **工作台界面（设计 A）**：顶部横向导航、浅色工作台主题、任务详情左侧任务栏；`/function/tasks` 统一任务入口，`/function/tasks/manage` 为完整任务中心。
@@ -529,7 +529,7 @@ chmod +x deploy.sh
 
 首次运行会自动创建权限为 `0600` 的 `.env` 并生成随机 PostgreSQL 密码；已有 `.env` 不会被覆盖。部署成功后默认不打印凭据，确需显示数据库密码时使用 `./deploy.sh --show-secrets`。JWT 密钥由服务在 `data/jwt.key` 自动管理。
 
-Compose 使用 `Dockerfile.source` 构建当前源码，不会拉取没有这些二开能力的上游 `autumn27/vermilion:latest`。
+Compose 使用 `Dockerfile.source` 构建当前源码，不会拉取其它来源的预构建镜像。
 
 访问 `http://localhost:8787/setup`，直接设置管理员密码（无需安装令牌），然后在 UI 配置 LLM。
 

@@ -12,7 +12,7 @@
 
 ### 修复
 
-- **沙箱 Egress 请求全部返回 502**：`cmd/vermilion/main.go` 合并时漏掉了 `trafficRecorder.SetSandboxUpstreamProxy(*sandboxEgressUpstreamProxy)` 接线（`cmd/artex/main.go` 已有）。流量代理收到带 `artex-sandbox` 能力令牌的请求后会因 `Sandbox egress upstream is not configured` 失败，导致沙箱内所有经出口网关的 HTTP(S) 请求 502。现已补上同款接线；实测沙箱访问 `http://example.com/` 返回 200，访问受保护地址 `127.0.0.1:8787` 被出口以 `protected_destination` 拒绝（403）。
+- **沙箱 Egress 请求全部返回 502**：`cmd/vermilion/main.go` 合并时漏掉了 `trafficRecorder.SetSandboxUpstreamProxy(*sandboxEgressUpstreamProxy)` 接线。流量代理收到沙箱能力令牌后因后端代理未配置而失败，导致沙箱内所有经出口网关的 HTTP(S) 请求 502。现已补上该接线；实测沙箱访问 `http://example.com/` 返回 200，访问受保护地址 `127.0.0.1:8787` 被出口以 `protected_destination` 拒绝（403）。
 - **`ensure-sandbox.ps1` 升级镜像不生效**：原脚本只判断容器是否存在，镜像 tag 从 1.0.3 → 1.0.4 或 supervisor 内置 runner 镜像变化时仍会复用旧容器。现会比较 egress / supervisor 的 `.Config.Image` 与 `$imgTag`，并校验 supervisor 的 `-sandbox-image` 是否为当前镜像 ID；不一致自动删除并重建容器。
 - Windows 发布包 `vermilion-1.0.5.zip` 同步以上修复；沙箱镜像 tag 更新为 `vermilion-sandbox:1.0.5`。
 
@@ -20,7 +20,7 @@
 
 ### 新增
 
-- **沙箱隔离 + 蜜罐识别与规避（ARTEX-Pro 0.3.21 移植）**：三方合并（base ARTEX 0.3.15）并完成控制面接线；新增 `sandbox/`、`runner/`、`transporttls/`、`honeypotrules/` 包及 `-runner` / `-sandbox-supervisor` / `-sandbox-egress-proxy` 模式；Windows（Docker Desktop）下 `docker/sandbox/Dockerfile`（`vermilion-sandbox:1.0.4`，含 linux/amd64 运行时）、`sandbox/ensure-sandbox-tls.ps1`、`sandbox/ensure-sandbox.ps1` 生成 mTLS 材料与容器；`sandbox/hostbind.go` 处理 Docker Desktop 路径映射。实测：启用蜜罐规避的任务经隔离 Runner 执行（UID 65532、只读 rootfs、独立任务网络、capdrop ALL），任务结束后容器回收。
+- **沙箱隔离 + 蜜罐识别与规避**：完成控制面接线；新增 `sandbox/`、`runner/`、`transporttls/`、`honeypotrules/` 包及 `-runner` / `-sandbox-supervisor` / `-sandbox-egress-proxy` 模式；Windows（Docker Desktop）下 `docker/sandbox/Dockerfile`（`vermilion-sandbox:1.0.4`，含 linux/amd64 运行时）、`sandbox/ensure-sandbox-tls.ps1`、`sandbox/ensure-sandbox.ps1` 生成 mTLS 材料与容器；`sandbox/hostbind.go` 处理 Docker Desktop 路径映射。实测：启用蜜罐规避的任务经隔离 Runner 执行（UID 65532、只读 rootfs、独立任务网络、capdrop ALL），任务结束后容器回收。
 - **沙箱默认值与开关**：全局 `honeypot_avoidance_enabled` 默认关闭；新建任务可任务级选择「沙箱隔离 + 蜜罐识别与规避」（默认跟随全局）；系统设置页（`/system/settings`）新增「沙箱与蜜罐」卡片组（全局开关、Runner 可用性 / 实时指标、活跃 Runner 表、任务策略快照）。
 - **OWASP ZAP MCP 预置（Docker）**：`mcp_servers` 预置 `OWASP ZAP`（`http://127.0.0.1:8282`，全部 agent 可见）；MCP env 支持 `${VERMILION_MCP_SECRET_***}` 从进程环境变量展开；`docker/zap/Dockerfile` 构建 `vermilion-zap:2.17.0`（zaproxy 2.17.0 + MCP addon），`zap/ensure-zap.ps1` 生成密钥 / 配置并启动容器。注意 MCP 请求头直接携带密钥，**无 Bearer 前缀**。
 - **独立 Burp 数据包导出**：漏洞详情「关联流量」可导出 zip（`index.md` + 每条绑定 request/response `.http`，按复现顺序、HTTP/1.1 报文）；支持按复选框只导出选中项（`?bindings=...`，重新编号 `01..`）。
@@ -41,7 +41,7 @@
 
 ### 变更与移除
 
-- CTF 改为 vermilion 场景 + 任务详情内页，不再依赖外部 Heimdall sidecar；独立 `/ctf` 页面与侧栏入口已移除（`server/ctf_proxy.go`、`ctf_bridge.go` 等旧路由 / 代码仍待清理）。
+- CTF 改为 vermilion 场景 + 任务详情内页，不再依赖外部 sidecar 引擎；独立 `/ctf` 页面与侧栏入口已移除（`server/ctf_proxy.go`、`ctf_bridge.go` 等旧路由 / 代码仍待清理）。
 - 默认主题名由「朱红粗野」改为「设计 A · 浅色工作台」（`theme_preset=vermillion` 默认值不变）。
 
 ## [1.0.3] - 2026-12-23

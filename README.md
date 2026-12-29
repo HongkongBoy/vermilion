@@ -8,7 +8,7 @@
 > **1.0.5 修复**：补回 `cmd/vermilion` 合并时漏掉的 `SetSandboxUpstreamProxy` 接线，修复**沙箱 Egress 请求全部 502**（沙箱内网络不可用）的问题；`ensure-sandbox.ps1` 在镜像 tag / 内置 runner 镜像变化时自动重建容器。1.0.4 的沙箱/蜜罐、ZAP、CTF 场景、设计 A 工作台等功能保持不变。完整变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 > [!IMPORTANT]
-> **沙箱/蜜罐（2026-12-25 已按 ARTEX-Pro 0.3.21 移植并实测）**：当前源码包含「沙箱隔离 + 蜜罐识别与规避」实现——`sandbox/`、`runner/`、`transporttls/`、`honeypotrules/` 包，cmd 的 `-runner` / `-sandbox-supervisor` / `-sandbox-egress-proxy` 模式与控制面接线；`启动.bat` 会调用 `sandbox/ensure-sandbox.ps1` 自动确保 `sandbox-egress` / `sandbox-supervisor` 容器并给 vermilion 传沙箱 flags。**Windows 部署见 §3.3**。⚠️ 下文 §3.2 与 §5.1.3~5.1.5 的 OpenSandbox 章节是早期设计文档（OpenSandbox 代码不在本仓库），与现在的实现（ARTEX-Pro Supervisor / Egress / Runner）不同，**以 §3.3 为准**。OWASP ZAP MCP 预置（Docker 容器 `vermilion-zap`，127.0.0.1:8282，Authorization 头直接是密钥，来自 `VERMILION_MCP_SECRET_ZAP_KEY`，**无 Bearer 前缀**）与独立 Burp 数据包导出见 §2.7、§4.6。
+> **沙箱/蜜罐**：当前源码包含「沙箱隔离 + 蜜罐识别与规避」实现——`sandbox/`、`runner/`、`transporttls/`、`honeypotrules/` 包，cmd 的 `-runner` / `-sandbox-supervisor` / `-sandbox-egress-proxy` 模式与控制面接线；`启动.bat` 会调用 `sandbox/ensure-sandbox.ps1` 自动确保 `sandbox-egress` / `sandbox-supervisor` 容器并给 vermilion 传沙箱 flags。**Windows 部署见 §3.2**。OWASP ZAP MCP 预置（Docker 容器 `vermilion-zap`，127.0.0.1:8282，Authorization 头直接是密钥，来自 `VERMILION_MCP_SECRET_ZAP_KEY`，**无 Bearer 前缀**）与独立 Burp 数据包导出见 §2.7、§4.6。
 
 ## 目录
 
@@ -23,23 +23,23 @@
 
 ### 1.1 项目简介
 
-原版 VERMILION 已具备自主渗透、探索图、Planner-Worker、MCP、Skill 和报告能力。vermilion 的改造重点是把主要由 AI 自动推进的流程，扩展为一套**场景可配置、流程可控**的任务系统。二开后的能力对比见 [§1.4](#14-原版与二开能力对比)。
+vermilion 具备自主渗透、探索图、Planner-Worker、MCP、Skill 和报告能力。改造重点是把主要由 AI 自动推进的流程，扩展为一套**场景可配置、流程可控**的任务系统。能力对比见 [§1.4](#14-能力对比)。
 
 ### 1.2 版本、发布状态与默认值
 
 | 版本 | 发布状态 | 范围 |
 | --- | --- | --- |
 | **0.1.2～0.1.7** | 已发布 | 意图审核、场景与模板、自定义执行器、Finding 编排、内网拓扑、任务轨迹、资产与凭据重构、Guard 规则管理及独立更新源等能力 |
-| **0.1.8** | 已发布 | 场景独立组件、Guard `judge` 与 ask 模型预审、Traffic 私有入口（历史发行说明；沙箱/反蜜罐当前实现见 §3.3） |
+| **0.1.8** | 已发布 | 场景独立组件、Guard `judge` 与 ask 模型预审、Traffic 私有入口（历史发行说明；沙箱/反蜜罐当前实现见 §3.2） |
 | **1.0.5** | 最新发布 | 修复沙箱 Egress 全部 502（补回 SetSandboxUpstreamProxy 接线）；修复镜像升级不自动重建容器；其余同 1.0.4 |
-| **1.0.4** | 已发布 | ARTEX-Pro 沙箱隔离+蜜罐；ZAP MCP / Burp 导出；CTF 场景；工作台 UI 设计 A；流量/对话归属修复（注意：该版沙箱经 Egress 的 HTTP 请求会 502） |
+| **1.0.4** | 已发布 | 沙箱隔离 + 蜜罐识别与规避；ZAP MCP / Burp 导出；CTF 场景；工作台 UI 设计 A；流量/对话归属修复（注意：该版沙箱经 Egress 的 HTTP 请求会 502） |
 | **1.0.3** | 已发布 | 发布包清理（不含个人配置/运行数据）；对话页状态实时显示「运行中」并对齐；仪表盘左右卡片上下对齐 |
 | **1.0.2** | 已发布 | 默认主题恢复「朱红粗野」并迁移旧主题设置；系统配置页单列列表；Windows 发布包与本地部署对齐（minihunt / 启动.bat 等），资产命名 vermilion-版本号.zip |
 | **1.0.1** | 已发布 | 任务发现页状态列对齐与新建任务入口修复、流量按任务归属分组与筛选、发现状态样式统一及其他界面体验优化 |
 
 **默认值（部署前确认）**
 
-- **执行后端**：沙箱默认关闭（设置 `anti_honeypot_enabled=false`）。启用后（设置开启，或任务 `honeypot_avoidance_enabled:true`）新任务必须在隔离的 ARTEX-Pro Runner 中执行（未就绪时 fail-closed，不回退宿主）；Windows 部署见 §3.3。旧 OpenSandbox 段落（§3.2）为历史设计文档。
+- **执行后端**：沙箱默认关闭（设置 `anti_honeypot_enabled=false`）。启用后（设置开启，或任务 `honeypot_avoidance_enabled:true`）新任务必须在隔离的专用 Worker Runner 中执行（未就绪时 fail-closed，不回退宿主）；Windows 部署见 §3.2。
 - **Guard 模型判定**：全局 LLM 判官与 ask 模型预审默认关闭；规则级 `judge`、`deny_freeze` 等按规则和设置显式启用。
 - **版本边界**：0.1.7 及更早发布包不包含 0.1.8 能力；发布包应以对应版本说明为准。
 
@@ -60,9 +60,9 @@ chmod +x deploy.sh
 ./deploy.sh --no-build
 ```
 
-首次运行会创建权限为 `0600` 的 `.env` 并生成随机 PostgreSQL 密码，已有 `.env` 不会被覆盖。Compose 从当前源码构建，**不要改用上游 `autumn27/vermilion:latest` 替代本镜像**。
+首次运行会创建权限为 `0600` 的 `.env` 并生成随机 PostgreSQL 密码，已有 `.env` 不会被覆盖。Compose 从当前源码构建，**不要改用其它来源的预构建镜像替代本镜像**。
 
-默认路径会部署 Sandbox 基础设施，并在新库上启用 `opensandbox/experiment`；生产 `enforce` 仍关闭。只部署 PostgreSQL 与 Vermilion 时设置 `VERMILION_SANDBOX_ENABLED=0`（见 [§5.1.3](#513-sandbox-部署开关)）。
+只部署 PostgreSQL 与 Vermilion 时设置 `VERMILION_SANDBOX_ENABLED=0`。
 
 部署后：
 
@@ -73,9 +73,9 @@ chmod +x deploy.sh
 
 运行数据、源码构建、升级和迁移见 [第五章](#五部署升级与系统运维)。
 
-### 1.4 原版与二开能力对比
+### 1.4 能力对比
 
-原版的典型流程：
+典型流程：
 
 ```text
 人填写目标
@@ -85,15 +85,15 @@ chmod +x deploy.sh
   → Planner 再根据结果自由规划下一步
 ```
 
-二开没有替换 Planner-Worker 主循环，而是在任务开始、意图下发、意图执行、Finding 后和执行环境五个阶段增加可控点：
+当前实现没有替换 Planner-Worker 主循环，而是在任务开始、意图下发、意图执行、Finding 后和执行环境五个阶段增加可控点：
 
-| 阶段            | 原版行为                       | 二开后的能力                                                        |
+| 阶段 | 基础行为 | 增强后的能力 |
 | ------------- | -------------------------- | ------------------------------------------------------------- |
 | **任务开始**      | 默认 Worker 配合内置规划提示词开工      | 场景预设、提示词与组件配置、种子意图、自定义前置执行器及任务级 Worker 数                      |
 | **意图下发**      | 意图成为 `open` 后即可被 Worker 领取 | 新增 Review 待审池，支持 AI 预审、人工批准/驳回、对话修订和可选自动处置                    |
 | **意图执行**      | 默认由 Worker 执行              | 可指定自定义 Agent 自领执行，使用其提示词、组件和运行预算                              |
 | **Finding 后** | 后续动作主要由 Planner 自主决定       | 支持显式派发、报告、复测、清理和派生场景子任务                                       |
-| **执行环境**      | 主要在宿主执行                    | 可选 OpenSandbox；默认 Docker 部署启用 `experiment`，生产 `enforce` 需显式开启 |
+| **执行环境** | 宿主直接执行 | 可选沙箱隔离（Windows + Docker Desktop，默认关闭，任务级启用） |
 
 ![场景可配与流程可控：vermilion 的四个关键控制点](docs/images/four-control-points.png)
 
@@ -113,7 +113,7 @@ chmod +x deploy.sh
 
 ## 二、任务创建、执行与编排
 
-探索图、Planner-Worker 循环、MCP/Skill 和基础报告属于上游既有能力；本章集中介绍二开增加或强化的任务流程。
+探索图、Planner-Worker 循环、MCP/Skill 和基础报告属于既有能力；本章集中介绍新增或强化的任务流程。
 
 ### 2.1 场景与任务创建
 
@@ -152,7 +152,7 @@ chmod +x deploy.sh
 
 ### 2.3 目标语义、约束与种子意图
 
-**目标拆解与执行模式**：Goals 是上游角色，二开强化了目标与操作语义。任务第 0 轮拆解可验证子目标，并通过 `set_goals`、`set_constraints` 和 `add_task_scope` 登记目标、约束和明确授权范围。目标语义分为：
+**目标拆解与执行模式**：Goals 是内置角色，强化了目标与操作语义。任务第 0 轮拆解可验证子目标，并通过 `set_goals`、`set_constraints` 和 `add_task_scope` 登记目标、约束和明确授权范围。目标语义分为：
 
 - **强 Shell / 立足点**：GetShell、WebShell、C2 上线等，按 `foothold` 验收；
 - **弱权限**：提权、获取 root 等，不单独升级为 GetShell；
@@ -174,7 +174,7 @@ chmod +x deploy.sh
 
 #### 2.4.1 内置 Agent
 
-内置 Agent 共 7 个，首启自动创建、不可删除；除 Review 为二开新增外，其余为上游角色并经二开强化：
+内置 Agent 共 7 个，首启自动创建、不可删除；除 Review 为新增外，其余为内置角色并经强化：
 
 | key | 职责 |
 | --- | --- |
@@ -297,7 +297,7 @@ CTF 是 1.0.4 新增的按需场景：默认不自动播种，在 **功能 → �
 
 Guard 在工具执行前按规则匹配，可选交模型判定，必要时转人工审批，并保留审计。规则支持 `tool_name` / `tool_input`、字符串/正则、优先级、标签和 Agent 作用域。
 
-本节中的 `judge` 动作、ask 模型预审、ASK 拒绝冻结、超时三态、Judge 失败转人工、Worker 反蜜罐、逻辑 Agent 身份和 Goals 接线属于二开新增/增强；基础规则匹配沿用上游能力。
+本节中的 `judge` 动作、ask 模型预审、ASK 拒绝冻结、超时三态、Judge 失败转人工、Worker 反蜜罐、逻辑 Agent 身份和 Goals 接线属于增强能力；基础规则匹配沿用既有能力。
 
 #### 3.1.1 规则动作与判定链
 
@@ -348,97 +348,31 @@ Planner 规则匹配的是原始工具入参文本，不是 Shell AST；混淆�
 
 
 
-### 3.2 OpenSandbox 执行、工作区与生命周期
+### 3.2 沙箱隔离 + 蜜罐识别与规避（Windows / Docker Desktop）
 
-> ⚠️ **历史设计文档**：本节 OpenSandbox 方案未随代码提供，与当前实现（ARTEX-Pro 沙箱 Sup/egress/Runner，见 §3.3）不同。
 
-OpenSandbox 需要部署注入或 UI 显式配置。裸二进制或无部署注入时默认 `host/disabled`；`./deploy.sh` 默认注入 Sandbox 配置并启用 `opensandbox/experiment`；生产 `enforce` 默认关闭。启用后，本地进程、文件和业务网络进入固定 digest 的 Sandbox，领域效果只经 pending Host Broker 回宿主；容量不足、组件准入或装载失败均 fail-closed，**不会自动回退宿主执行**。
-
-#### 3.2.1 执行模型与工具矩阵
-
-实际可用工具由 Agent 绑定、任务组件配置、Bundle 准入和全局启停共同决定，支持矩阵不表示所有工具对每个 Agent 都开放：
-
-| 能力 | 当前状态 |
-| --- | --- |
-| 本地执行 | 支持固定 native/interpreter 运行时，以及同步、后台和 PTY 模式 |
-| 文件与工作区 | 支持文件和搜索工具，统一使用 `/work`，Linux 安全文件原语拒绝越界与符号链接逃逸 |
-| WebFetch | 经 Sandbox 内 Worker 和透明 Egress 执行，TLS 校验开启，无 direct retry |
-| WebSearch | Sandbox 中保持禁用 |
-| MCP | 支持 stdio、streamable HTTP、legacy SSE，须通过依赖、策略和 Bundle 准入 |
-| Skill | 使用签名 digest 覆盖的不可变内容快照，执行期不回读宿主文件 |
-| 自定义工具 | 支持声明式 command、script、HTTP customtool，按固定声明与批准集装配 |
-| 浏览器 | Playwright/Chromium 当前不在支持范围 |
-![Pasted image 20261129223418.png](docs/images/Pasted%20image%2020261129223418.png)
-#### 3.2.2 工作区、网络与生命周期
-
-- **网络基线**：bridge + Egress `default-deny`，只放行当前 scope 明确授权的目标；无任务会话使用无 ALLOW 的 default-deny 策略。生产模式还要求私有 Traffic 上游可用。
-- **附件与工作区**：任务 draft、任务上传和会话上传只从登记目录导入 `/work/uploads`，消息中的登记路径同步改写；不会解析描述中的任意宿主路径。
-- **产物**：退出时按任务或会话有界导出，记录 digest 和导出状态；未导出或截断不会伪装成完整产物。
-- **统一生命周期**：Worker/自定义执行器、Planner、MainAgent、Chat、复测和触发器均复用“容量预约 → 准入 → Acquire → Bundle 装载/校验 → 附件导入 → 会话执行 → 有界导出 → Kill/Delete 核验 → 释放容量”。
-- **run_group**：每个新 run 使用新环境，模型重试只在健康检查通过时复用；会话 Transcript 可在宿主侧恢复，归档不会连接旧 Sandbox。
-
-#### 3.2.3 冻结、隔离与恢复
-
-- Guard 判 `deny` 时同步冻结对应 Sandbox，保存工作区快照并进入有界销毁；不会自动重开任务。
-- 停止或销毁核验失败进入 `quarantine`，容量保持占用并禁止自动重试；任务和会话删除均有隔离守卫。
-- 只有认证操作员可解冻任务或会话；解冻不自动重跑，人工 rerun 使用新的 run_group 和环境。
-- 归档 v4 保存 Sandbox 历史、策略、准入、停止证据和产物引用；恢复只保留历史元数据，不复活旧环境。
-
-#### 3.2.4 生产准入与供应链
-
-生产 `enforce` 默认关闭。启用时需同时满足：
-
-- 私有锁清单固定 server、execd、egress、sandbox 四镜像 digest、平台和 runtime 锁；
-- 四镜像签名、锁签名与对应 SPDX SBOM 均通过校验；
-- Bundle/catalog digest 命中批准集；
-- 认证操作员在系统设置页完成真实 readiness canary，配置、镜像、版本或策略变化后重新探测。
-
-发布侧使用 `VERMILION_SUPPLY_CHAIN_RELEASE=1` 构建并签名；部署侧配置 `VERMILION_SUPPLY_CHAIN_LOCK`、签名、SBOM 和 `VERMILION_COSIGN_PUBLIC_KEY`，**不得部署 cosign 私钥**。任一准入条件缺失均拒绝执行。
-
-2026-11-27 的 P5 真实验收已完成 16 个去重场景、171 条指标及 3×50 完整 Bundle 测试，结果为 PASS。验收通过不会自动开启生产 enforce。
-
-#### 3.2.5 Traffic 安全与隐私
-
-公告代理地址行为不变；Sandbox/Egress 使用独立的私有 MITM 入口：
-
-| 环境变量 | 作用 |
-| --- | --- |
-| `VERMILION_TRAFFIC_PRIVATE_ADDR` | 私有监听地址，与公告地址分离 |
-| `VERMILION_TRAFFIC_PRIVATE_ALLOW` | 允许的来源 CIDR/IP，不匹配时拒绝 |
-| `VERMILION_TRAFFIC_PRIVATE_AUTH` | `Proxy-Authorization` Basic 凭据引用，缺失或错误时返回 407 |
-
-- 私有入口要求来源 ACL 与 Basic 双重校验；认证头在转发和落盘前剥离，不进入日志、API 或 UI。
-- 严格模式禁止 MITM 失败后的 passthrough/direct fallback。
-- 存储失败进入可观测 `degraded`，新连接和请求确定性返回 503；只有真实存储写探针成功才恢复，不自动假定恢复。
-- 流式响应（含合法 SSE）按实际接收字节记录；SSE 提前结束只落真实长度和截断标记，不写假记录。
-- `traffic_body_capture` 默认开启；关闭后不保存请求/响应正文、blob 和 FTS 正文，只保留脱敏元数据且 URL 去除查询串，强制路由不变。
-
-### 3.3 Windows 沙箱隔离 + 蜜罐识别与规避（ARTEX-Pro 移植）
-
-> 2026-12-25 按 ARTEX-Pro 0.3.21 移植（三方合并，基线 ARTEX 0.3.15），在 Windows + Docker Desktop（Linux 容器引擎）上实测通过。
-
-**架构**（与上游 ARTEX-Pro 一致，控制面在 Windows 宿主 exe）：
+**架构**（控制面在 Windows 宿主 exe）：
 
 - **控制面** `vermilion.exe -addr :8787 -proxy :8788 ...`：另起 policy mTLS 监听 `0.0.0.0:8794`（`/api/internal/sandbox-egress/{health,authorize,denied,network-pool,honeypot}`）；用 `-runner-url https://127.0.0.1:8791` + mTLS 客户端证书连 Supervisor；runner capability 签名公钥写到 `-runner-public-key-out`。
-- **Supervisor**：Docker 容器 `sandbox-supervisor`（`vermilion-sandbox:1.0.5` 镜像，--entrypoint /app/artex，-sandbox-supervisor），持有 `/var/run/docker.sock`；为每任务创建一次性 Runner 容器与独立网络 `artex-tasknet-<instance>-<taskID>`（任务网络池 172.28.0.0/16，每任务 /29）。
+- **Supervisor**：Docker 容器 `sandbox-supervisor`（`vermilion-sandbox:1.0.5` 镜像，以 supervisor 模式运行，`-sandbox-supervisor`），持有 `/var/run/docker.sock`；为每任务创建一次性 Runner 容器与独立任务网络（任务网络池 172.28.0.0/16，每任务 /29）。
 - **Egress 网关**：Docker 容器 `sandbox-egress`（同一镜像，172.30.0.2）：data 8792 / socks 8796 / admin 8793 / upstream 8795；对外只放行政策允许的目标，拒绝写 task security event。
 - **Runner**：非 root `65532:65532`、只读 rootfs、cap-drop ALL、no-new-privileges、seccomp=builtin、pids 256 / memory 1g / cpu 1.0；无 docker socket、无控制面数据与令牌；只能走 egress。
 
 **Windows 版关键适配**
 
-- Supervisor 必须在容器里（task network pool 模式校验容器身份与每任务网络的 3 个成员）。容器内给的 bind mount 路径（`/run/artex/sandbox/...`）Docker Desktop daemon 认不了 → `sandbox/hostbind.go` 的 `hostBindSource()` 用 env `VERMILION_SANDBOX_HOST_DIR=/run/desktop/mnt/host/<盘>/.../sandbox` 把路径改写成 VM 可见路径（`/mnt/host/...`、`/host_mnt/...` 也可）。
-- 控制面是 Windows 宿主 exe，不在 artex 控制网里：egress 用 `--add-host artex:host-gateway` 访问宿主的 policy(8794)/traffic proxy(8788)；supervisor 通过 `127.0.0.1:8793` 访问 egress admin（`-sandbox-egress-admin-tls-server-name sandbox-egress`）。
+- Supervisor 必须在容器里（task network pool 模式校验容器身份与每任务网络的 3 个成员）。容器内给出的 bind mount 路径 Docker Desktop daemon 认不了 → `sandbox/hostbind.go` 的 `hostBindSource()` 用 env `VERMILION_SANDBOX_HOST_DIR=/run/desktop/mnt/host/<盘>/.../sandbox` 把路径改写成 VM 可见路径（`/mnt/host/...`、`/host_mnt/...` 也可）。
+- 控制面是 Windows 宿主 exe：egress 通过宿主网关访问 policy(8794) / traffic proxy(8788)；supervisor 通过 `127.0.0.1:8793` 访问 egress admin（`-sandbox-egress-admin-tls-server-name sandbox-egress`）。
 
 **部署（Windows，Docker Desktop）**
 
 1. 构建镜像：`docker/sandbox/`（`Dockerfile` + `vermilion-linux-amd64`）已随仓库与部署目录提供；`ensure-sandbox.ps1` 在镜像缺失时会自动 `docker build -t vermilion-sandbox:1.0.5 docker/sandbox`（首次要拉 python:3.12-slim-bookworm / docker:29.10.1-cli，需联网）。也可手工：`docker build -t vermilion-sandbox:1.0.5 docker/sandbox`。
-2. `sandbox/ensure-sandbox-tls.ps1`（首次）：生成内部 CA、3 张服务端证书（SAN sandbox-supervisor/sandbox-egress/artex）、3 张客户端证书、2 个 token，放 `sandbox/{certs,secrets}`。
+2. `sandbox/ensure-sandbox-tls.ps1`（首次）：生成内部 CA、3 张服务端证书（SAN 覆盖 supervisor / egress / 控制面）、3 张客户端证书、2 个 token，放 `sandbox/{certs,secrets}`。
 3. `启动.bat` 调用 `sandbox/ensure-sandbox.ps1`：确保 `vermilion_control` 网络（172.30.0.0/24）、`sandbox-egress`(172.30.0.2)、`sandbox-supervisor`(172.30.0.4) 容器在跑，写 `sandbox/vermilion.args`；随后交给 `start.bat` 以 `vermilion.exe %SANDBOX_ARGS%` 带 flags 守护启动。若容器镜像 tag 或 supervisor 内置 runner 镜像与当前镜像不一致，脚本会自动删除并重建容器。
 4. 设置里 `honeypot_avoidance_enabled=true`（默认 false）；新建任务 `honeypot_avoidance_enabled: true` 即启用（任务快照位 `anti_honeypot_enabled`）。
    创建任务对话框底部有「**沙箱隔离 + 蜜罐识别与规避**」复选框（默认取全局设置；可任务级关闭，如代码审计/软件安全审计等不需要沙箱的任务可省资源）。API：`POST /api/tasks` 传 `honeypot_avoidance_enabled` true/false；不传则跟随全局。
 5. UI：**系统配置**页（`/system/settings`）内置「沙箱与蜜罐」卡片组（紧接 UpdateCard 之后）——全局开关、Runner 可用性/实时指标、活跃 Runner 表、任务策略快照表（honeypot 标记 + runner 状态 + 沙箱错误）。
 
-**实测（2026-12-25）**：启用 honeypot 的测试任务 → Worker 经 Runner 执行 → Supervisor 创建 runner 容器（User 65532、只读 rootfs、独立网络 172.28.x、pids 256/1g/capdrop ALL）→ 任务 done 后由 terminalRunnerReleaseLoop 回收（容器消失）。之前修的合并遗留：`taskFromPG` 漏拷 AntiHoneypotEnabled、createTask 漏传 AntiHoneypotEnabledOverride、`requireAuth` 漏豁免 sandbox-egress 路由、runner 关闭循环未启动等。
+**实测**：启用 honeypot 的测试任务 → Worker 经 Runner 执行 → Supervisor 创建 runner 容器（User 65532、只读 rootfs、独立网络 172.28.x、pids 256/1g/capdrop ALL）→ 任务 done 后由 terminalRunnerReleaseLoop 回收（容器消失）。之前修的合并遗留：`taskFromPG` 漏拷 AntiHoneypotEnabled、createTask 漏传 AntiHoneypotEnabledOverride、`requireAuth` 漏豁免 sandbox-egress 路由、runner 关闭循环未启动等。
 
 **已知限制**：要求 Docker Desktop Linux 容器引擎 + docker CLI；`sandbox/hostbind.go` 的路径映射依赖 Docker Desktop 的 VM 路径（换 Docker 后端需重配）；Windows 上容器无 IPv6；未做 gVisor 等更强运行时。
 
@@ -493,7 +427,7 @@ OpenSandbox 需要部署注入或 UI 显式配置。裸二进制或无部署注�
 
 - **日志**：支持 debug/info/warn/error 四级、UI 热切换、SSE 实时查看，以及级别、关键字和任务过滤；访问日志重点记录错误与慢请求。
 - **Sandbox 状态**：UI 展示运行状态、digest、provisioning 和停止证据；容量、隔离、销毁和准入失败有明确诊断，不以未知状态伪装成功。
-- **Sandbox 通知**：新增 `sandbox_state_changed`，只在真实状态或停止轨首次转换时入队，重试、心跳和同值更新不重复通知。基础通知渠道与投递机制属于上游能力。
+- **Sandbox 通知**：新增 `sandbox_state_changed`，只在真实状态或停止轨首次转换时入队，重试、心跳和同值更新不重复通知。基础通知渠道与投递机制属于既有能力。
 
 功能截图：
 ![Finding 与 Agent 编排链路运行日志](docs/images/Pasted%20image%2020261027221108.png)
@@ -518,85 +452,21 @@ OpenSandbox 需要部署注入或 UI 显式配置。裸二进制或无部署注�
 | --- | --- |
 | Web 与 API | `0.0.0.0:8787`（容器端口映射到宿主机 `8787`） |
 | MITM 公告代理 | 仅绑定 `127.0.0.1:8788` |
-| Sandbox 私有 MITM | 容器内 `0.0.0.0:8789`，仅 Compose `sandbox-edge` 内部网络可达，不发布到宿主 |
-| OpenSandbox Lifecycle | 仅绑定 `127.0.0.1:8080` |
-| Sandbox 本地镜像仓库 | 仅绑定 `127.0.0.1:5001` |
 | PostgreSQL | Compose 命名卷 `pgdata` |
-| Sandbox 专用 daemon | `sandbox-dind` 服务；socket 与数据在命名卷 `sandbox-docker-run` / `sandbox-docker-data` |
 | JWT 密钥与运行数据 | `./data`，其中 JWT 密钥为 `data/jwt.key` |
-| Lifecycle 渲染配置 | `./data/opensandbox/sandbox.toml`（含 Traffic 凭据，权限 600） |
-| Traffic CA 公钥 | `./data/opensandbox/ca`（只导出证书、644；私钥留在 `data/traffic/_ca`） |
 | Skill | `./skills`，挂载到容器并可独立于镜像更新 |
 
 Web 默认通过宿主机端口对外提供访问；暴露到不可信网络前，应限制来源并配置反向代理与 TLS。`.env`、`config.json`、`data/`、`jwt.key`、LLM Key、Sandbox API Key 与 Traffic 私有认证都应按秘密管理。
 
 #### 5.1.2 一键 Docker 部署
 
-默认路径会启动 PostgreSQL、Vermilion 与完整 Sandbox 基础设施，并向 Vermilion 容器注入四个 `VERMILION_SANDBOX_*` 变量；新库上执行后端为 `opensandbox/experiment`，生产 `enforce` 不会自动开启。
-
 ```bash
 ./deploy.sh
 ```
 
-首次执行会生成 `.env`（数据库密码、Sandbox API Key、Traffic `user:password` 均为随机值），并完成：
+`./deploy.sh` 负责构建并用 Docker Compose 启动服务（PostgreSQL、Vermilion 等）；首次执行会生成 `.env`（含随机数据库密码）。`--no-build` 复用已有镜像，`--show-secrets` 才显示数据库密码。启动后检查 `/api/health` 与前端首页。只部署 PostgreSQL 与 Vermilion 时设置 `VERMILION_SANDBOX_ENABLED=0`。
 
-1. 用 `Dockerfile.source` 构建 Vermilion，用 `Dockerfile.sandbox` 构建含最新 `vermilion-sandbox-toold`（支持 PTY）的 Sandbox 镜像；
-2. 把 Sandbox 镜像推送到 `sandbox-registry` 本地仓库，读取最终 manifest digest，写入 `VERMILION_SANDBOX_IMAGE=name@sha256:<64hex>`（禁止用本地 image ID 代替）；
-3. 启动 PostgreSQL、Vermilion、专用 `sandbox-dind`、本地 registry，等待 Traffic CA 生成并把镜像预加载进专用 daemon；
-4. 渲染带 `[egress.upstream_proxy]` 的 Lifecycle 配置，启动 `opensandbox` 与 Egress→Traffic 桥接；
-5. 等待 `/api/health`、前端首页、Traffic CA 与 Lifecycle `/health`，任一失败输出有界日志并 fail-closed。
-
-`--no-build` 严格复用已有 Vermilion/Sandbox 镜像；`--show-secrets` 才显示数据库密码。修改 `.env` 中的 `VERMILION_SANDBOX_BUILD_LOCAL=0` 可改为复用外部发布的 pinned Sandbox 镜像（例如供应链验签场景）。
-
-#### 5.1.3 Sandbox 部署开关
-
-`VERMILION_SANDBOX_ENABLED=0`（写入 `.env` 或作为进程环境变量；进程环境优先于 `.env`，默认 `1`）可让 `deploy.sh` 只部署 PostgreSQL 与 Vermilion：
-
-- 不构建/推送/预加载 Sandbox 镜像，不渲染 Lifecycle 配置，不启动 `sandbox-dind`、`sandbox-registry`、`sandbox-traffic-bridge`、`opensandbox`（Compose `sandbox` profile 不激活），也不等待 Sandbox/Traffic 健康检查；
-- 不向 vermilion 容器注入 `VERMILION_SANDBOX_ENDPOINT`、`VERMILION_SANDBOX_API_KEY`、`VERMILION_SANDBOX_IMAGE`、`VERMILION_SANDBOX_NETWORK_MODE`，只注入 `VERMILION_SANDBOX_ENABLED=0`，Go 侧据此强制关闭 Sandbox；
-- 输出一行“Sandbox 已按开关关闭”提示。开关只接受 `0`/`1`，其他值部署直接失败（fail-closed）。
-
-**该开关优先级高于 UI 设置**：即使「系统设置 → Sandbox」中启用了 Sandbox，只要部署开关为 `0`，Sandbox 仍保持关闭。恢复默认时把 `.env` 的 `VERMILION_SANDBOX_ENABLED` 改回 `1` 并重新运行 `./deploy.sh`。
-
-> 升级提示：Vermilion 已保存的 `settings.sandbox_*` 非空值不会被环境变量默认值覆盖。若旧库已保存 Sandbox endpoint/image，需要在「系统设置 → Sandbox」更新为新 Lifecycle 地址与本次 `VERMILION_SANDBOX_IMAGE`，或清理对应设置后重启，让 `.env` 默认值生效。
-
-#### 5.1.4 Sandbox 网络与 Traffic 连通链路
-
-全栈部署的连通关系如下：
-
-```text
-浏览器 ──8787──> vermilion ──(sandbox-edge 172.30.250.10:8789)──> Traffic 私有 MITM
-                    ▲
-                    │ socat 桥接（与 dind 共享网络命名空间）
-            172.31.240.1:8789
-                    ▲
-          dind 内 Egress sidecar（sandbox 网桥网关）
-
-opensandbox ──(sandbox-docker-run 命名卷 socket)──> sandbox-dind
-opensandbox ──(sandbox-edge 172.30.250.2:execd)──> dind 发布的 execd 端口
-vermilion ×── 绝不挂载 sandbox-docker-run / docker.sock
-```
-
-- 专用 daemon 是 `privileged` 的 dind，仅通过命名卷中的 Unix socket 提供访问；Vermilion 容器不挂该卷，保持执行面隔离。
-- sandbox 容器位于 dind 内部网桥 `172.31.240.0/24`；Egress 通过网关 `172.31.240.1:8789` 访问与 dind 共享网络命名空间的 socat 桥接，再由桥接转发到 `vermilion-private:8789`。
-- Vermilion 看到的来源是 dind 在 `sandbox-edge` 的静态 IP，因此 `VERMILION_TRAFFIC_PRIVATE_ALLOW` 限定为 `172.30.250.0/24`；访问仍需 `VERMILION_TRAFFIC_PRIVATE_AUTH` 的 Basic 凭据。
-- `[egress.upstream_proxy].ca_cert_path` 指向 `/run/vermilion-traffic-ca/mitmproxy-ca-cert.pem`；`deploy.sh` 在 Vermilion 生成 CA 后只把公钥证书复制到 `data/opensandbox/ca`，再只读挂载进 dind 与 Lifecycle。CA 私钥保留在 vermilion 的 `data/traffic/_ca`，不进入 Sandbox daemon。
-- 修改 `VERMILION_SANDBOX_EDGE_SUBNET`、`VERMILION_SANDBOX_DIND_EDGE_IP` 或 `VERMILION_SANDBOX_VERMILION_EDGE_IP` 时，必须同步调整 `VERMILION_TRAFFIC_PRIVATE_ALLOW`；否则 Traffic ACL 会拒绝 Egress。
-
-#### 5.1.5 手工 Sandbox 模式
-
-`docker-compose.sandbox.yml` 保持独立：只启动 Lifecycle，使用人工准备的专用 daemon socket（`VERMILION_SANDBOX_DOCKER_SOCK`，默认 `/run/opensandbox/docker.sock`），不启动 PostgreSQL/Vermilion/dind。旧流程可继续：
-
-```bash
-export VERMILION_SANDBOX_DOCKER_SOCK=/run/opensandbox/docker.sock
-export VERMILION_SANDBOX_API_KEY=synthetic-...
-export VERMILION_SANDBOX_NETWORK_MODE=bridge_deny
-./scripts/start-sandbox-server.sh
-```
-
-全栈 `./deploy.sh` 不读取该 socket 变量，也不使用手工模式的 `/run/opensandbox/docker.sock` 宿主文件；两套模式不要混用。手工模式的 TOML 仍是 `deploy/opensandbox/sandbox.toml`（`publish_host=127.0.0.1`），供 Linux 宿主专用 daemon 使用。
-
-#### 5.1.6 源码构建
+#### 5.1.3 源码构建
 
 本地源码构建需要 Go 1.26+、Node.js/npm 与 `rsync`：
 
@@ -614,7 +484,7 @@ chmod +x build.sh install.sh
 
 Docker Compose 使用 `Dockerfile.source` 构建当前二开源码，`Dockerfile.sandbox` 构建 Sandbox 运行时；发布构建覆盖 Linux amd64/arm64、macOS amd64/arm64 和 Windows amd64。服务器安装、离线构建、Windows 注意事项、反向代理与排障见 [部署手册](docs/VERMILION-部署手册.md)。
 
-#### 5.1.7 Windows 发布包（vermilion-1.0.5.zip）
+#### 5.1.4 Windows 发布包（vermilion-1.0.5.zip）
 
 GitHub Release `v1.0.5` 的 Windows 包 `vermilion-1.0.5.zip`（与 `selfupdate` 的 `vermilion-<版本>.zip` 命名一致）解压后为 `vermilion-1.0.5/`：
 
@@ -625,18 +495,18 @@ GitHub Release `v1.0.5` 的 Windows 包 `vermilion-1.0.5.zip`（与 `selfupdate`
 | `启动.bat` | 便捷入口：先运行可选的 `zap\ensure-zap.ps1` / `sandbox\ensure-sandbox.ps1`，再交给 `start.bat`；**不含任何密钥或默认数据库密码** |
 | `config.example.json` | 数据库连接样例。发布包**不包含** `config.json`，首次需复制为 `config.json` 并填写自己的 PostgreSQL 连接 |
 | `skills/`、`minihunt/` | 内置 Skill 与小程序引擎（minihunt 配置为空白占位） |
-| `sandbox/`、`docker/`、`zap/` | 沙箱（ARTEX-Pro supervisor / egress）与 OWASP ZAP 的 Windows 部署脚本、Dockerfile 和 linux/amd64 沙箱二进制 |
+| `sandbox/`、`docker/`、`zap/` | 沙箱（supervisor / egress）与 OWASP ZAP 的 Windows 部署脚本、Dockerfile 和 linux/amd64 沙箱二进制 |
 | `README.md`、`部署说明.md` | 文档 |
 
 - 首次部署：准备 PostgreSQL（连接写入 `config.json`）与 Docker Desktop（Linux 容器引擎；沙箱 / ZAP 可选用）；双击 `启动.bat` 或 `start.bat`；打开 `http://127.0.0.1:8787/setup` 设置管理员密码。
-- `启动.bat` 只是可选组件的便捷封装；不用沙箱 / ZAP 时直接运行 `start.bat` 即可。沙箱首次构建会拉取 `python:3.12-slim-bookworm` 与 Docker CLI 镜像，详见 §3.3。
+- `启动.bat` 只是可选组件的便捷封装；不用沙箱 / ZAP 时直接运行 `start.bat` 即可。沙箱首次构建会拉取 `python:3.12-slim-bookworm` 与 Docker CLI 镜像，详见 §3.2。
 - 一键更新：需由 `start.bat` / `start.sh` 守护启动时才可用（`vermilion.exe` 退出码 75 触发重启换装）；直接运行 `vermilion.exe` 时更新后不会自动拉起。更新包只替换 `vermilion.exe`，不会改写本地的 `启动.bat`、`sandbox/` 等文件。
 - 发布包不包含 `config.json`、`data/`、`jwt.key`、任何 LLM Key 或运行数据。**1.0.3 及更早的 Windows 包内 `config.json` 曾带固定示例数据库口令，不应继续使用**；升级到 1.0.5 时请更换该数据库口令，并按 `config.example.json` 自行填写连接。
 - **1.0.5 修复**：1.0.4 的沙箱经 Egress 的 HTTP(S) 请求全部 502（`cmd/vermilion` 漏接 `SetSandboxUpstreamProxy`）；升级请同时替换 `sandbox/`、`docker/sandbox/` 与 `vermilion.exe`，并确认沙箱镜像为 `vermilion-sandbox:1.0.5`（`ensure-sandbox.ps1` 现会自动发现镜像不一致并重建容器）。
 
 ### 5.2 LLM 配置与运行稳定性
 
-多模型配置、轮询池、健康检查、熔断与故障转移属于上游基础能力；二开补充了任务级配置链和运行稳定性增强：
+多模型配置、轮询池、健康检查、熔断与故障转移属于基础能力；项目补充了任务级配置链和运行稳定性增强：
 
 - 任务可调整模型配置顺序，并结合角色绑定和全局配置形成实际调用链；链耗尽和额度阻塞具有界面提示与恢复入口。
 - 主 Agent 单轮超时提供兜底和提示，关键后台流程增加 panic 恢复。
@@ -667,31 +537,26 @@ export VERMILION_DB_URL='postgres://vermilion:<密码>@127.0.0.1:5432/vermilion?
 
 ### 5.4 任务归档与恢复
 
-基础归档/恢复属于上游能力。当前源码的归档格式为 **v4（0.1.8）**：
+基础归档/恢复属于既有能力。当前源码的归档格式为 **v4（0.1.8）**：
 
 - 保存 Sandbox 运行记录、镜像与策略、Bundle/catalog、provisioning、停止证据和产物引用，恢复时不复活旧环境。
 - 新二进制兼容读取 v1～v3 旧归档；缺少新增表或字段时走兼容路径。
 - 旧二进制不支持 v4，应拒绝读取而不是静默丢弃隔离和停止证据。
 - 存在隔离或依赖阻断时不能强行归档；界面可通过 `archive_blocked_by_task_id` 定位阻断来源。
 
-### 5.5 已知边界与遗留风险
+### 5.5 已知边界
 
-以下边界在部署前必须确认：
-
-- `sandbox-dind` 需要 `privileged`，隔离边界是“专用 daemon + 不向 Vermilion 暴露 socket”，不是宿主级强隔离；生产机仍需限制 Docker 管理权限并做宿主加固。
-- `sandbox-edge` 与专用 dind 使用固定子网/IP（默认 `172.30.250.0/24`、`172.31.240.0/24`）；与现有网络冲突时必须同步修改 `VERMILION_SANDBOX_EDGE_SUBNET`、两个静态 IP、`VERMILION_SANDBOX_DIND_BIP` 与 `VERMILION_TRAFFIC_PRIVATE_ALLOW`。
-- `deploy.sh` 的供应链锁校验仍以手工模式源模板 `deploy/opensandbox/sandbox.toml` 与 `docker-compose.sandbox.yml` 为对象；全栈渲染文件额外注入的 Traffic URL/Basic/CA 字段不在既有锁摘要内。生产 enforce 仍需人工复核渲染结果与网络策略。
-- 新增的 `sandbox-dind` / `sandbox-registry` / `alpine/socat` 镜像在 Compose 中按 digest 固定，但不在 P5 四镜像供应链锁范围内；后续锁修订应把它们纳入。
-- 嵌套 dind 默认会把外层 Docker 的 `127.0.0.11` 解析器带给 sandbox；`EgressDNSContainmentProbe` 在无外部 nameserver 时视为通过，不证明真实域名解析可用。需要域名出网的场景应验证 egress DNS，并为 dind 增加可达的 DNS 转发/显式 nameserver。
-- 本地 registry 只绑定 `127.0.0.1`，但仓库内容无签名；真正的发布链仍应使用 `scripts/build-sandbox-image.sh` 推送签名镜像并生成供应链锁。
-- `deploy.sh` 只把本地构建的 sandbox 镜像预加载进 dind；execd/egress 固定镜像由 Lifecycle 首次创建沙箱时拉取。离线部署需把这四镜像预先导入专用 daemon。
-- Sandbox 镜像构建固定 `linux/amd64`（`Dockerfile.sandbox` 的 `GOARCH=amd64`）；在 arm64 主机上部署会 fail-closed。
+- 沙箱隔离与蜜罐识别依赖 Docker Desktop（Linux 容器引擎）与 `docker` CLI；Windows 上容器无 IPv6。部署细节见 §3.2。
+- 沙箱基于 Docker 容器，共享内核，不等同于 VM / gVisor 级强隔离；高不可信负载应使用独立虚拟机。
+- 蜜罐识别基于可观察行为、多服务交叉证据与 Agent / 人工复核，存在误报与漏报；不代表隐身或可绕过目标防护。
+- 启用沙箱的任务必须使用隔离 Runner；Runner 未就绪或沙箱错误时按 fail-closed 处理，不会回退到宿主执行。
+- 发布包不含 `config.json`、`data/`、`jwt.key`、LLM Key 或运行数据；升级前备份数据库，并同步替换启动脚本、`sandbox/` 与镜像（见 §5.1.4）。
 
 ## 六、附录
 
 ### 6.1 版本里程碑
 
-vermilion 自 `0.1.2` 起使用独立版本序列，与原版 VERMILION 版本号无关。
+vermilion 自 `0.1.2` 起使用独立版本序列。
 
 | 版本 | 日期 | 主要变化 |
 | --- | --- | --- |
@@ -701,15 +566,15 @@ vermilion 自 `0.1.2` 起使用独立版本序列，与原版 VERMILION 版本�
 | 0.1.5 | 2026-11-07 | 首个意图与 Planner 控制、执行终态收紧；主 Agent 超时、熔断队列和 panic 恢复等稳定性修复 |
 | 0.1.6 | 2026-11-14 | 自定义执行器自领与 CAS、Planner 控制开关即时生效、双路径互斥修复 |
 | 0.1.7 | 2026-11-22 | 全 Agent 轨迹、内外网资产分区、凭据关系、服务明细、规则标签与 Agent 作用域、Planner 数据库正则规则、MCP 匹配修复及独立更新源 |
-| 0.1.8 | 2026-11-28 | 场景独立组件、Guard `judge` 与 ask 模型预审、Worker 反蜜罐、OpenSandbox P3～P5 安全生命周期与生产准入、Traffic 私有入口与正文捕获 |
+| 0.1.8 | 2026-11-28 | 场景独立组件、Guard `judge` 与 ask 模型预审、Worker 反蜜罐、沙箱安全生命周期与生产准入、Traffic 私有入口与正文捕获 |
 | 1.0.1 | 2026-12-23 | 任务发现状态列对齐、新建任务入口修复、流量按任务归属分组与筛选、发现状态样式统一 |
 | 1.0.2 | 2026-12-23 | 默认主题恢复粗野风并迁移旧设置；系统配置页单列；Windows 发布包与本地部署对齐；发布资产命名 `vermilion-<版本>.zip` |
 | 1.0.3 | 2026-12-23 | 发布包清理个人配置/运行数据；对话页任务状态实时显示「运行中」；仪表盘左右卡片上下对齐 |
-| 1.0.4 | 2026-12-29 | ARTEX-Pro 沙箱隔离 + 蜜罐移植；OWASP ZAP MCP 与 Burp 导出；CTF 场景及 Word 报告；工作台设计 A；流量/对话归属修复 |
+| 1.0.4 | 2026-12-29 | 沙箱隔离 + 蜜罐识别与规避；OWASP ZAP MCP 与 Burp 导出；CTF 场景及 Word 报告；工作台设计 A；流量/对话归属修复 |
 | 1.0.5 | 2026-12-29 | 修复沙箱 Egress 全部 502（补回 SetSandboxUpstreamProxy 接线）；ensure-sandbox.ps1 在镜像变化时自动重建容器 |
 
 完整新增、修复、迁移和已知限制见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 许可
 
-[AGPL v3](LICENSE)，遵循上游许可。二次开发组件与上游第三方组件的版权及许可义务不因修改而消失。
+[AGPL v3](LICENSE)。二次开发组件与第三方组件的版权及许可义务不因修改而消失；具体许可见 LICENSE 与源码文件头部声明。
