@@ -4059,6 +4059,7 @@ func (s *Server) getTraffic(w http.ResponseWriter, r *http.Request) {
 	// Optional task filter: restrict to hosts owned by the task's assets
 	// (same host→task ownership rule as the traffic grouping).
 	var taskHosts []string
+	var taskHostPorts []string
 	if tid := strings.TrimSpace(q.Get("task_id")); tid != "" {
 		pg := s.pg(w)
 		if pg == nil {
@@ -4073,15 +4074,26 @@ func (s *Server) getTraffic(w http.ResponseWriter, r *http.Request) {
 		for host, refs := range m {
 			for _, ref := range refs {
 				if strconv.FormatInt(ref.ID, 10) == tid {
-					taskHosts = append(taskHosts, host)
+					if strings.Contains(host, ":") {
+						taskHostPorts = append(taskHostPorts, host)
+					} else {
+						taskHosts = append(taskHosts, host)
+					}
 					break
 				}
 			}
 		}
+		// 端口精确优先：有 host:port 归属就只用它，别把共享 host 的流量全算进来。
+		if len(taskHostPorts) > 0 {
+			taskHosts = nil
+		} else {
+			taskHostPorts = nil
+		}
 	}
 	ex, matched, _ := tr.Page(traffic.PageQuery{
-		Host:    q.Get("host"),
-		Hosts:   taskHosts,
+		Host:      q.Get("host"),
+		Hosts:     taskHosts,
+		HostPorts: taskHostPorts,
 		Method:  q.Get("method"),
 		Query:   q.Get("q"),
 		Body:    q.Get("body"),

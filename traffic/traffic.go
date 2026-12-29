@@ -1352,6 +1352,7 @@ func ftsQuote(s string) string {
 type PageQuery struct {
 	Host    string // host substring
 	Hosts   []string // exact host whitelist (nil = all; non-nil empty = match nothing)
+	HostPorts []string // exact host:port whitelist, matched against the url scheme://host:port/ prefix (nil = off)
 	Method  string // exact method (case-insensitive)
 	Query   string // broad search box: metadata columns OR captured text
 	Body    string // content box: captured request/response text only (full-text)
@@ -1423,6 +1424,27 @@ func (t *Traffic) Page(f PageQuery, page, size int) (rows []ExchangeMeta, total 
 				vs[i] = strings.ToLower(h)
 			}
 			add("LOWER(host) IN ("+marks+")", vs...)
+		}
+	}
+	if f.HostPorts != nil {
+		if len(f.HostPorts) == 0 {
+			add("1=0")
+		} else {
+			var ors []string
+			var vs []any
+			for _, hp := range f.HostPorts {
+				hp = strings.ToLower(strings.TrimSpace(hp))
+				if hp == "" {
+					continue
+				}
+				ors = append(ors, "LOWER(url) LIKE ?")
+				vs = append(vs, "%://"+hp+"/%")
+			}
+			if len(ors) == 0 {
+				add("1=0")
+			} else {
+				add("("+strings.Join(ors, " OR ")+")", vs...)
+			}
 		}
 	}
 	if m := strings.TrimSpace(f.Method); m != "" {
