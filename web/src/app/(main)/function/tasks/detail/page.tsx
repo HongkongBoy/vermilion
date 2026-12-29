@@ -429,7 +429,7 @@ function TaskDetailInner() {
         <div className="min-h-0 min-w-0 flex-1 overflow-auto p-4 lg:p-6">
           <SessionsTab taskId={id} />
         </div>
-        <aside className="bg-card hidden w-[440px] shrink-0 flex-col border-l xl:flex">
+        <aside className="bg-card hidden w-[440px] shrink-0 flex-col border-l lg:flex">
           <div className="no-scrollbar flex items-center gap-0 overflow-x-auto border-b px-2 pt-1.5">
             <TabsList variant="default" className="min-w-max">
               {TABS.filter((t) => {
