@@ -42,10 +42,10 @@ export const THEME_PRESET_OPTIONS = [
     },
   },
   {
-    label: "朱红粗野",
+    label: "设计 A · 浅色工作台",
     value: "vermillion",
     primary: {
-      light: "oklch(0.55 0.20 24)",
+      light: "#2f6fed",
       dark: "oklch(0.60 0.20 24)",
     },
   },

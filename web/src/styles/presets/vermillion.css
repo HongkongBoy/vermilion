@@ -5,47 +5,49 @@ value: vermillion
 
 /* ── Vermilion 浅色主题：暖白纸感 + 朱红点缀 ───────────────────────────── */
 /* ── Vermilion · NEO-BRUTALIST 浅色：奶油黄底 + 墨黑 + 朱红/亮黄 ───────── */
+/* Design A · 浅色工作台（取代原「朱红粗野」浅色预设）：
+   浅灰底 #f6f7f9 / 白卡片 / 细边 #e3e6ea / 主色蓝 #2f6fed / 圆角 0.5rem / 柔和阴影 */
 :root[data-theme-preset="vermillion"] {
-  --radius: 0rem;
-  --background: #fff8e8;
-  --foreground: #17130f;
+  --radius: 0.5rem;
+  --background: #f6f7f9;
+  --foreground: #1b1f24;
   --card: #ffffff;
-  --card-foreground: #17130f;
+  --card-foreground: #1b1f24;
   --popover: #ffffff;
-  --popover-foreground: #17130f;
-  --primary: #e63a21;
+  --popover-foreground: #1b1f24;
+  --primary: #2f6fed;
   --primary-foreground: #ffffff;
-  --secondary: #ffe9b8;
-  --secondary-foreground: #17130f;
-  --muted: #f6ebd4;
-  --muted-foreground: #6b5e4c;
-  --accent: #ffd84d;
-  --accent-foreground: #17130f;
-  --destructive: #d7261e;
-  --border: #17130f;
-  --input: #17130f;
-  --ring: #e63a21;
-  --chart-1: #e63a21;
-  --chart-2: #f2a516;
-  --chart-3: #2f6df6;
-  --chart-4: #3e9156;
-  --chart-5: #7b4fbf;
-  --sidebar: #fff8e8;
-  --sidebar-foreground: #17130f;
-  --sidebar-primary: #e63a21;
+  --secondary: #eef4ff;
+  --secondary-foreground: #1d3262;
+  --muted: #eef0f3;
+  --muted-foreground: #7a8694;
+  --accent: #eef4ff;
+  --accent-foreground: #1b1f24;
+  --destructive: #e5484d;
+  --border: #e3e6ea;
+  --input: #e3e6ea;
+  --ring: #2f6fed;
+  --chart-1: #2f6fed;
+  --chart-2: #1c8f52;
+  --chart-3: #f59e0b;
+  --chart-4: #7c3aed;
+  --chart-5: #0ea5e9;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1b1f24;
+  --sidebar-primary: #2f6fed;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ffd84d;
-  --sidebar-accent-foreground: #17130f;
-  --sidebar-border: #17130f;
-  --sidebar-ring: #e63a21;
-  --shadow-2xs: 1px 1px 0 0 #17130f;
-  --shadow-xs: 1px 1px 0 0 #17130f;
-  --shadow-sm: 2px 2px 0 0 #17130f;
-  --shadow: 3px 3px 0 0 #17130f;
-  --shadow-md: 4px 4px 0 0 #17130f;
-  --shadow-lg: 6px 6px 0 0 #17130f;
-  --shadow-xl: 8px 8px 0 0 #17130f;
-  --shadow-2xl: 12px 12px 0 0 #17130f;
+  --sidebar-accent: #eef4ff;
+  --sidebar-accent-foreground: #1b1f24;
+  --sidebar-border: #e3e6ea;
+  --sidebar-ring: #2f6fed;
+  --shadow-2xs: 0 1px 2px 0 rgba(16, 24, 40, 0.04);
+  --shadow-xs: 0 1px 2px 0 rgba(16, 24, 40, 0.05);
+  --shadow-sm: 0 1px 3px 0 rgba(16, 24, 40, 0.06), 0 1px 2px -1px rgba(16, 24, 40, 0.06);
+  --shadow: 0 1px 3px 0 rgba(16, 24, 40, 0.08), 0 1px 2px -1px rgba(16, 24, 40, 0.06);
+  --shadow-md: 0 4px 6px -1px rgba(16, 24, 40, 0.08), 0 2px 4px -2px rgba(16, 24, 40, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(16, 24, 40, 0.08), 0 4px 6px -4px rgba(16, 24, 40, 0.06);
+  --shadow-xl: 0 20px 25px -5px rgba(16, 24, 40, 0.08), 0 8px 10px -6px rgba(16, 24, 40, 0.06);
+  --shadow-2xl: 0 25px 50px -12px rgba(16, 24, 40, 0.12);
 }
 
 /* ── Vermilion 深色主题（只有用户主动选深色时才用） ─────────────────── */
