@@ -6,7 +6,9 @@
 
 ## [Unreleased]
 
-暂无。
+### 变更
+
+- **Windows 单一启动入口**：将守护重启逻辑合并进 `启动.bat`，删除根目录 `start.bat`；`启动.bat` 现在是唯一入口，同时负责首次准备、可选组件部署和守护重启（退出码 75 立即重启，其它异常退出指数退避）。
 
 ## [1.0.7] - 2026-12-29
 
@@ -22,7 +24,7 @@
 - **MobSF 自动部署 + 自动配置**：`启动.bat` 新增 `mobsf\ensure-mobsf.ps1`：已有 `mobsf` 容器则复用并读取其 `MOBSF_API_KEY`；没有则拉取 `opensecurity/mobile-security-framework-mobsf:latest`，用随机 API Key 创建 `127.0.0.1:8100 -> 8000` 容器。脚本把 API Key/URL 写入本机文件并通过环境变量传给应用，应用启动时同步到 settings；已有非本机 MobSF 地址时不覆盖。
 - **Godzilla MCP 随包自动启动**：Windows 发布包加入 `godzilla\`（Godzilla 4.01 MCP jar、headless、每机 token 初始化 Java 工具、干净模板库、自动启动脚本与 `godzilla-gui.bat`）。`启动.bat` 只检测 Java；存在时生成每台机器独立的随机 token（已有 data.db 的 token 保留）、启动 9527 端口 headless，并在应用启动时自动注册 MCP。发布包不含个人配置、Shell 数据或固定 token。
 - **minihunt 自动启动**：Windows 发布包纳入完整 `minihunt\`；检测到 Python 3.10+ 时自动安装缺失的 requirements 依赖（含 Python 的 frida 包）并后台启动 MCP（8801）。`minihunt\frida\` 仅包含 Frida 注入脚本与微信偏移配置；启动脚本不安装 Python 本身。
-- **Windows 启动入口**：`启动.bat` 在数据库/ZAP/沙箱之后、`start.bat` 之前依次调用 MobSF、Godzilla、minihunt 的准备脚本；缺少 Docker/Java/Python 时提示并继续启动核心服务，不阻断其他功能。
+- **Windows 启动入口**：`启动.bat` 是唯一入口，负责数据库、ZAP、沙箱、MobSF、Godzilla、minihunt 的准备，并在同一脚本内进入守护循环；缺少 Docker/Java/Python 时提示并继续启动核心服务，不阻断其他功能。
 - Windows 发布包纳入更新后的 `minihunt/`、`godzilla/`、`mobsf/` 及部署文档。
 
 ### 变更

@@ -100,7 +100,7 @@ export function UpdateCard() {
       }
     }
     setRestarting(false);
-    toast.error("等待服务重启超时。请检查后端日志，或确认 vermilion 是通过 start.sh / start.bat 启动的。");
+    toast.error("等待服务重启超时。请检查后端日志，或确认 vermilion 是通过 启动.bat（Windows）/ start.sh（Linux）启动的。");
   }, []);
 
   // 订阅更新进度。SSE 不走 Next 的 /api 重写（那层会缓冲，事件推不出来）。
@@ -310,8 +310,8 @@ export function UpdateCard() {
         </div>
 
         <p className="text-xs text-muted-foreground">
-          一键更新依赖守护脚本重启程序。请通过 <span className="font-mono">start.sh</span>（Windows 为
-          <span className="font-mono"> start.bat</span>）启动 vermilion；直接运行 vermilion 本体时，程序退出后不会被自动拉起。
+          一键更新依赖守护脚本重启程序。Windows 请通过 <span className="font-mono">启动.bat</span>，Linux 请通过{" "}
+          <span className="font-mono">start.sh</span> 启动 vermilion；直接运行 vermilion 本体时，程序退出后不会被自动拉起。
         </p>
       </CardContent>
     </Card>

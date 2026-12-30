@@ -3,19 +3,22 @@ setlocal enabledelayedexpansion
 chcp 65001 >nul 2>&1
 cd /d "%~dp0"
 
+rem Single Windows entry point: prepare local services, then supervise vermilion.exe.
+rem Exit codes: 0 = normal stop, 75 = restart immediately (update/rollback), other = backoff restart.
+
 rem Optional local services: defaults are cleared so stale parent-shell values never leak in.
 set "VERMILION_MOBSF_URL="
 set "VERMILION_MOBSF_API_KEY="
 set "VERMILION_MOBSF_ENABLED="
 set "VERMILION_MCP_SECRET_GODZILLA_TOKEN="
 
-if not exist "start.bat" (
-  echo [vermilion] start.bat is missing.
+if not exist "windows-bootstrap.ps1" (
+  echo [vermilion] windows-bootstrap.ps1 is missing.
   pause
   exit /b 1
 )
-if not exist "windows-bootstrap.ps1" (
-  echo [vermilion] windows-bootstrap.ps1 is missing.
+if not exist "vermilion.exe" (
+  echo [vermilion] vermilion.exe is missing.
   pause
   exit /b 1
 )
@@ -64,4 +67,28 @@ if exist "minihunt\ensure-minihunt.ps1" (
   powershell -NoProfile -ExecutionPolicy Bypass -File "minihunt\ensure-minihunt.ps1"
 )
 
-call start.bat !SANDBOX_ARGS! %*
+set "RESTART_CODE=75"
+set "MAX_DELAY=60"
+set /a delay=1
+
+:loop
+vermilion.exe !SANDBOX_ARGS! %*
+set "code=!ERRORLEVEL!"
+
+if "!code!"=="0" (
+  echo [vermilion] stopped normally
+  exit /b 0
+)
+
+if "!code!"=="%RESTART_CODE%" (
+  echo [vermilion] restart requested - applying update ...
+  set /a delay=1
+  goto loop
+)
+
+echo [vermilion] exited abnormally ^(code=!code!^), restarting in !delay!s ...
+set /a pings=!delay!+1
+ping -n !pings! 127.0.0.1 >nul 2>&1
+set /a delay=!delay!*2
+if !delay! gtr %MAX_DELAY% set /a delay=%MAX_DELAY%
+goto loop

@@ -176,7 +176,7 @@ package_binary() {
   # 守护启动脚本是正式入口：页面上的一键更新要靠它在进程退出后重新拉起，
   # 直接跑 vermilion 本体的话更新完就再也起不来了。按目标系统只带对应的那一份。
   if [ "$goos" = "windows" ]; then
-    cp start.bat "$package_root/"
+    [ -f 启动.bat ] || die "Windows 启动包缺少 启动.bat"
     [ -f 启动.bat ] && cp 启动.bat "$package_root/"
     [ -f windows-bootstrap.ps1 ] && cp windows-bootstrap.ps1 "$package_root/"
   else

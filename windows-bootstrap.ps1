@@ -23,7 +23,7 @@ function Test-Tcp([string]$HostName, [int]$Port) {
 }
 
 try {
-    # 0) 端口 8787 已被占用时不要进入 start.bat 的重试循环
+    # 0) 端口 8787 已被占用时不要进入 启动.bat 的重试循环
     $listening = $null
     try { $listening = Get-NetTCPConnection -LocalPort 8787 -State Listen -ErrorAction SilentlyContinue } catch { $listening = $null }
     if ($listening) {

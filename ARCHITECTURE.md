@@ -787,7 +787,7 @@ vermilion/
 ├── LICENSE  # 项目许可证。
 ├── README.md  # 项目介绍、功能说明和快速开始。
 ├── reset-password.sh  # 管理员密码重置工具，操作运行数据中的认证配置。
-├── start.bat  # Windows 启动入口，设置环境并启动 Vermilion。
+├── 启动.bat  # Windows 单一启动入口：环境准备、可选组件部署与守护重启。
 ├── start.sh  # Linux/macOS 启动入口，设置环境并启动 Vermilion。
 └── update.sh  # 已有安装更新入口，重建/替换程序并保留运行数据。
 ```

@@ -24,7 +24,7 @@ import (
 // 这里只负责鉴权边界、并发互斥、进度广播，以及把"该退出了"告诉 main。
 //
 // 重启不由本进程完成：暂存好新版本后进程以 selfupdate.ExitRestart 退出，
-// 由守护脚本（start.sh / start.bat，Docker 下是 ENTRYPOINT）重新拉起。
+// 由守护脚本（start.sh / 启动.bat，Docker 下是 ENTRYPOINT）重新拉起。
 
 // restartCh 在升级就绪或回滚完成后关闭，main 收到后以 ExitRestart 退出。
 var (

@@ -8,7 +8,7 @@
 // Package selfupdate implements VERMILION 的页面一键更新：从 GitHub Release 拉取新版
 // 二进制、校验、暂存，并在下次启动时原子换装。
 //
-// 整体分工（见 start.sh / start.bat）：
+// 整体分工（见 start.sh / 启动.bat）：
 //
 //	启动脚本  = 傻瓜守护循环，只负责"进程退出后按退出码决定是否再拉起"
 //	本包      = 全部易错逻辑（下载 / SHA256 校验 / 冒烟 / 换装 / 失败回滚）
