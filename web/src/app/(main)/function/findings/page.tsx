@@ -17,6 +17,7 @@ import {
   ChevronRightIcon,
   ClockIcon,
   DownloadIcon,
+  HistoryIcon,
   InfoIcon,
   SearchIcon,
   ShieldAlertIcon,
@@ -750,7 +751,7 @@ export default function FindingsPage() {
         setFlat((cur) => ({ ...cur, total: Math.max(0, cur.total - 1) }));
         const rowKey = findingRowKey(f);
         setExpanded((cur) => (cur === rowKey ? null : cur));
-        toast.success("已删除漏洞");
+        toast.success("已移入回收站");
         api
           .findingStats()
           .then(setStats)
@@ -759,7 +760,7 @@ export default function FindingsPage() {
           });
         refreshAfterMutation(f, true);
       } catch (e) {
-        toast.error(`删除失败：${(e as Error).message}`);
+        toast.error(`移入回收站失败：${(e as Error).message}`);
       }
     },
     [refreshAfterMutation, setFindings],
@@ -787,9 +788,9 @@ export default function FindingsPage() {
     setDeletingSelected(false);
     setDeleteConfirmOpen(false);
     if (failed === 0) {
-      toast.success(`已删除 ${ok} 条漏洞`);
+      toast.success(`已将 ${ok} 条漏洞移入回收站`);
     } else {
-      toast.error(`删除完成：成功 ${ok} 条，失败 ${failed} 条`);
+      toast.error(`移入回收站完成：成功 ${ok} 条，失败 ${failed} 条`);
     }
     if (view === "asset") {
       void loadFlat();
@@ -825,7 +826,7 @@ export default function FindingsPage() {
       });
       setDeletingFiltered(false);
       setDeleteFilteredOpen(false);
-      toast.success(`已删除 ${result.deleted ?? 0} 条漏洞`);
+      toast.success(`已将 ${result.deleted ?? 0} 条漏洞移入回收站`);
       setSelectedIds(new Set());
       if (view === "asset") {
         void loadFlat();
@@ -1080,6 +1081,11 @@ export default function FindingsPage() {
             {selectedIds.size > 0 && (
               <span className="text-xs text-muted-foreground tabular-nums">已选 {selectedIds.size} 条</span>
             )}
+            <Button asChild size="sm" variant="ghost">
+              <Link href="/function/findings/trash">
+                <HistoryIcon /> 回收站
+              </Link>
+            </Button>
             <Button size="sm" variant="outline" onClick={openExport}>
               <DownloadIcon /> 导出
             </Button>
@@ -1089,11 +1095,16 @@ export default function FindingsPage() {
               className="text-destructive hover:text-destructive"
               onClick={() => setDeleteFilteredOpen(true)}
             >
-              <TrashIcon /> 删除筛选全部{filteredTotal > 0 ? `（${filteredTotal}）` : ""}
+              <TrashIcon /> 移入回收站{filteredTotal > 0 ? `（${filteredTotal}）` : ""}
             </Button>
             {selectedIds.size > 0 && (
-              <Button size="sm" variant="destructive" onClick={() => setDeleteConfirmOpen(true)}>
-                <TrashIcon /> 删除勾选（{selectedIds.size}）
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-destructive hover:text-destructive"
+                onClick={() => setDeleteConfirmOpen(true)}
+              >
+                <TrashIcon /> 移入回收站（{selectedIds.size}）
               </Button>
             )}
           </div>
@@ -1411,9 +1422,9 @@ export default function FindingsPage() {
       <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>批量删除发现</AlertDialogTitle>
+            <AlertDialogTitle>批量移入回收站</AlertDialogTitle>
             <AlertDialogDescription>
-              将删除已勾选的 {selectedIds.size} 条漏洞，此操作不可撤销。确定继续吗？
+              将把已勾选的 {selectedIds.size} 条漏洞移入回收站，之后可在回收站恢复或彻底删除。确定继续吗？
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1425,7 +1436,7 @@ export default function FindingsPage() {
                 void deleteSelected();
               }}
             >
-              {deletingSelected ? "删除中…" : `删除 ${selectedIds.size} 条`}
+              {deletingSelected ? "移入中…" : `移入回收站 ${selectedIds.size} 条`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1434,9 +1445,9 @@ export default function FindingsPage() {
       <AlertDialog open={deleteFilteredOpen} onOpenChange={setDeleteFilteredOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>删除当前筛选的全部发现</AlertDialogTitle>
+            <AlertDialogTitle>将当前筛选的全部发现移入回收站</AlertDialogTitle>
             <AlertDialogDescription>
-              将删除符合当前筛选条件的 {filteredTotal} 条漏洞（严重度/状态/类型/任务/关键词/资产范围），此操作不可撤销。确定继续吗？
+              将把符合当前筛选条件的 {filteredTotal} 条漏洞（严重度/状态/类型/任务/关键词/资产范围）移入回收站，之后可在回收站恢复或彻底删除。确定继续吗？
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1448,7 +1459,7 @@ export default function FindingsPage() {
                 void deleteFiltered();
               }}
             >
-              {deletingFiltered ? "删除中…" : `删除 ${filteredTotal} 条`}
+              {deletingFiltered ? "移入中…" : `移入回收站 ${filteredTotal} 条`}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

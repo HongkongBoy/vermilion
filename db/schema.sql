@@ -1487,6 +1487,45 @@ CREATE TRIGGER trg_conversation_retest_delete BEFORE DELETE ON conversations
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS evidence_version BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE findings ADD COLUMN IF NOT EXISTS report_evidence_version BIGINT NOT NULL DEFAULT 0;
 
+-- 漏洞证据闭环：结构化复现 POC、CVSS、原始提交值、复核状态与回收站。
+-- 旧行保持可读（空值/未复核），只有开启证据规范开关后的新提交才强制 POC。
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS poc_filename TEXT NOT NULL DEFAULT '';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS poc_script TEXT NOT NULL DEFAULT '';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS poc_command TEXT NOT NULL DEFAULT '';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS poc_success_criteria TEXT NOT NULL DEFAULT '';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS poc_actual_output TEXT NOT NULL DEFAULT '';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS cvss_score DOUBLE PRECISION NOT NULL DEFAULT 0;
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS cvss_vector TEXT NOT NULL DEFAULT '';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS original_severity TEXT NOT NULL DEFAULT '';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS original_cvss_score DOUBLE PRECISION NOT NULL DEFAULT 0;
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS original_cvss_vector TEXT NOT NULL DEFAULT '';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS review_status TEXT NOT NULL DEFAULT 'unreviewed';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS reviewed_by TEXT NOT NULL DEFAULT '';
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+ALTER TABLE findings ADD COLUMN IF NOT EXISTS deleted_by TEXT NOT NULL DEFAULT '';
+-- 只为升级前的旧行补齐原始值；新行走提交事务时会显式写入这些列。
+UPDATE findings SET original_severity=severity WHERE original_severity='';
+UPDATE findings SET original_cvss_score=cvss_score, original_cvss_vector=cvss_vector WHERE original_cvss_vector='';
+CREATE INDEX IF NOT EXISTS idx_findings_deleted ON findings(deleted_at) WHERE deleted_at IS NOT NULL;
+
+-- 证据/评审时间线。模型复核、操作员复核、POC 修改和回收站操作都留痕。
+CREATE TABLE IF NOT EXISTS finding_review_events (
+    id          BIGSERIAL PRIMARY KEY,
+    finding_id  BIGINT NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
+    source      TEXT NOT NULL DEFAULT 'system',
+    action      TEXT NOT NULL,
+    actor       TEXT NOT NULL DEFAULT '',
+    verdict     TEXT NOT NULL DEFAULT '',
+    severity    TEXT NOT NULL DEFAULT '',
+    cvss_score  DOUBLE PRECISION NOT NULL DEFAULT 0,
+    cvss_vector TEXT NOT NULL DEFAULT '',
+    comment     TEXT NOT NULL DEFAULT '',
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_finding_review_events_finding
+    ON finding_review_events(finding_id, id DESC);
+
 -- 一份任务交付报告对应一个任务上下文和一个漏洞；继承漏洞在各任务中独立留档。
 CREATE TABLE IF NOT EXISTS finding_delivery_reports (
     task_id BIGINT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
@@ -1518,6 +1557,57 @@ CREATE INDEX IF NOT EXISTS idx_finding_report_recoveries_due
 DROP TRIGGER IF EXISTS trg_finding_report_recoveries_upd ON finding_report_recoveries;
 CREATE TRIGGER trg_finding_report_recoveries_upd BEFORE UPDATE ON finding_report_recoveries
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- 报告中心：持久化模板、当前报告和不可变版本快照。模板正文支持 {{占位符}}；
+-- 报告创建时会保存模板快照与必填章节，之后改模板不会改写历史报告。
+CREATE TABLE IF NOT EXISTS report_center_templates (
+    id                BIGSERIAL PRIMARY KEY,
+    name              TEXT NOT NULL,
+    kind              TEXT NOT NULL CHECK (kind IN ('markdown','html')),
+    description       TEXT NOT NULL DEFAULT '',
+    builtin_key       TEXT NOT NULL DEFAULT '',
+    body              TEXT NOT NULL,
+    required_sections JSONB NOT NULL DEFAULT '[]',
+    builtin           BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_report_center_templates_name_kind
+    ON report_center_templates(name, kind);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_report_center_templates_builtin_key
+    ON report_center_templates(builtin_key) WHERE builtin_key <> '';
+CREATE TABLE IF NOT EXISTS report_center_reports (
+    id                         BIGSERIAL PRIMARY KEY,
+    task_id                    BIGINT REFERENCES tasks(id) ON DELETE SET NULL,
+    task_name                  TEXT NOT NULL DEFAULT '',
+    title                      TEXT NOT NULL,
+    kind                       TEXT NOT NULL CHECK (kind IN ('markdown','html')),
+    template_id                BIGINT REFERENCES report_center_templates(id) ON DELETE SET NULL,
+    template_name              TEXT NOT NULL DEFAULT '',
+    template_body              TEXT NOT NULL,
+    template_required_sections JSONB NOT NULL DEFAULT '[]',
+    content                    TEXT NOT NULL,
+    version                    INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
+    created_at                 TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at                 TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_report_center_reports_updated
+    ON report_center_reports(updated_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_report_center_reports_task
+    ON report_center_reports(task_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS report_center_versions (
+    id         BIGSERIAL PRIMARY KEY,
+    report_id  BIGINT NOT NULL REFERENCES report_center_reports(id) ON DELETE CASCADE,
+    version    INTEGER NOT NULL CHECK (version > 0),
+    title      TEXT NOT NULL,
+    content    TEXT NOT NULL,
+    editor     TEXT NOT NULL DEFAULT '',
+    note       TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE(report_id, version)
+);
+CREATE INDEX IF NOT EXISTS idx_report_center_versions_report
+    ON report_center_versions(report_id, version DESC);
 
 CREATE TABLE IF NOT EXISTS traffic_evidence_snapshots (
     id TEXT PRIMARY KEY,

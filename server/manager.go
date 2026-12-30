@@ -23,22 +23,22 @@ import (
 	"sync/atomic" // 【二开·P-REVIEW·S6】reviewBusy
 	"time"
 
+	actool "norma/tool"
 	"vermilion/agent"
 	pgdb "vermilion/db"
 	"vermilion/enrich"
 	"vermilion/guard"
 	"vermilion/intercept"
 	"vermilion/traffic"
-	actool "norma/tool"
 )
 
 // Task is one engagement: a description + goal + its own exploration store,
 // sharing the process-wide asset store. ID is the PG task id as a string; ExpID
 // is the exploration the task owns.
 type Task struct {
-	TokenLimit           int64                  `json:"token_limit"`
-	TokenPauseKind       string                 `json:"token_pause_kind,omitempty"`
-	AntiHoneypotEnabled  bool                   `json:"anti_honeypot_enabled"`  // 兼容字段：蜜罐识别与规避策略快照(创建时定)
+	TokenLimit           int64  `json:"token_limit"`
+	TokenPauseKind       string `json:"token_pause_kind,omitempty"`
+	AntiHoneypotEnabled  bool   `json:"anti_honeypot_enabled"` // 兼容字段：蜜罐识别与规避策略快照(创建时定)
 	portScopeMu          sync.Mutex
 	startupPauseFailedAt time.Time
 	runWindowMu          sync.RWMutex
@@ -338,11 +338,13 @@ type Manager struct {
 const (
 	settingTrafficCapture      = "traffic_capture"
 	settingAgentTrafficBinding = "agent_traffic_binding"
-	settingWebSearchOn         = "web_search_enabled"
-	settingWebSearchBackend    = "web_search_backend"
-	settingBraveKey            = "brave_search_api_key"
-	settingTavilyKey           = "tavily_search_api_key"
-	settingWebSearchProxy      = "web_search_proxy"
+	// 漏洞证据规范：开启后新提交必须带结构化 POC + CVSS；旧 finding 仍可读。
+	settingFindingEvidenceV2 = "finding_evidence_v2"
+	settingWebSearchOn       = "web_search_enabled"
+	settingWebSearchBackend  = "web_search_backend"
+	settingBraveKey          = "brave_search_api_key"
+	settingTavilyKey         = "tavily_search_api_key"
+	settingWebSearchProxy    = "web_search_proxy"
 	// settingGlobalProxy is the global egress proxy for all target traffic
 	// (http/https/socks5). Empty = direct. Distinct from web_search_proxy (which
 	// only routes the search backend) and the per-profile LLM proxy.
@@ -998,10 +1000,10 @@ func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Inter
 		CompanyIDs:     append([]int64(nil), pt.CompanyIDs...),
 		TimeoutSeconds: pt.TimeoutSeconds, PlanHeartbeatSeconds: pt.PlanHeartbeatSeconds,
 		CoverageEnabled: pt.CoverageEnabled,
-		WorkspaceKey: pt.WorkspaceKey,
-		TokenLimit: pt.TokenLimit, TokenPauseKind: pt.TokenPauseKind,
+		WorkspaceKey:    pt.WorkspaceKey,
+		TokenLimit:      pt.TokenLimit, TokenPauseKind: pt.TokenPauseKind,
 		AntiHoneypotEnabled: pt.AntiHoneypotEnabled,
-		runWindow: newTaskRunWindowState(pt.RunWindow, pt.RunWindowRevision),
+		runWindow:           newTaskRunWindowState(pt.RunWindow, pt.RunWindowRevision),
 		// 【二开·P-INTENT·D7】镜像：db.Task → server.Task（S10 种子 executor / P3 模板快照 / 任务级 worker 池）
 		PreAgent:              pt.PreAgent,
 		PlannerPromptOverride: pt.PlannerPromptOverride,

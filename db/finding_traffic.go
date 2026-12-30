@@ -373,6 +373,11 @@ type RecordFindingInput struct {
 	AssetIDs                                                []int64
 	EvidenceQuotes                                          []FindingEvidenceQuote
 	TargetEndpoint                                          *FindingTargetEndpoint
+	// POC/CVSS are the structured evidence contract introduced by the
+	// finding-evidence-v2 switch. omitempty keeps legacy candidate submission
+	// IDs unchanged when both are absent.
+	POC  *FindingPOC  `json:"poc,omitempty"`
+	CVSS *FindingCVSS `json:"cvss,omitempty"`
 	// Candidate provenance. Omitting empty fields preserves legacy submission IDs.
 	EvidenceHintID int64        `json:"evidence_hint_id,omitempty"`
 	UnboundRefs    []TrafficRef `json:"unbound_refs,omitempty"`
@@ -448,6 +453,14 @@ func recordValidatedFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingI
 	if in.EvidenceQuotes == nil {
 		in.EvidenceQuotes = []FindingEvidenceQuote{}
 	}
+	poc := NormalizeFindingPOC(in.POC)
+	cvss := FindingCVSS{}
+	if in.CVSS != nil {
+		cvss = FindingCVSS{Score: in.CVSS.Score, Vector: strings.TrimSpace(in.CVSS.Vector)}
+		if normalized, ok := NormalizeFindingCVSSVector(cvss.Vector); ok {
+			cvss.Vector = normalized
+		}
+	}
 	quotesJSON, err := json.Marshal(in.EvidenceQuotes)
 	if err != nil {
 		return nil, err
@@ -463,6 +476,9 @@ func recordValidatedFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingI
 		"counterevidence": in.Counterevidence, "evidence_quotes": in.EvidenceQuotes,
 		"evidence_check_status": in.EvidenceCheckStatus, "evidence_check_note": in.EvidenceCheckNote,
 		"target_endpoint": in.TargetEndpoint,
+	}
+	if in.POC != nil || in.CVSS != nil {
+		payloadMap["poc"], payloadMap["cvss"] = poc, cvss
 	}
 	if identity.Key != "" {
 		submissionID, err := findingSubmissionID(in, identity)
@@ -494,10 +510,18 @@ VALUES($1,'finding',$2,9,'confirmed',$3) RETURNING id`, in.ExplorationID, string
 	}
 	raw, _ := json.Marshal(assets)
 	if err := tx.QueryRow(`INSERT INTO findings(task_id,node_id,vulnclass,name,severity,summary,evidence,worker,asset_ids,
-evidence_check_status,evidence_check_note,evidence_quotes,counterevidence)
-VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13) RETURNING id`,
+evidence_check_status,evidence_check_note,evidence_quotes,counterevidence,
+poc_filename,poc_script,poc_command,poc_success_criteria,poc_actual_output,
+cvss_score,cvss_vector,original_severity,original_cvss_score,original_cvss_vector)
+VALUES(NULLIF($1,0),$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13,
+$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) RETURNING id`,
 		in.TaskID, out.NodeID, in.VulnClass, in.Name, in.Severity, in.Summary, in.Evidence, in.Worker, string(raw),
-		in.EvidenceCheckStatus, in.EvidenceCheckNote, string(quotesJSON), in.Counterevidence).Scan(&out.FindingID); err != nil {
+		in.EvidenceCheckStatus, in.EvidenceCheckNote, string(quotesJSON), in.Counterevidence,
+		poc.Filename, poc.Script, poc.Command, poc.SuccessCriteria, poc.ActualOutput,
+		cvss.Score, cvss.Vector, in.Severity, cvss.Score, cvss.Vector).Scan(&out.FindingID); err != nil {
+		return nil, err
+	}
+	if err := insertFindingReviewEventTx(tx, out.FindingID, "agent", "submitted", in.Worker, "", in.Severity, cvss, "登记新漏洞"); err != nil {
 		return nil, err
 	}
 	// 在**同一事务**里登记一条推送事件：提交即保证「漏洞落库」与「推送任务存在」
@@ -610,10 +634,6 @@ func (d *DB) SetFindingReportVersionByNodeIDWithReview(ctx context.Context, node
 	})
 	return
 }
-
-
-
-
 
 func normalizeFindingKeyToken(value string) string {
 	value = strings.ToLower(strings.TrimSpace(value))
@@ -903,14 +923,56 @@ func mergeFindingTx(tx *sql.Tx, nodeID, findingID int64, payload map[string]any,
 			return nil, err
 		}
 	}
+	poc := NormalizeFindingPOC(in.POC)
+	cvss := FindingCVSS{}
+	if in.CVSS != nil {
+		cvss = FindingCVSS{Score: in.CVSS.Score, Vector: strings.TrimSpace(in.CVSS.Vector)}
+		if normalized, ok := NormalizeFindingCVSSVector(cvss.Vector); ok {
+			cvss.Vector = normalized
+		}
+	}
+	if in.POC != nil {
+		// Duplicate reports may carry the first complete POC. Keep the primary
+		// finding's existing POC authoritative and only fill an empty slot.
+		if _, err := tx.Exec(`UPDATE findings SET
+			poc_filename=CASE WHEN btrim(poc_script)='' THEN $2 ELSE poc_filename END,
+			poc_script=CASE WHEN btrim(poc_script)='' THEN $3 ELSE poc_script END,
+			poc_command=CASE WHEN btrim(poc_script)='' THEN $4 ELSE poc_command END,
+			poc_success_criteria=CASE WHEN btrim(poc_script)='' THEN $5 ELSE poc_success_criteria END,
+			poc_actual_output=CASE WHEN btrim(poc_script)='' THEN $6 ELSE poc_actual_output END
+			WHERE id=$1`, findingID, poc.Filename, poc.Script, poc.Command, poc.SuccessCriteria, poc.ActualOutput); err != nil {
+			return nil, err
+		}
+	}
+	if in.CVSS != nil {
+		if _, err := tx.Exec(`UPDATE findings SET
+			cvss_score=CASE WHEN btrim(cvss_vector)='' THEN $2 ELSE cvss_score END,
+			cvss_vector=CASE WHEN btrim(cvss_vector)='' THEN $3 ELSE cvss_vector END
+			WHERE id=$1`, findingID, cvss.Score, cvss.Vector); err != nil {
+			return nil, err
+		}
+	}
+	if _, ok := payload["poc"]; !ok && (in.POC != nil || in.CVSS != nil) {
+		payload["poc"], payload["cvss"] = poc, cvss
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(`UPDATE exploration_nodes SET payload=$2::jsonb WHERE id=$1`, nodeID, raw); err != nil {
+			return nil, err
+		}
+	}
 	bound, err := insertFindingTrafficTx(tx, findingID, prepared)
 	if err != nil {
 		return nil, err
 	}
-	if bound || strings.TrimSpace(in.Evidence) != "" || strings.TrimSpace(in.Counterevidence) != "" || len(in.EvidenceQuotes) != 0 {
+	if bound || strings.TrimSpace(in.Evidence) != "" || strings.TrimSpace(in.Counterevidence) != "" || len(in.EvidenceQuotes) != 0 || in.POC != nil || in.CVSS != nil {
 		if err := invalidateEvidenceCheckTx(tx, findingID, "合并证据已变化，需重新核验"); err != nil {
 			return nil, err
 		}
+	}
+	if err := insertFindingReviewEventTx(tx, findingID, "agent", "evidence_merged", in.Worker, "", in.Severity, cvss, "合并了新的漏洞证据"); err != nil {
+		return nil, err
 	}
 	out := &RecordedFinding{FindingID: findingID, NodeID: nodeID, Merged: true}
 	out.Traffic, err = FindingTrafficTx(tx, findingID)

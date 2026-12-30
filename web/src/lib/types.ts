@@ -599,6 +599,49 @@ export interface FindingAsset {
   label: string;
 }
 
+export interface FindingPOC {
+  filename: string;
+  script: string;
+  command: string;
+  success_criteria: string;
+  actual_output: string;
+}
+
+export interface FindingCVSS {
+  score: number;
+  vector: string;
+}
+
+export type FindingReviewStatus =
+  | "unreviewed"
+  | "ai_confirmed"
+  | "ai_needs_more_evidence"
+  | "ai_not_reproducible"
+  | "operator_confirmed"
+  | "operator_disputed"
+  | "operator_needs_more_evidence";
+
+export interface FindingReviewEvent {
+  id: string;
+  finding_id: string;
+  source: "system" | "agent" | "model" | "operator" | string;
+  action: string;
+  actor: string;
+  verdict?: string;
+  severity?: Severity | "";
+  cvss_score?: number;
+  cvss_vector?: string;
+  comment: string;
+  created_at: string;
+}
+
+export interface FindingReviews {
+  review_status: FindingReviewStatus;
+  reviewed_at?: string;
+  reviewed_by?: string;
+  events: FindingReviewEvent[];
+}
+
 export interface Finding {
   traffic_count?: number;
   evidence_version?: number;
@@ -621,6 +664,20 @@ export interface Finding {
   source_task_id?: string;
   inherited?: boolean;
   assets?: FindingAsset[];
+  evidence_check_status?: string;
+  evidence_check_note?: string;
+  counterevidence?: string;
+  poc?: FindingPOC;
+  cvss?: FindingCVSS;
+  poc_complete?: boolean;
+  original_severity?: Severity | "";
+  original_cvss_score?: number;
+  original_cvss_vector?: string;
+  review_status?: FindingReviewStatus;
+  reviewed_at?: string;
+  reviewed_by?: string;
+  deleted_at?: string;
+  deleted_by?: string;
   ts: string;
 }
 
@@ -695,6 +752,61 @@ export interface FindingQuery {
   assetScope?: string;
   // 宿主行聚合的精确资产 ID 集合；任一资产关联的发现都会命中。
   assetIDs?: number[];
+}
+
+// ---- 报告中心 ----
+export type ReportKind = "markdown" | "html";
+
+export interface ReportTemplate {
+  id: string;
+  name: string;
+  kind: ReportKind;
+  description: string;
+  body: string;
+  required_sections: string[];
+  builtin: boolean;
+  builtin_key?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReportSummary {
+  id: string;
+  task_id?: string;
+  task_name: string;
+  title: string;
+  kind: ReportKind;
+  template_id?: string;
+  template_name: string;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReportVersion {
+  id: string;
+  report_id: string;
+  version: number;
+  title: string;
+  content: string;
+  editor: string;
+  note: string;
+  created_at: string;
+}
+
+export interface ReportDetail extends ReportSummary {
+  template_body: string;
+  template_required_sections: string[];
+  content: string;
+  versions: ReportVersion[];
+}
+
+export interface ReportTemplateInput {
+  name: string;
+  kind: ReportKind;
+  description: string;
+  body: string;
+  required_sections: string[];
 }
 
 // ---- Findings by asset (资产视图) ----
@@ -1051,6 +1163,7 @@ export interface HoneypotAvoidanceMetrics {
 export interface Settings {
   traffic_capture: boolean;
   agent_traffic_binding: boolean; // Agent 自动绑定流量证据，默认关闭；不影响人工绑定
+  finding_evidence_v2: boolean; // 新 finding 必须提交结构化 POC 与 CVSS（旧 finding 保持可读）
   llm_record: boolean; // LLM 录制开关（默认关）；关闭时不记录任何 LLM 调用
   // Web search. brave_key_set / tavily_key_set reflect whether a key is stored
   // (the values are never returned). On PUT, send the corresponding field to set/clear.

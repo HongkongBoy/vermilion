@@ -12,8 +12,8 @@ import (
 	"fmt"
 	"strings"
 
-	"vermilion/db"
 	actool "norma/tool"
+	"vermilion/db"
 )
 
 // DuplicateFindingNoticePrefix marks a planner trigger detail that reports a
@@ -56,9 +56,21 @@ func findingWorkflowTools(agentKey string, tools []actool.CoreTool) ([]actool.Co
 		if tool.Name() == "report_finding" {
 			reportGuidance += candidateSubmissionGuidance
 			description := strings.Replace(tool.Description(), "返回的 finding_id 是独立漏洞记录 ID，finding_node_id 是探索节点 ID（第一行保留该节点编号）。", "返回待审核的 candidate_id。", 1)
-			if description != tool.Description() {
-				tools[i] = DecorateTool(tool, description, tool.InputSchema())
+			schema := tool.InputSchema()
+			changed := description != tool.Description()
+			if findingEvidenceV2Enabled() {
+				reportGuidance += FindingEvidenceGuidance
+				description += FindingEvidenceGuidance
+				schema = WithFindingEvidenceRequired(schema)
+				changed = true
 			}
+			if changed {
+				tools[i] = DecorateTool(tool, description, schema)
+			}
+		}
+		if tool.Name() == "review_finding_candidate" && findingEvidenceV2Enabled() {
+			note := "\n\n证据规范已开启：审核候选前必须核对它的结构化 poc（script/command/success_criteria/actual_output）与 cvss；POC 或实际输出不足时应驳回为 insufficient_evidence 或 needs_rework，不要因为摘要看起来可信就直接接受。"
+			tools[i] = DecorateTool(tool, tool.Description()+note, tool.InputSchema())
 		}
 		if tool.Name() == "update_finding_report" {
 			reportGuidance += DeliveryReportRuntimeGuidance + DeliveryReportChainGuidance + DeliveryReportEvidenceGuidance + DeliveryReportStyleGuidance + DeliveryReportToneGuidance + deliveryReportFieldContinuationGuidance

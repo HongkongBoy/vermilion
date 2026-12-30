@@ -37,10 +37,14 @@ import type {
   ExplorationNodeQuery,
   Finding,
   FindingAssetTree,
+  FindingCVSS,
   FindingDeepenResponse,
   FindingGroupsPage,
+  FindingPOC,
   FindingQuery,
   FindingRetest,
+  FindingReviewEvent,
+  FindingReviews,
   FindingStats,
   FindingStatus,
   FindingsPage,
@@ -48,6 +52,10 @@ import type {
   FindingTrafficDetail,
   IntentAsset,
   PlannerTemplate,
+  ReportDetail,
+  ReportSummary,
+  ReportTemplate,
+  ReportTemplateInput,
   ReviewMessage,
   ReviewProposedIntent,
   SessionTokenUsage,
@@ -674,11 +682,40 @@ export const tasksApi = {
     id: string,
     fields: { name?: string; vulnclass?: string; severity?: Severity; status?: FindingStatus },
   ) => patch<Finding>(`/exploration/findings/${id}`, fields),
-  // 删除漏洞:移除 findings 记录 + 来源探索节点(从发现列表/任务发现 Tab/探索图一并消失)。
+  // 删除漏洞:默认移入回收站,可在回收站恢复;purge 由 deleteFindingPermanently 使用。
   deleteFinding: (id: string) => del<{ deleted: boolean; id: number }>(`/exploration/findings/${id}`),
+  deleteFindingPermanently: (id: string) =>
+    del<{ deleted: boolean; id: number }>(`/exploration/findings/${id}?purge=1`),
   // 删除当前筛选下的全部发现(按发现页筛选条件批量删除)。
   deleteFindingsByFilter: (q: Omit<FindingQuery, "page" | "pageSize">) =>
     del<{ deleted: number }>(`/exploration/findings?${findingFilterParams(q).toString()}`),
+  findingsTrash: (page = 1, pageSize = 20) =>
+    get<FindingsPage>(`/exploration/findings/trash?page=${page}&pageSize=${pageSize}`),
+  findingReviews: (id: string) =>
+    get<FindingReviews>(`/exploration/findings/${encodeURIComponent(id)}/reviews`),
+  updateFindingEvidence: (
+    id: string,
+    fields: { poc?: FindingPOC; cvss?: FindingCVSS; comment?: string },
+  ) =>
+    patch<{ finding: Finding; events: FindingReviewEvent[] }>(
+      `/exploration/findings/${encodeURIComponent(id)}/evidence`,
+      fields,
+    ),
+  aiReviewFinding: (id: string) =>
+    post<{ review: FindingReviewEvent; model: string; provider_source: string }>(
+      `/exploration/findings/${encodeURIComponent(id)}/ai-review`,
+    ),
+  reviewFinding: (
+    id: string,
+    verdict: "confirmed" | "disputed" | "needs_more_evidence",
+    comment: string,
+  ) =>
+    post<{ review: FindingReviewEvent; review_status: string }>(
+      `/exploration/findings/${encodeURIComponent(id)}/review`,
+      { verdict, comment },
+    ),
+  restoreFinding: (id: string) =>
+    post<{ restored: boolean; id: number }>(`/exploration/findings/${encodeURIComponent(id)}/restore`),
   findingRetests: (id: string) =>
     get<{ retests: FindingRetest[] }>(`/exploration/findings/${encodeURIComponent(id)}/retests`).then((r) =>
       arr(r.retests),
@@ -691,6 +728,53 @@ export const tasksApi = {
     }),
   deepenFinding: (id: string, description: string) =>
     post<FindingDeepenResponse>(`/exploration/findings/${id}/deepen`, { description }),
+  // ---- report center ----
+  reportCenterTemplates: () => get<{ items: ReportTemplate[] }>("/report-center/templates"),
+  createReportCenterTemplate: (body: ReportTemplateInput) =>
+    post<ReportTemplate>("/report-center/templates", body),
+  updateReportCenterTemplate: (id: string, body: ReportTemplateInput) =>
+    put<ReportTemplate>(`/report-center/templates/${encodeURIComponent(id)}`, body),
+  deleteReportCenterTemplate: (id: string) =>
+    del<{ deleted: boolean }>(`/report-center/templates/${encodeURIComponent(id)}`),
+  reportCenterReports: (page = 1, pageSize = 20) =>
+    get<{ items: ReportSummary[]; total: number; page: number; page_size: number }>(
+      `/report-center/reports?page=${page}&pageSize=${pageSize}`,
+    ),
+  createReportCenterReport: (body: { task_id: string; template_id: string; title?: string }) =>
+    post<ReportDetail>("/report-center/reports", body),
+  reportCenterReport: (id: string) =>
+    get<ReportDetail>(`/report-center/reports/${encodeURIComponent(id)}`),
+  updateReportCenterReport: (
+    id: string,
+    body: { title?: string; content: string; note?: string },
+  ) => put<ReportDetail>(`/report-center/reports/${encodeURIComponent(id)}`, body),
+  deleteReportCenterReport: (id: string) =>
+    del<{ deleted: boolean }>(`/report-center/reports/${encodeURIComponent(id)}`),
+  restoreReportCenterVersion: (id: string, version: number, note = "") =>
+    post<ReportDetail>(`/report-center/reports/${encodeURIComponent(id)}/restore`, { version, note }),
+  downloadReportCenterReport: async (id: string, format: "source" | "zip", fallbackName?: string) => {
+    const token = getToken();
+    const query = format === "zip" ? "?format=zip" : "";
+    const response = await fetch(`/api/report-center/reports/${encodeURIComponent(id)}/download${query}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: `download: ${response.status}` }));
+      throw new Error(error.error ?? `download: ${response.status}`);
+    }
+    const blob = await response.blob();
+    const disposition = response.headers.get("Content-Disposition") ?? "";
+    const matched = disposition.match(/filename="?([^"]+)"?/);
+    const filename = matched?.[1] ?? fallbackName ?? `report-${id}.${format === "zip" ? "zip" : "md"}`;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
   intents: (task?: string) => get<TaskNode[]>(`/exploration/intents${tq(task)}`).then(arr),
   tokenStats: (task?: string) =>
     get<{ workers: TokenUsage[]; sessions: SessionTokenUsage[]; total: TokenTotal }>(

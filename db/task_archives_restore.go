@@ -311,6 +311,12 @@ WHERE archive.id=$1 FOR UPDATE OF archive,task`, archiveID).Scan(&taskID, &expID
 			return nil, err
 		}
 	}
+	// Evidence-v2 columns were added without bumping the archive format. Fill
+	// their defaults for older archives so a format-6 snapshot created before
+	// this release still restores; current snapshots already carry every field.
+	if err := fillFindingEvidenceArchiveDefaults(remappedTables); err != nil {
+		return nil, err
+	}
 	// Insert graph rows in foreign-key order. The archived stub has no graph rows,
 	// so an ID conflict signals external corruption and must stop the restore.
 	for _, table := range []string{"exploration_nodes", "exploration_edges", "exploration_anchors", "task_constraints", "activity"} {
@@ -341,15 +347,13 @@ WHERE archive.id=$1 FOR UPDATE OF archive,task`, archiveID).Scan(&taskID, &expID
 	} else {
 		warnings = append(warnings, warning...)
 	}
-	for _, table := range []string{"task_asset_links", "task_cyberspace_evidence", "task_cyberspace_candidates", "task_cyberspace_reviews", "findings"} {
+	for _, table := range []string{"task_asset_links", "task_cyberspace_evidence", "task_cyberspace_candidates", "task_cyberspace_reviews", "task_redteam_authorization_scopes", "findings"} {
 		if err := insertArchiveRows(tx, table, remappedTables[table]); err != nil {
 			return nil, fmt.Errorf("restore %s: %w", table, err)
 		}
 	}
-	for _, table := range []string{"task_cyberspace_evidence", "task_cyberspace_candidates", "task_cyberspace_reviews", "task_redteam_authorization_scopes"} {
-		if err := insertArchiveRows(tx, table, remappedTables[table]); err != nil {
-			return nil, fmt.Errorf("restore %s: %w", table, err)
-		}
+	if err := insertArchiveRows(tx, "finding_review_events", remappedTables["finding_review_events"]); err != nil {
+		return nil, fmt.Errorf("restore finding_review_events: %w", err)
 	}
 	if err := restoreFindingTrafficTx(tx, snapshot); err != nil {
 		return nil, fmt.Errorf("restore finding traffic: %w", err)
@@ -525,8 +529,10 @@ func insertArchiveRows(tx *sql.Tx, table string, raw json.RawMessage) error {
 		"task_constraints": true, "activity": true, "task_asset_links": true, "findings": true,
 		"task_cyberspace_evidence": true, "task_cyberspace_candidates": true, "task_cyberspace_reviews": true,
 		"task_redteam_authorization_scopes": true,
-		"llm_records": true, "llm_usage": true, "skill_usage": true, "tool_usage": true,
-		"side_question_sessions": true, "side_question_requests": true,
+		"finding_review_events":             true,
+		"llm_records":                       true, "llm_usage": true, "skill_usage": true, "tool_usage": true,
+		"task_llm_usage_reservations": true,
+		"side_question_sessions":      true, "side_question_requests": true,
 	}
 	if !allowed[table] {
 		return fmt.Errorf("archive restore table %q is not allowed", table)

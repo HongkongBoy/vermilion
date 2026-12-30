@@ -29,19 +29,19 @@ import (
 	"sync/atomic"
 	"time"
 
+	"norma/harness"
+	"norma/llm"
+	actool "norma/tool"
+	"norma/transcript"
 	"vermilion/agent"
 	"vermilion/db"
 	"vermilion/intercept"
 	"vermilion/llmpool"
 	"vermilion/llmrec"
 	"vermilion/report"
+	"vermilion/runner"
 	"vermilion/traffic"
 	"vermilion/xlog" // 【二开·P-LOG】DEBUG 开关（04 册 H1）
-	"norma/llm"
-	actool "norma/tool"
-	"norma/transcript"
-	"vermilion/runner"
-	"norma/harness"
 )
 
 // BuildVersion is the backend application version, injected from cmd/vermilion at
@@ -52,6 +52,7 @@ const (
 	antiHoneypotRunnerAttemptTimeout     = 3 * time.Second
 	antiHoneypotRunnerCheckRetryInterval = 500 * time.Millisecond
 )
+
 // startup (which in turn gets it from -ldflags "-X main.version=<tag>").
 // Defaults to the current release for local builds. Exposed to the frontend via GET /api/health.
 var BuildVersion = "1.0.7"
@@ -59,12 +60,12 @@ var BuildVersion = "1.0.7"
 // Server exposes the VERMILION backend over a JSON HTTP API for the shadcn/ui
 // frontend.
 type Server struct {
-	lifecycleMu  sync.Mutex
-	closing      bool
-	closeOnce    sync.Once
-	jwtKeyMu     sync.RWMutex
-	jwtKeyPath   string
-	authChangeMu sync.RWMutex
+	lifecycleMu          sync.Mutex
+	closing              bool
+	closeOnce            sync.Once
+	jwtKeyMu             sync.RWMutex
+	jwtKeyPath           string
+	authChangeMu         sync.RWMutex
 	conversationDeleting map[string]bool
 	conversationFileOps  map[string]int
 
@@ -206,15 +207,15 @@ type findingInvocationRef struct {
 type triggeredRun struct {
 	agentKey    string
 	title       string
-	message     string // 事件正文(触发语 + 工具/入参/返回等);不含任务描述/目标头
-	taskID      int64  // source task for finding/goal triggers; 0 for interval/none
+	message     string  // 事件正文(触发语 + 工具/入参/返回等);不含任务描述/目标头
+	taskID      int64   // source task for finding/goal triggers; 0 for interval/none
 	taskIDs     []int64 // all related task ids (multi-task merged runs)
-	taskDesc    string // 任务描述(任务级,同任务相同);合并时只渲染一次
-	taskGoal    string // 任务目标(任务级,同任务相同);合并时只渲染一次
-	mergeable   bool   // true for finding/goal event triggers (merge by taskID)
+	taskDesc    string  // 任务描述(任务级,同任务相同);合并时只渲染一次
+	taskGoal    string  // 任务目标(任务级,同任务相同);合并时只渲染一次
+	mergeable   bool    // true for finding/goal event triggers (merge by taskID)
 	invocations []findingInvocationRef
 	dispatchIDs []int64
-	afterRun func()
+	afterRun    func()
 }
 
 func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDir string) *Server {
@@ -233,7 +234,7 @@ func NewWithOptions(ctx context.Context, m *Manager, skillDir string, dataDir st
 		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{},
 		profChatAgents: map[int64]*agent.ChatAgent{},
 		provByProfile:  map[int64]*provEntry{},
-		taskAgents: map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1)}
+		taskAgents:     map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1)}
 	s.workerCommandRunner = options.WorkerCommandRunner
 	s.sandboxEgressPolicyToken = strings.TrimSpace(options.SandboxEgressPolicyToken)
 	s.jwtKeyPath = filepath.Join(keyDir, jwtKeyFilename)
@@ -386,7 +387,7 @@ func NewWithOptions(ctx context.Context, m *Manager, skillDir string, dataDir st
 		// 【二开·P-REVIEW·D9】起 —— 审核写工具 intercept ask 化（启用集+三条内置规则，幂等）
 		s.seedReviewIntercept()
 		// 【二开·P-REVIEW·D9】止
-		s.seedPlannerInterceptRules() // planner 拦截规则：DB 种子正则规则（幂等，可停用/删除）
+		s.seedPlannerInterceptRules()   // planner 拦截规则：DB 种子正则规则（幂等，可停用/删除）
 		s.seedOrchestrationTools()      // P2 跨任务编排工具 seed 进 tools 表(可按 agent 绑定)
 		s.backfillTaskDispatchTargets() // 旧内网任务按 description 中 finding #N / finding_id=N 回填资产去重目标
 		s.migrateLegacyAssetAuth()      // 存量 assets.auth 一次性迁移为 discovered 凭据关系(幂等)
@@ -436,8 +437,6 @@ func NewWithOptions(ctx context.Context, m *Manager, skillDir string, dataDir st
 	s.wireInterceptReviewer() // LLM 兜底审批:未命中拦截规则的命令交给模型判定
 	return s
 }
-
-
 
 // Restored deadline and worker loops must inherit the same context as new tasks,
 // including the side-question checkpoint publisher installed during startup.
@@ -1126,8 +1125,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/findings/asset-tree", s.findingAssetTree)
 	mux.HandleFunc("GET /api/exploration/findings/stats", s.findingStats)
 	mux.HandleFunc("GET /api/exploration/findings/export", s.findingsExport)
+	mux.HandleFunc("GET /api/exploration/findings/trash", s.listTrashFindings)
 	s.registerFindingTraffic(mux)
 	mux.HandleFunc("GET /api/exploration/findings/{id}", s.getFinding)
+	mux.HandleFunc("GET /api/exploration/findings/{id}/reviews", s.listFindingReviews)
+	mux.HandleFunc("PATCH /api/exploration/findings/{id}/evidence", s.updateFindingEvidence)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/ai-review", s.aiReviewFinding)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/review", s.reviewFinding)
+	mux.HandleFunc("POST /api/exploration/findings/{id}/restore", s.restoreFinding)
 	mux.HandleFunc("GET /api/exploration/findings/{id}/lineage", s.findingLineage)
 	mux.HandleFunc("POST /api/exploration/findings/{id}/deepen", s.deepenFinding)
 	mux.HandleFunc("GET /api/exploration/findings/{id}/retests", s.listFindingRetests)
@@ -1183,6 +1188,17 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/settings/web-search/test", s.testWebSearch)
 	mux.HandleFunc("GET /api/report", s.getReport)
 	mux.HandleFunc("GET /api/report/docx", s.getReportDocx)
+	mux.HandleFunc("GET /api/report-center/templates", s.listReportCenterTemplates)
+	mux.HandleFunc("POST /api/report-center/templates", s.createReportCenterTemplate)
+	mux.HandleFunc("PUT /api/report-center/templates/{id}", s.updateReportCenterTemplate)
+	mux.HandleFunc("DELETE /api/report-center/templates/{id}", s.deleteReportCenterTemplate)
+	mux.HandleFunc("GET /api/report-center/reports", s.listReportCenterReports)
+	mux.HandleFunc("POST /api/report-center/reports", s.createReportCenterReport)
+	mux.HandleFunc("GET /api/report-center/reports/{id}", s.getReportCenterReport)
+	mux.HandleFunc("PUT /api/report-center/reports/{id}", s.updateReportCenterReport)
+	mux.HandleFunc("DELETE /api/report-center/reports/{id}", s.deleteReportCenterReport)
+	mux.HandleFunc("POST /api/report-center/reports/{id}/restore", s.restoreReportCenterVersion)
+	mux.HandleFunc("GET /api/report-center/reports/{id}/download", s.downloadReportCenterReport)
 	mux.HandleFunc("GET /api/chat/mentions", s.searchChatMentions)
 	mux.HandleFunc("POST /api/chat", s.chat)
 	mux.HandleFunc("POST /api/chat/upload", s.chatUpload) // 方式1 文件上传:落到会话/任务工作目录 uploads/
@@ -1949,11 +1965,11 @@ type createTaskReq struct {
 	AssetMode         string `json:"asset_mode,omitempty"`          // 资产图模式标签（m04039/D12；空=分类带出→pentest）
 	// 【二开·P-INTENT·S7】止
 	// 网络空间搜索引擎（红队专项）
-	CyberspaceProviderIDs            []string `json:"cyberspace_provider_ids,omitempty"`
-	CyberspaceSearchEnabled          bool     `json:"cyberspace_search_enabled,omitempty"`
-	CyberspaceAuthorizationConfirmed bool     `json:"cyberspace_authorization_confirmed,omitempty"`
-	CyberspaceAuthorizationScopes    []string `json:"cyberspace_authorization_scopes,omitempty"`
-	RunWindow *db.TaskRunWindow `json:"run_window,omitempty"`
+	CyberspaceProviderIDs            []string          `json:"cyberspace_provider_ids,omitempty"`
+	CyberspaceSearchEnabled          bool              `json:"cyberspace_search_enabled,omitempty"`
+	CyberspaceAuthorizationConfirmed bool              `json:"cyberspace_authorization_confirmed,omitempty"`
+	CyberspaceAuthorizationScopes    []string          `json:"cyberspace_authorization_scopes,omitempty"`
+	RunWindow                        *db.TaskRunWindow `json:"run_window,omitempty"`
 }
 
 func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
@@ -3282,12 +3298,20 @@ func (s *Server) patchFinding(w http.ResponseWriter, r *http.Request) {
 
 // deleteFindingsByFilter removes all findings matching the current filter.
 func (s *Server) deleteFindingsByFilter(w http.ResponseWriter, r *http.Request) {
-	n, err := s.m.pg.DeleteFindingsByFilter(findingFilterFromQuery(r.URL.Query()))
+	q := r.URL.Query()
+	purge := strings.EqualFold(strings.TrimSpace(q.Get("purge")), "true") || strings.TrimSpace(q.Get("purge")) == "1"
+	var n int64
+	var err error
+	if purge {
+		n, err = s.m.pg.DeleteFindingsByFilter(findingFilterFromQuery(q))
+	} else {
+		n, err = s.m.pg.TrashFindingsByFilter(findingFilterFromQuery(q), findingEvidenceActor(r))
+	}
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]any{"deleted": n})
+	writeJSON(w, 200, map[string]any{"deleted": n, "trashed": !purge, "purge": purge})
 }
 
 // deleteFinding removes a finding (findings row + originating exploration node).
@@ -3298,7 +3322,15 @@ func (s *Server) deleteFinding(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "bad finding id")
 		return
 	}
-	n, err := s.m.pg.DeleteFinding(id)
+	q := r.URL.Query()
+	purge := strings.EqualFold(strings.TrimSpace(q.Get("purge")), "true") || strings.TrimSpace(q.Get("purge")) == "1"
+	var n int64
+	var err error
+	if purge {
+		n, err = s.m.pg.DeleteFinding(id)
+	} else {
+		n, err = s.m.pg.TrashFinding(r.Context(), id, findingEvidenceActor(r))
+	}
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
@@ -3307,7 +3339,7 @@ func (s *Server) deleteFinding(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "finding not found")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"deleted": true, "id": id})
+	writeJSON(w, 200, map[string]any{"deleted": true, "trashed": !purge, "id": id})
 }
 
 func (s *Server) intents(w http.ResponseWriter, r *http.Request) {
@@ -4094,15 +4126,15 @@ func (s *Server) getTraffic(w http.ResponseWriter, r *http.Request) {
 		Host:      q.Get("host"),
 		Hosts:     taskHosts,
 		HostPorts: taskHostPorts,
-		Method:  q.Get("method"),
-		Query:   q.Get("q"),
-		Body:    q.Get("body"),
-		Path:    q.Get("path"),
-		Status:  q.Get("status"),
-		RespMin: int64(atoiDefault(q.Get("resp_min"), -1)),
-		RespMax: int64(atoiDefault(q.Get("resp_max"), -1)),
-		Sort:    q.Get("sort"),
-		Order:   q.Get("order"),
+		Method:    q.Get("method"),
+		Query:     q.Get("q"),
+		Body:      q.Get("body"),
+		Path:      q.Get("path"),
+		Status:    q.Get("status"),
+		RespMin:   int64(atoiDefault(q.Get("resp_min"), -1)),
+		RespMax:   int64(atoiDefault(q.Get("resp_max"), -1)),
+		Sort:      q.Get("sort"),
+		Order:     q.Get("order"),
 	}, page, size)
 	count, _ := tr.Count() // global total, for the stat card
 	writeJSON(w, 200, map[string]any{
@@ -4370,9 +4402,10 @@ func (s *Server) settingsPayload() map[string]any {
 	}
 	return map[string]any{
 		"traffic_capture":          s.m.TrafficEnabled(),
-		"low_yield_minutes":         lowYield.Minutes,
-		"low_yield_auto_pause":      lowYield.AutoPause,
+		"low_yield_minutes":        lowYield.Minutes,
+		"low_yield_auto_pause":     lowYield.AutoPause,
 		"agent_traffic_binding":    s.m.pg.GetBool(settingAgentTrafficBinding, false),
+		"finding_evidence_v2":      s.m.pg.GetBool(settingFindingEvidenceV2, true),
 		"llm_record":               s.m.LLMRecordEnabled(),
 		"web_search_enabled":       on,
 		"web_search_backend":       backend,
@@ -4468,9 +4501,10 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	var sandboxProfileApply *agent.SandboxProfileApplyResult
 	var req struct {
 		TrafficCapture      *bool `json:"traffic_capture"`
-		LowYieldMinutes    *int  `json:"low_yield_minutes"`
-		LowYieldPause      *bool `json:"low_yield_auto_pause"`
+		LowYieldMinutes     *int  `json:"low_yield_minutes"`
+		LowYieldPause       *bool `json:"low_yield_auto_pause"`
 		AgentTrafficBinding *bool `json:"agent_traffic_binding"`
+		FindingEvidenceV2   *bool `json:"finding_evidence_v2"`
 		LLMRecord           *bool `json:"llm_record"` // LLM 录制开关（默认关）；即时生效，无需重建 agent
 		// Web search. WebSearchEnabled/Backend toggle the tool + backend; BraveKey/TavilyKey
 		// are optional — omit (null) to leave a stored key untouched, send "" to clear.
@@ -4495,8 +4529,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		// 省略时保留存储值，只有显式修改才切换压缩方式。
 		NoaCompaction *bool `json:"noa_compaction"`
 		// 新字段表达产品语义；旧字段保留给升级前客户端。
-		HoneypotAvoidanceEnabled *bool `json:"honeypot_avoidance_enabled"`
-		AntiHoneypotEnabled      *bool `json:"anti_honeypot_enabled"`
+		HoneypotAvoidanceEnabled *bool                  `json:"honeypot_avoidance_enabled"`
+		AntiHoneypotEnabled      *bool                  `json:"anti_honeypot_enabled"`
 		SandboxProfile           *runner.SandboxProfile `json:"sandbox_profile"`
 		// 漏洞 IM 推送的全局项。三者都由投递引擎每轮读一次，改完即时生效，
 		// 不需要重建 agent 或重启。
@@ -4708,6 +4742,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.AgentTrafficBinding != nil {
 		if err := s.m.pg.SetBool(settingAgentTrafficBinding, *req.AgentTrafficBinding); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+	}
+	if req.FindingEvidenceV2 != nil {
+		if err := s.m.pg.SetBool(settingFindingEvidenceV2, *req.FindingEvidenceV2); err != nil {
 			writeErr(w, 500, err.Error())
 			return
 		}
@@ -5237,6 +5277,9 @@ func (s *Server) reportableTaskFindings(taskID string, findings []*db.Node) ([]*
 			filtered = append(filtered, finding)
 			continue
 		}
+		if metadata[finding.ID].DeletedAt != nil {
+			continue
+		}
 		if _, allowed := reportable[finding.ID]; allowed {
 			filtered = append(filtered, finding)
 		}
@@ -5294,7 +5337,6 @@ func atoiDefault(s string, d int) int {
 	}
 	return d
 }
-
 
 var errAntiHoneypotRunnerUnavailable = errors.New("沙箱隔离与蜜罐捕获对抗 Runner 未就绪")
 

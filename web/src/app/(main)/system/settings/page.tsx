@@ -26,6 +26,7 @@ import { SandboxHoneypotCards } from "./_components/sandbox-honeypot-card";
 export default function SystemSettingsPage() {
   const [trafficCapture, setTrafficCapture] = React.useState(false);
   const [agentTrafficBinding, setAgentTrafficBinding] = React.useState(false);
+  const [findingEvidenceV2, setFindingEvidenceV2] = React.useState(true);
   const [webSearch, setWebSearch] = React.useState(false);
   const [backend, setBackend] = React.useState("ddgs");
   const [braveKeySet, setBraveKeySet] = React.useState(false);
@@ -63,6 +64,7 @@ export default function SystemSettingsPage() {
   const apply = React.useCallback((s: Settings) => {
     setTrafficCapture(!!s.traffic_capture);
     setAgentTrafficBinding(!!s.agent_traffic_binding);
+    setFindingEvidenceV2(s.finding_evidence_v2 !== false);
     setWebSearch(!!s.web_search_enabled);
     setBackend(s.web_search_backend || "ddgs");
     setBraveKeySet(!!s.brave_key_set);
@@ -187,6 +189,22 @@ export default function SystemSettingsPage() {
       })
       .catch((e) => {
         setAgentTrafficBinding(!v);
+        toast.error(`保存失败：${(e as Error).message}`);
+      })
+      .finally(() => setSaving(false));
+  };
+
+  const toggleFindingEvidenceV2 = (v: boolean) => {
+    setFindingEvidenceV2(v);
+    setSaving(true);
+    api
+      .setSettings({ finding_evidence_v2: v })
+      .then((s) => {
+        apply(s);
+        toast.success(v ? "已开启漏洞证据规范：新提交必须带 POC 与 CVSS" : "已关闭漏洞证据规范：新提交可不带 POC/CVSS");
+      })
+      .catch((e) => {
+        setFindingEvidenceV2(!v);
         toast.error(`保存失败：${(e as Error).message}`);
       })
       .finally(() => setSaving(false));
@@ -341,6 +359,34 @@ export default function SystemSettingsPage() {
               checked={trafficCapture}
               disabled={!loaded || saving}
               onCheckedChange={toggleTraffic}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="mb-4 break-inside-avoid md:mb-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ShieldAlertIcon className="size-4" />
+              漏洞证据规范（POC + CVSS）
+            </CardTitle>
+            <CardDescription id="finding-evidence-v2-description">
+              默认开启。开启后，新的漏洞提交必须包含可复现 POC（脚本、命令、成功判定、实际输出）和 CVSS，缺少任一项会被
+              report_finding 拒绝。旧漏洞保持可读；在发现详情中可继续补充证据。
+              <br />
+              关闭后新提交可以不带 POC/CVSS，但详情页仍会显示证据完整性、AI
+              复核、人工复核和回收站能力。此开关即时影响后续工具调用，不会把已有 POC 清空。
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <Label htmlFor="finding-evidence-v2" className="text-sm font-normal text-muted-foreground">
+              {findingEvidenceV2 ? "已开启 · 新漏洞必须提供结构化 POC 与 CVSS" : "已关闭 · 允许新漏洞暂缺 POC/CVSS"}
+            </Label>
+            <Switch
+              id="finding-evidence-v2"
+              aria-describedby="finding-evidence-v2-description"
+              checked={findingEvidenceV2}
+              disabled={!loaded || saving}
+              onCheckedChange={toggleFindingEvidenceV2}
             />
           </CardContent>
         </Card>

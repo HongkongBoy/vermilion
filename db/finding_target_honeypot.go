@@ -332,7 +332,7 @@ func (d *DB) ReportableFindingNodeIDs(taskID int64) (map[int64]struct{}, error) 
 	}
 	rows, err := d.Query(`SELECT f.id, f.node_id
 		FROM findings f
-		WHERE f.task_id=$1 AND f.node_id IS NOT NULL AND `+findingTargetHoneypotNotSuppressedSQL, taskID)
+		WHERE f.task_id=$1 AND f.node_id IS NOT NULL AND f.deleted_at IS NULL AND `+findingTargetHoneypotNotSuppressedSQL, taskID)
 	if err != nil {
 		return nil, err
 	}

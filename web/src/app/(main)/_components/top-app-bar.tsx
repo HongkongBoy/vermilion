@@ -12,6 +12,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   Bug,
+  FileText,
   LayoutDashboard,
   MessageSquare,
   Network,
@@ -44,6 +45,7 @@ const TOP_NAV: NavItem[] = [
   { href: "/chat", label: "对话", icon: MessageSquare, match: ["/chat"] },
   { href: "/function/tasks", label: "任务", icon: Target, match: ["/function/tasks"] },
   { href: "/function/findings", label: "发现", icon: Bug, match: ["/function/findings"] },
+  { href: "/function/reports", label: "报告", icon: FileText, match: ["/function/reports"] },
   { href: "/function/traffic", label: "流量", icon: Activity, match: ["/function/traffic"] },
   {
     href: "/hub/assets",

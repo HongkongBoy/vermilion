@@ -30,21 +30,36 @@ type DBFinding struct {
 	EvidenceQuotes        []FindingEvidenceQuote
 	HoneypotSuspected     bool
 
-	ID              int64
-	TaskID          *int64
-	NodeID          *int64
-	VulnClass       string
-	Name            string // 漏洞名称(可读标题);为空时前端回退展示 VulnClass
-	Severity        string
-	Summary         string
-	Evidence        string
-	Worker          string
-	AssetIDs        []int64
-	Status          string
-	Report          string // 详细报告(Markdown);仅 GetFinding 填充,列表查询不带
+	ID                  int64
+	TaskID              *int64
+	NodeID              *int64
+	VulnClass           string
+	Name                string // 漏洞名称(可读标题);为空时前端回退展示 VulnClass
+	Severity            string
+	Summary             string
+	Evidence            string
+	Worker              string
+	AssetIDs            []int64
+	Status              string
+	Report              string // 详细报告(Markdown);仅 GetFinding 填充,列表查询不带
 	EvidenceCheckStatus string
 	EvidenceCheckNote   string
 	Counterevidence     string
+	POCFilename         string
+	POCScript           string
+	POCCommand          string
+	POCSuccessCriteria  string
+	POCActualOutput     string
+	CVSSScore           float64
+	CVSSVector          string
+	OriginalSeverity    string
+	OriginalCVSSScore   float64
+	OriginalCVSSVector  string
+	ReviewStatus        string
+	ReviewedAt          *time.Time
+	ReviewedBy          string
+	DeletedAt           *time.Time
+	DeletedBy           string
 
 	CreatedAt       time.Time
 	TaskDescription string // populated via LEFT JOIN on tasks
@@ -108,9 +123,9 @@ func (d *DB) AddFinding(taskID, nodeID int64, vulnclass, name, severity, summary
 	}
 	var id int64
 	err := d.QueryRow(
-		`INSERT INTO findings (task_id, node_id, vulnclass, name, severity, summary, evidence, worker, asset_ids)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-		tid, nid, vulnclass, name, severity, summary, evidence, worker, string(aidsJSON),
+		`INSERT INTO findings (task_id, node_id, vulnclass, name, severity, summary, evidence, worker, asset_ids, original_severity)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+		tid, nid, vulnclass, name, severity, summary, evidence, worker, string(aidsJSON), severity,
 	).Scan(&id)
 	return id, err
 }
@@ -120,7 +135,10 @@ func (d *DB) AddFinding(taskID, nodeID int64, vulnclass, name, severity, summary
 const findingSelectCols = `f.id, f.task_id, f.node_id, f.vulnclass, COALESCE(f.name, ''), f.severity, f.summary,
 	       f.evidence, f.worker, f.asset_ids, COALESCE(f.status, 'pending'), f.created_at,
 	       COALESCE(t.description, '') AS task_description, COALESCE(t.name, '') AS task_name, f.evidence_version, f.report_evidence_version,
- (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=f.id)`
+ (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=f.id),
+ f.poc_filename, f.poc_script, f.poc_command, f.poc_success_criteria, f.poc_actual_output,
+ f.cvss_score, f.cvss_vector, f.original_severity, f.original_cvss_score, f.original_cvss_vector,
+ COALESCE(f.review_status, 'unreviewed'), f.reviewed_at, COALESCE(f.reviewed_by, ''), f.deleted_at, COALESCE(f.deleted_by, '')`
 
 // scanFindings materializes rows selected via findingSelectCols.
 func scanFindings(rows interface {
@@ -133,7 +151,10 @@ func scanFindings(rows interface {
 		f := &DBFinding{}
 		var aidsJSON, quotesJSON string
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
-			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt, &f.TaskDescription, &f.TaskName, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount); err != nil {
+			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt, &f.TaskDescription, &f.TaskName, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount,
+			&f.POCFilename, &f.POCScript, &f.POCCommand, &f.POCSuccessCriteria, &f.POCActualOutput,
+			&f.CVSSScore, &f.CVSSVector, &f.OriginalSeverity, &f.OriginalCVSSScore, &f.OriginalCVSSVector,
+			&f.ReviewStatus, &f.ReviewedAt, &f.ReviewedBy, &f.DeletedAt, &f.DeletedBy); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &f.AssetIDs)
@@ -153,6 +174,7 @@ func (d *DB) ListFindings(limit int) ([]*DBFinding, error) {
 		SELECT `+findingSelectCols+`
 		FROM findings f
 		LEFT JOIN tasks t ON f.task_id = t.id
+		WHERE f.deleted_at IS NULL
 		ORDER BY f.created_at DESC
 		LIMIT $1`, limit)
 	if err != nil {
@@ -194,7 +216,7 @@ const FindingUnassignedTask = "__unassigned__"
 // positional args. All values are parameterized; Query also escapes ILIKE
 // wildcards so user input is always matched literally.
 func (f FindingFilter) where() (string, []any) {
-	var conds []string
+	conds := []string{"f.deleted_at IS NULL"}
 	var args []any
 	add := func(col, val string) {
 		if val == "" {
@@ -503,7 +525,7 @@ func (d *DB) ListFindingsForExport(f FindingFilter, ids []int64) ([]*DBFinding, 
 		q = `SELECT ` + cols + `
 			FROM findings f
 			LEFT JOIN tasks t ON f.task_id = t.id
-			WHERE f.id IN (` + strings.Join(ph, ",") + `)
+			WHERE f.id IN (` + strings.Join(ph, ",") + `) AND f.deleted_at IS NULL
 			` + order
 	} else {
 		scoped, err := d.applyAssetScope(f)
@@ -530,7 +552,10 @@ func (d *DB) ListFindingsForExport(f FindingFilter, ids []int64) ([]*DBFinding, 
 		var aidsJSON, quotesJSON string
 		if err := rows.Scan(&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
 			&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt,
-			&f.TaskDescription, &f.TaskName, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Report); err != nil {
+			&f.TaskDescription, &f.TaskName, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount,
+			&f.POCFilename, &f.POCScript, &f.POCCommand, &f.POCSuccessCriteria, &f.POCActualOutput,
+			&f.CVSSScore, &f.CVSSVector, &f.OriginalSeverity, &f.OriginalCVSSScore, &f.OriginalCVSSVector,
+			&f.ReviewStatus, &f.ReviewedAt, &f.ReviewedBy, &f.DeletedAt, &f.DeletedBy, &f.Report); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &f.AssetIDs)
@@ -576,11 +601,11 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 		COUNT(*) FILTER (WHERE severity = 'high'),
 		COUNT(*) FILTER (WHERE severity = 'medium'),
 		COUNT(*) FILTER (WHERE severity = 'low')
-		FROM findings`).Scan(&st.Total, &st.Pending, &st.Critical, &st.High, &st.Medium, &st.Low)
+		FROM findings WHERE deleted_at IS NULL`).Scan(&st.Total, &st.Pending, &st.Critical, &st.High, &st.Medium, &st.Low)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := d.Query(`SELECT DISTINCT vulnclass FROM findings WHERE vulnclass <> '' ORDER BY vulnclass`)
+	rows, err := d.Query(`SELECT DISTINCT vulnclass FROM findings WHERE deleted_at IS NULL AND vulnclass <> '' ORDER BY vulnclass`)
 	if err != nil {
 		return nil, err
 	}
@@ -600,7 +625,7 @@ func (d *DB) FindingStats() (*FindingStats, error) {
 	trows, err := d.Query(`SELECT f.task_id, COALESCE(t.name, ''), COALESCE(t.description, ''), COUNT(*)
 		FROM findings f
 		LEFT JOIN tasks t ON f.task_id = t.id
-		WHERE f.task_id IS NOT NULL
+		WHERE f.deleted_at IS NULL AND f.task_id IS NOT NULL
 		GROUP BY f.task_id, t.name, t.description
 		ORDER BY MAX(f.created_at) DESC`)
 	if err != nil {
@@ -659,7 +684,10 @@ func (d *DB) GetFinding(id int64) (*DBFinding, error) {
 		WHERE f.id = $1`, id).Scan(
 		&f.ID, &f.TaskID, &f.NodeID, &f.VulnClass, &f.Name, &f.Severity,
 		&f.Summary, &f.Evidence, &f.Worker, &aidsJSON, &f.Status, &f.CreatedAt,
-		&f.TaskDescription, &f.TaskName, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount, &f.Report)
+		&f.TaskDescription, &f.TaskName, &f.EvidenceVersion, &f.ReportEvidenceVersion, &f.TrafficCount,
+		&f.POCFilename, &f.POCScript, &f.POCCommand, &f.POCSuccessCriteria, &f.POCActualOutput,
+		&f.CVSSScore, &f.CVSSVector, &f.OriginalSeverity, &f.OriginalCVSSScore, &f.OriginalCVSSVector,
+		&f.ReviewStatus, &f.ReviewedAt, &f.ReviewedBy, &f.DeletedAt, &f.DeletedBy, &f.Report)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -818,6 +846,7 @@ type FindingMeta struct {
 	EvidenceCheckNote   string
 	Counterevidence     string
 	EvidenceQuotes      []FindingEvidenceQuote
+	DeletedAt           *time.Time
 }
 
 // FindingMetaByNodeID maps a task's finding node ids to their standalone-row
@@ -835,7 +864,7 @@ func (d *DB) FindingMetaByNodeID(taskID int64) (map[int64]FindingMeta, error) {
 	if taskID <= 0 {
 		return out, nil
 	}
-	rows, err := d.Query(`SELECT node_id, id, COALESCE(status,'pending'), asset_ids, (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=findings.id), evidence_check_status, evidence_check_note, evidence_quotes, counterevidence FROM findings
+	rows, err := d.Query(`SELECT node_id, id, COALESCE(status,'pending'), asset_ids, (SELECT count(*) FROM finding_traffic_bindings b WHERE b.finding_id=findings.id), evidence_check_status, evidence_check_note, evidence_quotes, counterevidence, deleted_at FROM findings
 		WHERE task_id=$1 AND node_id IS NOT NULL`, taskID)
 	if err != nil {
 		return out, err
@@ -845,7 +874,7 @@ func (d *DB) FindingMetaByNodeID(taskID int64) (map[int64]FindingMeta, error) {
 		var nid int64
 		var m FindingMeta
 		var aidsJSON, quotesJSON string
-		if err := rows.Scan(&nid, &m.ID, &m.Status, &aidsJSON, &m.TrafficCount, &m.EvidenceCheckStatus, &m.EvidenceCheckNote, &quotesJSON, &m.Counterevidence); err != nil {
+		if err := rows.Scan(&nid, &m.ID, &m.Status, &aidsJSON, &m.TrafficCount, &m.EvidenceCheckStatus, &m.EvidenceCheckNote, &quotesJSON, &m.Counterevidence, &m.DeletedAt); err != nil {
 			return out, err
 		}
 		_ = json.Unmarshal([]byte(aidsJSON), &m.AssetIDs)

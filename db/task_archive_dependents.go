@@ -101,6 +101,50 @@ func fillLegacyArchiveDefaults(tables map[string]json.RawMessage) error {
 	return nil
 }
 
+// fillFindingEvidenceArchiveDefaults keeps format-6 archives created before the
+// evidence-v2 columns restorable. json_populate_recordset would otherwise write
+// NULL into the new NOT NULL finding columns. Current archives already contain
+// these fields, so this is a no-op for them.
+func fillFindingEvidenceArchiveDefaults(tables map[string]json.RawMessage) error {
+	raw, ok := tables["findings"]
+	if !ok || len(raw) == 0 {
+		return nil
+	}
+	rows, err := decodeArchiveRows(raw)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if row == nil {
+			return ErrTaskArchiveFormatMismatch
+		}
+		defaults := map[string]any{
+			"poc_filename": "", "poc_script": "", "poc_command": "", "poc_success_criteria": "", "poc_actual_output": "",
+			"cvss_score": 0, "cvss_vector": "",
+			"original_severity": "", "original_cvss_score": 0, "original_cvss_vector": "",
+			"review_status": "unreviewed", "reviewed_by": "", "deleted_by": "",
+		}
+		for field, value := range defaults {
+			if _, exists := row[field]; !exists || row[field] == nil {
+				row[field] = value
+			}
+		}
+		if original, _ := row["original_severity"].(string); original == "" {
+			if severity, ok := row["severity"].(string); ok {
+				row["original_severity"] = severity
+			}
+		}
+		if original, _ := row["original_cvss_vector"].(string); original == "" {
+			row["original_cvss_vector"] = row["cvss_vector"]
+			row["original_cvss_score"] = row["cvss_score"]
+		}
+	}
+	if tables["findings"], err = json.Marshal(rows); err != nil {
+		return err
+	}
+	return nil
+}
+
 func restoreArchiveDependents(tx *sql.Tx, taskID int64, tables map[string]json.RawMessage, assets map[int64]int64, warnings *[]string) error {
 	risks := map[int64]int64{}
 	now := time.Now().UTC()

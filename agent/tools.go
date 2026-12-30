@@ -18,9 +18,9 @@ import (
 	"strings"
 	"sync"
 
-	"vermilion/db"
 	acperm "norma/permission"
 	actool "norma/tool"
+	"vermilion/db"
 )
 
 // compactIntents distills intents to {id, summary, state, asset_ids, parents,
@@ -1495,12 +1495,12 @@ func (t *ToolSet) nodeDetail() actool.CoreTool {
 // intentItem 是 add_intent / add_review_intent 批量/单条的一条探索方向（公共字段，§2.3）。
 // TargetExecutor 只在送审路径（proposed=true）生效：建议执行器 key → payload.pending_executor。
 type intentItem struct {
-	Summary        string            `json:"summary"`
-	AssetIDs       []json.RawMessage `json:"asset_ids"`
-	ParentIDs      []json.RawMessage `json:"parent_ids"`
-	Priority       int               `json:"priority"`
-	TargetExecutor string            `json:"target_executor"`
-	TargetHoneypotRiskID int64        `json:"target_honeypot_risk_id"`
+	Summary              string            `json:"summary"`
+	AssetIDs             []json.RawMessage `json:"asset_ids"`
+	ParentIDs            []json.RawMessage `json:"parent_ids"`
+	Priority             int               `json:"priority"`
+	TargetExecutor       string            `json:"target_executor"`
+	TargetHoneypotRiskID int64             `json:"target_honeypot_risk_id"`
 }
 
 // createIntent 是 add_intent / add_review_intent 的公共创建内核（VERMILION 二开·审核流 PR1，§2.3）：
@@ -1854,6 +1854,8 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		"vulnclass": str("漏洞类别；按系统提示词的 vulnclass 词表填写实际已验证类型（如 getshell/webshell/rce/file_upload/deserialization/sqli/xss/path_traversal 等）。该值供 Planner 判断后续显式派发，本工具不会自动创建子任务。"), "name": str("漏洞名称"), "severity": str("critical|high|medium|low"), "summary": str("发现摘要"),
 		"intent_id": idp("当前任务的意图 id"), "asset_ids": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}, "description": "受影响资产 id"},
 		"evidence":         str("证据/PoC 文本"),
+		"poc":              FindingPOCSchema(),
+		"cvss":             FindingCVSSSchema(),
 		"counterevidence":  map[string]any{"type": "string", "description": "可选：尝试过但未成立的路径、反例或与结论冲突的观察；缺少时不影响登记"},
 		"evidence_quotes":  EvidenceQuotesSchema(),
 		"evidence_hint_id": idp("可选：本任务中对应此漏洞的提示节点 ID，自动携带其结构化 traffic_refs；不能引用继承提示或其他漏洞的提示"),
@@ -1871,6 +1873,8 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 			EvidenceQuotes                               []db.FindingEvidenceQuote `json:"evidence_quotes"`
 			EvidenceHintID                               json.RawMessage           `json:"evidence_hint_id"`
 			TargetEndpoint                               *db.FindingTargetEndpoint `json:"target_endpoint"`
+			POC                                          *db.FindingPOC            `json:"poc"`
+			CVSS                                         *db.FindingCVSS           `json:"cvss"`
 		}
 		if err := json.Unmarshal(in, &a); err != nil {
 			return actool.Errorf(err.Error()), nil
@@ -1880,6 +1884,11 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		}
 		if t.requireFindingEndpoint && a.TargetEndpoint == nil {
 			return actool.Errorf("此任务启用了蜜罐规避：report_finding 必须提供实际受影响服务的 target_endpoint（asset_id、port、scheme）"), nil
+		}
+		if findingEvidenceV2Enabled() {
+			if err := db.ValidateFindingEvidenceForSubmit(a.POC, a.CVSS); err != nil {
+				return actool.Errorf("漏洞证据规范已开启，report_finding 必须提交完整的 poc 和 cvss（poc 含 script/command/success_criteria/actual_output，cvss 含 score/vector）：" + err.Error()), nil
+			}
 		}
 		bindingEnabled := findingTrafficBindingEnabled()
 		hintID, hintOK := parseOptionalID(a.EvidenceHintID)
@@ -1905,7 +1914,7 @@ func (t *ToolSet) addFinding() actool.CoreTool {
 		if err != nil {
 			return actool.Errorf(err.Error()), nil
 		}
-		input := db.RecordFindingInput{TaskID: t.taskID, ExplorationID: t.ts.ID(), IntentID: intentID, VulnClass: a.VulnClass, Name: a.Name, Severity: a.Severity, Summary: a.Summary, Evidence: a.Evidence, Counterevidence: a.Counterevidence, EvidenceQuotes: a.EvidenceQuotes, VulnFamily: a.VulnFamily, RootCauseKey: a.RootCauseKey, Worker: t.worker, AssetIDs: pidList(a.AssetIDs), TargetEndpoint: a.TargetEndpoint}
+		input := db.RecordFindingInput{TaskID: t.taskID, ExplorationID: t.ts.ID(), IntentID: intentID, VulnClass: a.VulnClass, Name: a.Name, Severity: a.Severity, Summary: a.Summary, Evidence: a.Evidence, Counterevidence: a.Counterevidence, EvidenceQuotes: a.EvidenceQuotes, VulnFamily: a.VulnFamily, RootCauseKey: a.RootCauseKey, Worker: t.worker, AssetIDs: pidList(a.AssetIDs), TargetEndpoint: a.TargetEndpoint, POC: a.POC, CVSS: a.CVSS}
 		input.EvidenceHintID, input.UnboundRefs = hintID, unbound
 		var candidate *db.FindingCandidate
 		if t.findingRecorder != nil {

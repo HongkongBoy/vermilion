@@ -1198,7 +1198,7 @@ func (d *DB) SeedTopologyFromAssets(taskID int64, actor string) (*TopologyGraph,
 	for _, a := range assets {
 		ips = append(ips, a.IP)
 	}
-	rows, err := d.Query(`SELECT `+findingSelectCols+` FROM findings f LEFT JOIN tasks t ON f.task_id=t.id WHERE f.task_id=$1 ORDER BY f.id`, taskID)
+	rows, err := d.Query(`SELECT `+findingSelectCols+` FROM findings f LEFT JOIN tasks t ON f.task_id=t.id WHERE f.task_id=$1 AND f.deleted_at IS NULL ORDER BY f.id`, taskID)
 	if err != nil {
 		return nil, err
 	}
