@@ -1201,6 +1201,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/report-center/reports/{id}/download", s.downloadReportCenterReport)
 	mux.HandleFunc("GET /api/webfuzz/status", s.webfuzzStatus)
 	mux.HandleFunc("GET /api/webfuzz/open", s.webfuzzOpen)
+	mux.HandleFunc("GET /api/security-plugins", s.securityPluginsList)
+	mux.HandleFunc("POST /api/security-plugins/{id}/install", s.securityPluginAction("install"))
+	mux.HandleFunc("POST /api/security-plugins/{id}/start", s.securityPluginAction("start"))
+	mux.HandleFunc("POST /api/security-plugins/{id}/stop", s.securityPluginAction("stop"))
+	mux.HandleFunc("POST /api/security-plugins/{id}/uninstall", s.securityPluginAction("uninstall"))
 	mux.HandleFunc("GET /api/chat/mentions", s.searchChatMentions)
 	mux.HandleFunc("POST /api/chat", s.chat)
 	mux.HandleFunc("POST /api/chat/upload", s.chatUpload) // 方式1 文件上传:落到会话/任务工作目录 uploads/

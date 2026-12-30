@@ -837,6 +837,50 @@ export interface WebFuzzStatus {
   mcp: WebFuzzMCPStatus;
 }
 
+// ---- 安全 MCP 工具包（可选安装的本地容器） ----
+export interface SecurityPluginJob {
+  state: "installing" | "starting" | "stopping" | "uninstalling" | "done" | "error" | string;
+  message: string;
+  log?: string;
+  started_at?: string;
+  updated_at?: string;
+}
+
+export interface SecurityPluginStatus {
+  id: string;
+  name: string;
+  description: string;
+  image: string;
+  container: string;
+  host_port: number;
+  mcp_name: string;
+  mcp_url: string;
+  ui_url: string;
+  ui_entry: string;
+  installed: boolean;
+  image_ready: boolean;
+  container_exists: boolean;
+  running: boolean;
+  build_context_ready: boolean;
+  mcp_registered: boolean;
+  mcp_enabled: boolean;
+  mcp_tools: number;
+  agents: string[];
+  memory: string;
+  cpus: string;
+  pids_limit: number;
+  upstream_url?: string;
+  license_note?: string;
+  job?: SecurityPluginJob;
+}
+
+export interface SecurityPluginsResponse {
+  docker_available: boolean;
+  docker_version?: string;
+  docker_error?: string;
+  items: SecurityPluginStatus[];
+}
+
 // ---- Findings by asset (资产视图) ----
 export type FindingAssetKind = "company" | "root_domain" | "subdomain" | "ip" | "service" | "app" | "endpoint" | "none";
 

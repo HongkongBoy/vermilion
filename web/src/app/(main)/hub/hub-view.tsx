@@ -12,7 +12,7 @@ import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
 
 const SECTION_IDS: Record<string, string[]> = {
   assets: ["assets", "sync", "workspace", "cyberspace-search"],
-  tools: ["webfuzz", "commands", "llm-records", "tools", "skills", "mcp"],
+  tools: ["webfuzz", "security-tools", "commands", "llm-records", "tools", "skills", "mcp"],
   system: ["llm", "agents", "notify", "intercept", "asset-intercept", "approvals", "logs", "settings"],
 };
 
@@ -29,6 +29,7 @@ const DESCRIPTIONS: Record<string, string> = {
   "cyberspace-search": "网络空间搜索引擎",
   commands: "工具执行记录",
   webfuzz: "WebFuzz · Repeater / MITM / 取证",
+  "security-tools": "Java Chains / MemShellParty 可选安装",
   "llm-records": "LLM 调用原始录制",
   tools: "工具清单",
   skills: "渗透技能知识库",

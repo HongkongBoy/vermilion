@@ -95,3 +95,6 @@ web/tsconfig.tsbuildinfo
 /webfuzz/token.txt
 /webfuzz/url.txt
 /webfuzz/replayd.pid
+
+# host-downloaded plugin artifacts staged into the Docker build context
+/security-plugins/*/.cache/

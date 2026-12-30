@@ -327,6 +327,21 @@ CTF 是 1.0.4 新增的按需场景：默认不自动播种，在 **功能 → �
 - **边界**：token、本地 CA 私钥、抓包数据库和截图都可能包含敏感信息，位于本机 `webfuzz`/`data/replayd`，请限制本机其他用户读取；抓包历史默认不会自动清理。仅用于已授权目标。取证渲染依赖系统 Chrome/Edge，首次使用可能下载 headless 组件。
 - 本批随包提供 Windows amd64 的 replayd 二进制；其他平台需要提供对应的 replayd 二进制，并在启动环境中设置 `VERMILION_REPLAYD_URL` 与 `VERMILION_MCP_SECRET_REPLAYD_TOKEN`，WebFuzz 状态/打开接口可继续复用。
 
+### 2.11 安全 MCP 工具包（本地增强，可选安装）
+
+当前本地增强（版本号仍为 1.0.7，公开 Release 不包含这些改动）。工具包提供两个只在本机 Docker 中运行、按需安装的安全插件；**不会在首次启动或升级时自动拉取镜像**。
+
+- **入口**：`系统 → 设置 → 安全 MCP 工具包（可选）`，或 `工具` 宫格里的「安全工具包」。
+- **插件与端口**：
+  - **Java Chains**：Java 反序列化利用链 payload 生成（Fastjson / Shiro 等），9 个 MCP 工具；回环端口 `127.0.0.1:17831`，MCP 名 `java-chains`，调用历史 `/ui/`。
+  - **MemShellParty**：Java 内存马/探测马生成与 class 解析，5 个 MCP 工具；回环端口 `127.0.0.1:17832`，MCP 名 `memshell-party`，调用历史 `/ui/index.html`。
+- **安装**：在设置页点击「安装并启动」后，服务端先在宿主机下载并校验大依赖（首次需下载 Java Chains CLI 约 190MB、Temurin 8 JRE 约 42MB、MemShellParty boot jar 约 75MB），缓存到 `data/security-plugins/cache`，再在后台执行 `docker build`；Java Chains 镜像基于本地 `python:3.12-slim-bookworm`（内嵌 Temurin 8 JRE）和预编译适配器，MemShellParty 基于本地 `node:22-alpine` 与 OpenJDK 21。构建成功后创建只绑定 `127.0.0.1` 的容器，轮询 `/healthz`，然后注册 HTTP MCP 并发现工具。作业状态与错误日志在卡片中显示；Docker 不可用或构建失败不影响核心服务和其他插件。
+- **容器与数据**：镜像标签 `vermilion-plugin-java-chains:0.2.1` / `vermilion-plugin-memshell-party:0.1.1`；容器名 `vermilion-java-chains` / `vermilion-memshell-party`；CPU 1、内存 1g、pids 128/256，`--cap-drop ALL`、`no-new-privileges`、`--restart unless-stopped`。数据/产物分别挂载到 `data/security-plugins/<id>/data` 与 `.../artifacts`。
+- **MCP 可见性**：首次注册默认只给 `worker` 可见；已有可见性、启停状态不会被后续安装覆盖，可在 MCP 页调整。插件 UI 本身**没有入站鉴权**，因此只应保持回环绑定。
+- **停止与卸载**：停止容器会同步停用 MCP；卸载删除容器、MCP 配置并尝试删除本地镜像，但**保留** `data/security-plugins` 下的依赖缓存、调用历史与产物，需按敏感数据自行清理。
+- **许可与安全**：适配层来自 Sentinel（MIT）。Java Chains 的上游/CLI 许可未在来源仓库声明，当前只在操作员显式安装时从上游下载并校验后构建，不在本仓库再分发 CLI 二进制；对外分发镜像前必须核对上游及 Temurin 8 JRE（GPLv2 + Classpath）等依赖许可。MemShellParty 插件标注 MIT，安装时下载其 v2.10.0 boot jar。两者都会生成攻击载荷，仅限已授权测试。详见 [security-plugins/README.md](security-plugins/README.md) 与 `security-plugins/THIRD_PARTY_NOTICES.md`。
+- **网络与构建上下文**：构建上下文位于随包的 `security-plugins/`。依赖下载集中在 `server/security_plugins.go`：优先 `gh-proxy.org`，其次 `gh-proxy.com`，最后 GitHub Release 官方地址，均校验 SHA-256。Java Chains 使用本地 `python:3.12-slim-bookworm` 并内嵌校验过的 Temurin 8 JRE；MemShellParty 使用本地 `node:22-alpine` + `openjdk21-jre-headless`（设置页通过 `APK_MIRROR=mirrors.tuna.tsinghua.edu.cn` 使用清华 Alpine 源）。不再拉取 `golang` / `eclipse-temurin` 镜像 / `docker.1ms.run` 等大镜像。不同网络或升级版本时，可在源码中调整 `Artifacts` 与 `BuildArgs`。
+
 
 ## 三、安全控制与隔离执行
 

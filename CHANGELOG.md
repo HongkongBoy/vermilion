@@ -19,6 +19,7 @@
 - **漏洞回收站**：发现单条/批量删除改为可恢复的软删除，新增回收站列表、恢复和二次确认彻底删除；回收站记录不再进入发现列表、任务发现 Tab、任务报告和报告中心，彻底删除时才移除来源探索节点。系统设置新增默认开启的 `finding_evidence_v2` 开关。
 - **报告中心**：新增 `/function/reports`，支持 Markdown/HTML 模板、必填章节、模板快照、从任务正式 findings 自动生成（含 POC/CVSS/复核状态）、在线编辑与实时预览、不可变版本历史与恢复、源文件下载和 ZIP 报告包（含元数据与证据 JSON）。
 - **WebFuzz（replayd 旁挂）**：随 Windows 包提供 replayd 2.4.1-sentinel（MIT）旁挂二进制与启动脚本；`启动.bat` 自动选择回环端口、生成/复用每机 token、等待 health 就绪并在升级二进制后重启。新增顶部/侧栏/工具宫格的 WebFuzz 入口与状态页，`/api/webfuzz/open` 通过一次性 token 跳转换取 replayd 会话 Cookie；启动时自动注册 `replayd` HTTP MCP（6 个工具，Bearer 环境变量引用，默认仅 worker 可见），旁挂失败不影响核心服务。
+- **可选安全 MCP 工具包**：设置页与工具宫格新增 Java Chains、MemShellParty 一键可选安装；仅在操作员点击时准备依赖并构建镜像，固定回环端口 17831/17832，挂载 `data/security-plugins` 数据/产物，并自动注册 `java-chains`/`memshell-party` HTTP MCP（默认仅 worker 可见）。支持后台构建/启动进度、启动/停止/卸载、健康检查与错误日志；插件失败不影响核心服务。大依赖由宿主机下载、按 SHA-256 校验并缓存到 `data/security-plugins/cache`，构建时通过 `.cache/` 暂存进上下文；Java Chains 预编译 linux/amd64 适配器（Debian slim + 内嵌 Temurin 8 JRE），MemShellParty 使用本地 `node:22-alpine` + OpenJDK 21，避免拉取慢速大基础镜像。Java Chains 上游许可未声明及 MemShellParty/构建依赖来源已在 `security-plugins/` 文档中说明。
 
 ### 修复
 

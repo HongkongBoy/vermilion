@@ -15,6 +15,7 @@ import type {
   ModelTokenStat,
   ToolStat,
   UpdateCheck,
+  SecurityPluginsResponse,
   WebFuzzStatus,
 } from "@/lib/types";
 
@@ -56,6 +57,17 @@ export const miscApi = {
 
   // ---- WebFuzz (replayd sidecar) ----
   webfuzzStatus: () => get<WebFuzzStatus>("/webfuzz/status"),
+
+  // ---- optional security MCP plugin packs (local Docker) ----
+  securityPlugins: () => get<SecurityPluginsResponse>("/security-plugins"),
+  installSecurityPlugin: (id: string) =>
+    post<{ ok: boolean; id: string; state: string }>(`/security-plugins/${encodeURIComponent(id)}/install`, {}),
+  startSecurityPlugin: (id: string) =>
+    post<{ ok: boolean; id: string; state: string }>(`/security-plugins/${encodeURIComponent(id)}/start`, {}),
+  stopSecurityPlugin: (id: string) =>
+    post<{ ok: boolean; id: string; state: string }>(`/security-plugins/${encodeURIComponent(id)}/stop`, {}),
+  uninstallSecurityPlugin: (id: string) =>
+    post<{ ok: boolean; id: string; state: string }>(`/security-plugins/${encodeURIComponent(id)}/uninstall`, {}),
 
   // ---- 一键更新 ----
   // 检查以后端为准：下载是后端做的，浏览器能连 GitHub 而服务器连不上的情况很常见

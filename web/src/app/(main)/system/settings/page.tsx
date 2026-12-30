@@ -22,6 +22,7 @@ import type { Settings } from "@/lib/types";
 
 import { UpdateCard } from "./_components/update-card";
 import { SandboxHoneypotCards } from "./_components/sandbox-honeypot-card";
+import { SecurityPluginsCard } from "./_components/security-plugins-card";
 
 export default function SystemSettingsPage() {
   const [trafficCapture, setTrafficCapture] = React.useState(false);
@@ -335,6 +336,8 @@ export default function SystemSettingsPage() {
         <UpdateCard />
 
         <SandboxHoneypotCards />
+
+        <SecurityPluginsCard />
 
         <Card className="mb-4 break-inside-avoid md:mb-6">
           <CardHeader>

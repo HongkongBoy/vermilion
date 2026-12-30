@@ -1286,6 +1286,97 @@ func (d *DB) DeleteMCP(id int64) error {
 	return tx.Commit()
 }
 
+// ManagedMCP describes an HTTP MCP server owned by an optional local plugin
+// manager (security toolpack / sidecars). AgentKeys is applied only when the
+// row is first created; later visibility changes remain operator-controlled.
+type ManagedMCP struct {
+	Name      string
+	URL       string
+	AgentKeys []string
+	Enabled   bool
+}
+
+// UpsertManagedMCP creates or refreshes a managed HTTP MCP row and reports
+// whether it was newly created. Managed plugins currently have no inbound auth
+// (their endpoints are bound to loopback), so a new row uses an empty env map.
+// Existing env headers are preserved.
+func (d *DB) UpsertManagedMCP(ctx context.Context, in ManagedMCP) (id int64, created bool, err error) {
+	name := strings.TrimSpace(in.Name)
+	rawURL := strings.TrimSpace(in.URL)
+	if name == "" || rawURL == "" {
+		return 0, false, errors.New("managed MCP requires name and URL")
+	}
+	tx, err := d.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, false, err
+	}
+	defer tx.Rollback()
+	var oldURL sql.NullString
+	err = tx.QueryRowContext(ctx, `SELECT id,url FROM mcp_servers WHERE name=$1 FOR UPDATE`, name).Scan(&id, &oldURL)
+	switch {
+	case err == sql.ErrNoRows:
+		if err = tx.QueryRowContext(ctx, `INSERT INTO mcp_servers(name,transport,url,env,enabled)
+			VALUES($1,'http',$2,'{}'::jsonb,$3) RETURNING id`, name, rawURL, in.Enabled).Scan(&id); err != nil {
+			return 0, false, err
+		}
+		seen := map[string]bool{}
+		for _, key := range in.AgentKeys {
+			key = strings.TrimSpace(key)
+			if key == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			if _, err = tx.ExecContext(ctx, `INSERT INTO agent_visibility(agent_id,resource_kind,resource_id,mcp_tool_name,enabled)
+				SELECT id,'mcp',$1,'',true FROM agents WHERE key=$2
+				ON CONFLICT(agent_id,resource_kind,resource_id,mcp_tool_name) DO NOTHING`, id, key); err != nil {
+				return 0, false, err
+			}
+		}
+		created = true
+	case err != nil:
+		return 0, false, err
+	default:
+		if _, err = tx.ExecContext(ctx, `UPDATE mcp_servers SET transport='http',url=$2,enabled=$3 WHERE id=$1`, id, rawURL, in.Enabled); err != nil {
+			return 0, false, err
+		}
+		if oldURL.String != rawURL {
+			if _, err = tx.ExecContext(ctx, `DELETE FROM mcp_tools_cache WHERE server_id=$1`, id); err != nil {
+				return 0, false, err
+			}
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return 0, false, err
+	}
+	return id, created, nil
+}
+
+// SetMCPEnabledByName toggles an MCP without changing its URL/config.
+func (d *DB) SetMCPEnabledByName(ctx context.Context, name string, enabled bool) (int64, error) {
+	res, err := d.ExecContext(ctx, `UPDATE mcp_servers SET enabled=$2 WHERE name=$1`, strings.TrimSpace(name), enabled)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// DeleteMCPByName removes an MCP server and its visibility rows. It is used for
+// explicitly installed optional plugins; returns 0 when no row exists.
+func (d *DB) DeleteMCPByName(ctx context.Context, name string) (int64, error) {
+	var id int64
+	err := d.QueryRowContext(ctx, `SELECT id FROM mcp_servers WHERE name=$1`, strings.TrimSpace(name)).Scan(&id)
+	if err == sql.ErrNoRows {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if err := d.DeleteMCP(id); err != nil {
+		return 0, err
+	}
+	return 1, nil
+}
+
 // ---------- Skill visibility (agent × skill_name) ----------
 
 // SeedDefaultSkillVisibility adds default visibility for a newly installed skill.
