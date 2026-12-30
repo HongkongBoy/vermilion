@@ -11,6 +11,8 @@ set "VERMILION_MOBSF_URL="
 set "VERMILION_MOBSF_API_KEY="
 set "VERMILION_MOBSF_ENABLED="
 set "VERMILION_MCP_SECRET_GODZILLA_TOKEN="
+set "VERMILION_REPLAYD_URL="
+set "VERMILION_MCP_SECRET_REPLAYD_TOKEN="
 
 if not exist "windows-bootstrap.ps1" (
   echo [vermilion] windows-bootstrap.ps1 is missing.
@@ -65,6 +67,15 @@ if exist "godzilla\ensure-godzilla.ps1" (
 if exist "minihunt\ensure-minihunt.ps1" (
   echo [vermilion] checking minihunt with Python ...
   powershell -NoProfile -ExecutionPolicy Bypass -File "minihunt\ensure-minihunt.ps1"
+)
+
+if exist "webfuzz\ensure-webfuzz.ps1" (
+  echo [vermilion] checking WebFuzz replayd sidecar ...
+  powershell -NoProfile -ExecutionPolicy Bypass -File "webfuzz\ensure-webfuzz.ps1"
+  if not errorlevel 1 (
+    if exist "webfuzz\url.txt" set /p VERMILION_REPLAYD_URL=<"webfuzz\url.txt"
+    if exist "webfuzz\token.txt" set /p VERMILION_MCP_SECRET_REPLAYD_TOKEN=<"webfuzz\token.txt"
+  )
 )
 
 set "RESTART_CODE=75"

@@ -18,6 +18,7 @@
 - **漏洞证据闭环**：新漏洞可按开关提交结构化 POC（脚本/步骤、命令、成功判定、实际输出）与 CVSS；候选 payload、finding 入库和 Agent 工具 schema 全链路接通。详情页新增 POC 完整性、CVSS、独立 AI 复核（只给建议）、操作员复核与复核时间线；编辑 POC/CVSS 会使已生成详细报告待更新。旧 finding 保持可读。
 - **漏洞回收站**：发现单条/批量删除改为可恢复的软删除，新增回收站列表、恢复和二次确认彻底删除；回收站记录不再进入发现列表、任务发现 Tab、任务报告和报告中心，彻底删除时才移除来源探索节点。系统设置新增默认开启的 `finding_evidence_v2` 开关。
 - **报告中心**：新增 `/function/reports`，支持 Markdown/HTML 模板、必填章节、模板快照、从任务正式 findings 自动生成（含 POC/CVSS/复核状态）、在线编辑与实时预览、不可变版本历史与恢复、源文件下载和 ZIP 报告包（含元数据与证据 JSON）。
+- **WebFuzz（replayd 旁挂）**：随 Windows 包提供 replayd 2.4.1-sentinel（MIT）旁挂二进制与启动脚本；`启动.bat` 自动选择回环端口、生成/复用每机 token、等待 health 就绪并在升级二进制后重启。新增顶部/侧栏/工具宫格的 WebFuzz 入口与状态页，`/api/webfuzz/open` 通过一次性 token 跳转换取 replayd 会话 Cookie；启动时自动注册 `replayd` HTTP MCP（6 个工具，Bearer 环境变量引用，默认仅 worker 可见），旁挂失败不影响核心服务。
 
 ### 修复
 

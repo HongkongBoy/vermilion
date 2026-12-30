@@ -287,6 +287,7 @@ const API_KEYS = [
   "mcpTools",
   "refreshMcpServer",
   "callMcpTool",
+  "webfuzzStatus",
   "ssStatus",
   "ssDatasource",
   "ssProjects",

@@ -809,6 +809,34 @@ export interface ReportTemplateInput {
   required_sections: string[];
 }
 
+// ---- WebFuzz (replayd sidecar) ----
+export interface WebFuzzProxyStatus {
+  running: boolean;
+  listen: string;
+  ca_ready: boolean;
+}
+
+export interface WebFuzzMCPStatus {
+  name: string;
+  registered: boolean;
+  enabled: boolean;
+  tools: number;
+}
+
+export interface WebFuzzStatus {
+  installed: boolean;
+  configured: boolean;
+  running: boolean;
+  url: string;
+  open_url: string;
+  version?: string;
+  commit?: string;
+  auth_required?: boolean;
+  flow_count?: number;
+  proxy?: WebFuzzProxyStatus;
+  mcp: WebFuzzMCPStatus;
+}
+
 // ---- Findings by asset (资产视图) ----
 export type FindingAssetKind = "company" | "root_domain" | "subdomain" | "ip" | "service" | "app" | "endpoint" | "none";
 

@@ -15,6 +15,7 @@ import type {
   ModelTokenStat,
   ToolStat,
   UpdateCheck,
+  WebFuzzStatus,
 } from "@/lib/types";
 
 export const miscApi = {
@@ -52,6 +53,9 @@ export const miscApi = {
   // per-agent 绑定 / 轮询 / 中断消耗都覆盖）。
   tokensByModel: (task: string) =>
     get<{ models: ModelTokenStat[] }>(`/llm/records/by-model?task=${encodeURIComponent(task)}`),
+
+  // ---- WebFuzz (replayd sidecar) ----
+  webfuzzStatus: () => get<WebFuzzStatus>("/webfuzz/status"),
 
   // ---- 一键更新 ----
   // 检查以后端为准：下载是后端做的，浏览器能连 GitHub 而服务器连不上的情况很常见

@@ -17,6 +17,7 @@ import {
   MessageSquare,
   Network,
   PlusIcon,
+  SendIcon,
   Settings2,
   Target,
   Wrench,
@@ -47,6 +48,7 @@ const TOP_NAV: NavItem[] = [
   { href: "/function/findings", label: "发现", icon: Bug, match: ["/function/findings"] },
   { href: "/function/reports", label: "报告", icon: FileText, match: ["/function/reports"] },
   { href: "/function/traffic", label: "流量", icon: Activity, match: ["/function/traffic"] },
+  { href: "/function/webfuzz", label: "WebFuzz", icon: SendIcon, match: ["/function/webfuzz"] },
   {
     href: "/hub/assets",
     label: "资产",

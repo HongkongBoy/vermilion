@@ -1199,6 +1199,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/report-center/reports/{id}", s.deleteReportCenterReport)
 	mux.HandleFunc("POST /api/report-center/reports/{id}/restore", s.restoreReportCenterVersion)
 	mux.HandleFunc("GET /api/report-center/reports/{id}/download", s.downloadReportCenterReport)
+	mux.HandleFunc("GET /api/webfuzz/status", s.webfuzzStatus)
+	mux.HandleFunc("GET /api/webfuzz/open", s.webfuzzOpen)
 	mux.HandleFunc("GET /api/chat/mentions", s.searchChatMentions)
 	mux.HandleFunc("POST /api/chat", s.chat)
 	mux.HandleFunc("POST /api/chat/upload", s.chatUpload) // 方式1 文件上传:落到会话/任务工作目录 uploads/

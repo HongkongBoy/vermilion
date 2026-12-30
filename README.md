@@ -314,6 +314,19 @@ CTF 是 1.0.4 新增的按需场景：默认不自动播种，在 **功能 → �
 
 入口：**发现详情 → 证据闭环 / 复核时间线**、**发现 → 回收站**、**报告 → 报告中心**、**系统 → 设置 → 漏洞证据规范**。
 
+### 2.10 WebFuzz（replayd 旁挂）
+
+当前本地增强（版本号仍为 1.0.7，公开 Release 不包含这些改动）。WebFuzz 由 MIT 许可的 **replayd** 提供，以只监听回环地址的独立旁挂进程运行，不修改 vermilion 的任务、流量代理或 Planner-Worker 主链路。
+
+- **随包与启动**：Windows 包增加 `webfuzz/replayd.exe`、`webfuzz/ensure-webfuzz.ps1` 与许可证/说明。`启动.bat` 会自动准备旁挂：选择空闲控制台端口和 MITM 代理端口、复用/生成 `webfuzz/token.txt`、通过子进程环境变量传入 token、等待 `/api/health` 正常后写入 `webfuzz/url.txt`。数据目录为 `data/replayd`，与其他运行数据一样持久保留。
+- **复用与升级**：重复启动会复用健康且数据目录匹配的现有 replayd 实例；替换 `webfuzz/replayd.exe` 后，下次启动会比较修改时间并重启旧实例。replayd 不可用或启动失败不会阻止 vermilion 核心服务启动。
+- **WebFuzz 页面**：导航新增 **WebFuzz** 入口（`/function/webfuzz`），显示旁挂运行状态、控制台地址、MITM 代理端口、版本、流量数、MCP 注册与工具数量。点击「打开 WebFuzz 工作台」会在新标签页打开 replayd 独立界面，首次访问通过 `GET /api/webfuzz/open` 的 302 跳转用 token 换取 HttpOnly 会话 Cookie，随后地址栏回到不带 token 的干净 URL。状态接口和页面均不回显 token。
+- **为什么新标签而不是子路径反代**：replayd 的 Vite `base`、REST/WS/MCP 路径、React Router 与内置截图页全部基于根路径；原样反代到 `/webfuzz` 子路径会破坏资源、WebSocket 与取证功能。因此本批采用独立 loopback origin + 新标签打开。
+- **能力**：字节保真 Repeater（header 顺序/重复头/畸形 Content-Length 等）、HTTPS MITM 抓包与本地 CA、JS 请求/响应钩子、历史检索、实时事件流、截图取证与高亮、Agent 渲染 URL（文本 + 无障碍树 + PNG）。
+- **Agent MCP**：启动时根据 `webfuzz/url.txt` 与 token 自动注册名为 `replayd` 的 HTTP MCP，URL 为回环控制台地址的 `/mcp`，Bearer 以 `${VERMILION_MCP_SECRET_REPLAYD_TOKEN}` 环境变量引用，不写明文 token。工具包括 `replay_request`、`list_flows`、`get_flow`、`capture_repeater`、`render_url`、`render_status`。首次注册默认仅 `worker` 可见，可在 MCP 页调整；已有停用状态和可见性选择不会被后续启动覆盖。
+- **边界**：token、本地 CA 私钥、抓包数据库和截图都可能包含敏感信息，位于本机 `webfuzz`/`data/replayd`，请限制本机其他用户读取；抓包历史默认不会自动清理。仅用于已授权目标。取证渲染依赖系统 Chrome/Edge，首次使用可能下载 headless 组件。
+- 本批随包提供 Windows amd64 的 replayd 二进制；其他平台需要提供对应的 replayd 二进制，并在启动环境中设置 `VERMILION_REPLAYD_URL` 与 `VERMILION_MCP_SECRET_REPLAYD_TOKEN`，WebFuzz 状态/打开接口可继续复用。
+
 
 ## 三、安全控制与隔离执行
 

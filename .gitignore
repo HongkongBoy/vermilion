@@ -92,3 +92,6 @@ web/tsconfig.tsbuildinfo
 /godzilla/logs/
 /minihunt/logs/
 !godzilla/data.template.db
+/webfuzz/token.txt
+/webfuzz/url.txt
+/webfuzz/replayd.pid

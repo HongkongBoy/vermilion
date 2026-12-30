@@ -4,6 +4,7 @@
 package db
 
 import (
+	"database/sql"
 	"fmt"
 	"net/url"
 	"os"
@@ -12,6 +13,8 @@ import (
 
 const (
 	godzillaMCPTokenEnv = "VERMILION_MCP_SECRET_GODZILLA_TOKEN"
+	replaydURLEnv       = "VERMILION_REPLAYD_URL"
+	replaydMCPTokenEnv  = "VERMILION_MCP_SECRET_REPLAYD_TOKEN"
 
 	mobsfURLEnv     = "VERMILION_MOBSF_URL"
 	mobsfAPIKeyEnv  = "VERMILION_MOBSF_API_KEY"
@@ -25,6 +28,9 @@ const (
 // seedLauncherServices 在主 schema/agent 种子之后运行，幂等。
 func (d *DB) seedLauncherServices() error {
 	if err := d.seedGodzillaMCP(); err != nil {
+		return err
+	}
+	if err := d.seedReplaydMCP(); err != nil {
 		return err
 	}
 	return d.syncLauncherMobsfSettings()
@@ -49,6 +55,53 @@ INSERT INTO agent_visibility(agent_id, resource_kind, resource_id, mcp_tool_name
 SELECT a.id, 'mcp', ins.id, '', true FROM ins CROSS JOIN agents a
 ON CONFLICT DO NOTHING`); err != nil {
 		return fmt.Errorf("seed godzilla mcp: %w", err)
+	}
+	return nil
+}
+
+// seedReplaydMCP registers the bundled WebFuzz sidecar. The control URL may
+// change on every launch (the launcher chooses free ports), so an existing row
+// has its URL/auth env refreshed while enabled state and visibility choices
+// remain operator-owned. The token itself never enters the database.
+func (d *DB) seedReplaydMCP() error {
+	baseURL := strings.TrimRight(strings.TrimSpace(os.Getenv(replaydURLEnv)), "/")
+	token := strings.TrimSpace(os.Getenv(replaydMCPTokenEnv))
+	if baseURL == "" || token == "" {
+		return nil
+	}
+	mcpURL := baseURL + "/mcp"
+	tx, err := d.Begin()
+	if err != nil {
+		return fmt.Errorf("begin replayd mcp seed: %w", err)
+	}
+	defer tx.Rollback()
+	var id int64
+	err = tx.QueryRow(`SELECT id FROM mcp_servers WHERE name='replayd' FOR UPDATE`).Scan(&id)
+	switch {
+	case err == sql.ErrNoRows:
+		if err := tx.QueryRow(`INSERT INTO mcp_servers(name,transport,url,env,enabled)
+			VALUES('replayd','http',$1,'{"Authorization":"Bearer ${VERMILION_MCP_SECRET_REPLAYD_TOKEN}"}'::jsonb,true)
+			RETURNING id`, mcpURL).Scan(&id); err != nil {
+			return fmt.Errorf("seed replayd mcp: %w", err)
+		}
+		// Replay tools can issue arbitrary HTTP requests. Default to the worker
+		// only; operators may grant additional agents on the MCP page.
+		if _, err := tx.Exec(`INSERT INTO agent_visibility(agent_id,resource_kind,resource_id,mcp_tool_name,enabled)
+			SELECT id,'mcp',$1,'',true FROM agents WHERE key='worker'
+			ON CONFLICT(agent_id,resource_kind,resource_id,mcp_tool_name) DO NOTHING`, id); err != nil {
+			return fmt.Errorf("seed replayd mcp visibility: %w", err)
+		}
+	case err != nil:
+		return fmt.Errorf("read replayd mcp: %w", err)
+	default:
+		if _, err := tx.Exec(`UPDATE mcp_servers
+			SET transport='http',url=$2,env='{"Authorization":"Bearer ${VERMILION_MCP_SECRET_REPLAYD_TOKEN}"}'::jsonb
+			WHERE id=$1`, id, mcpURL); err != nil {
+			return fmt.Errorf("update replayd mcp: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit replayd mcp seed: %w", err)
 	}
 	return nil
 }
