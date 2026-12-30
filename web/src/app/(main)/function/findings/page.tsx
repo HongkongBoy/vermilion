@@ -22,6 +22,7 @@ import {
   ShieldAlertIcon,
   TrashIcon,
   TriangleAlertIcon,
+  XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -85,6 +86,7 @@ import {
 } from "./_components/findings-table";
 
 const FINDING_LIST_PREFERENCE_KEY = "vermilion_finding_list_preferences";
+const FINDING_LIST_PREFERENCE_VERSION = 2;
 
 // 列表视图:flat = 跨任务平铺大表(默认);grouped = 按任务分组折叠;
 // asset = 左侧资产树 + 右侧该子树下的发现。
@@ -184,6 +186,21 @@ export default function FindingsPage() {
   const filterFingerprint = JSON.stringify([severity, status, vulnclass, task, sort, query]);
   const activeFilterFingerprint = React.useRef(filterFingerprint);
   activeFilterFingerprint.current = filterFingerprint;
+  const hasActiveFilters =
+    severity !== "all" ||
+    status !== "all" ||
+    vulnclass !== "all" ||
+    task !== "all" ||
+    search.trim() !== "" ||
+    query.trim() !== "";
+  const clearFilters = React.useCallback(() => {
+    setSeverity("all");
+    setStatus("all");
+    setVulnclass("all");
+    setTask("all");
+    setSearch("");
+    setQuery("");
+  }, []);
 
   // 一个轻量请求覆盖所有行/视图，避免逐行拉取完整复测历史；等待上一轮完成再轮询。
   React.useEffect(() => {
@@ -216,6 +233,7 @@ export default function FindingsPage() {
     if (raw) {
       try {
         const parsed = JSON.parse(raw) as {
+          version?: unknown;
           view?: unknown;
           severity?: unknown;
           status?: unknown;
@@ -223,6 +241,7 @@ export default function FindingsPage() {
           task?: unknown;
           sort?: unknown;
         };
+        if (parsed.version === FINDING_LIST_PREFERENCE_VERSION) {
         if (FINDING_VIEWS.includes(parsed.view as FindingView)) setView(parsed.view as FindingView);
         if (parsed.severity === "all" || SEVERITIES.includes(parsed.severity as Severity)) {
           setSeverity(parsed.severity as "all" | Severity);
@@ -233,6 +252,7 @@ export default function FindingsPage() {
         if (typeof parsed.vulnclass === "string" && parsed.vulnclass) setVulnclass(parsed.vulnclass);
         if (typeof parsed.task === "string" && parsed.task) setTask(parsed.task);
         if (parsed.sort === "severity" || parsed.sort === "time") setSort(parsed.sort);
+        }
       } catch {
         // Ignore malformed or legacy preferences and retain the defaults.
       }
@@ -244,7 +264,7 @@ export default function FindingsPage() {
     if (!preferencesHydrated) return;
     setLocalStorageValue(
       FINDING_LIST_PREFERENCE_KEY,
-      JSON.stringify({ view, severity, status, vulnclass, task, sort }),
+      JSON.stringify({ version: FINDING_LIST_PREFERENCE_VERSION, view, severity, status, vulnclass, task, sort }),
     );
   }, [preferencesHydrated, severity, sort, status, task, view, vulnclass]);
 
@@ -1040,6 +1060,12 @@ export default function FindingsPage() {
             </SelectContent>
           </Select>
 
+          {hasActiveFilters && (
+            <Button size="sm" variant="ghost" onClick={clearFilters}>
+              <XIcon /> 清除筛选
+            </Button>
+          )}
+
           <Select value={sort} onValueChange={(v) => setSort(v as "severity" | "time")}>
             <SelectTrigger size="sm" className="w-36">
               <SelectValue />
@@ -1072,6 +1098,15 @@ export default function FindingsPage() {
             )}
           </div>
         </div>
+
+        {statsLoaded && stats.total > 0 && hasActiveFilters && filteredTotal === 0 && (
+          <div className="text-muted-foreground flex flex-wrap items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm">
+            <span>当前筛选条件下没有发现；全部发现共 {stats.total} 条。</span>
+            <Button size="sm" variant="outline" onClick={clearFilters}>
+              清除筛选
+            </Button>
+          </div>
+        )}
 
         {view === "flat" && flatListCard}
 
