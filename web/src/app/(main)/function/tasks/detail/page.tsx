@@ -377,11 +377,6 @@ function TaskDetailInner() {
       {/* Top fixed area */}
       <header className="sticky top-0 z-10 flex flex-col gap-2 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:px-6">
         <div className="flex items-center gap-2">
-          <Button asChild variant="outline" size="sm">
-            <Link href="/function/tasks/manage">
-              <ArrowLeftIcon className="size-4" /> 任务管理
-            </Link>
-          </Button>
           <h1 className="min-w-0 flex-1 truncate text-sm font-semibold" title={task.name || task.description}>
             {task.name || task.description}
           </h1>

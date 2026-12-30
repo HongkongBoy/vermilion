@@ -86,15 +86,6 @@ export function TaskRail({ currentId }: { currentId: string }) {
           })
         )}
       </div>
-      <div className="border-t px-3 py-2">
-        <Link
-          prefetch={false}
-          href="/function/tasks/manage"
-          className="text-muted-foreground text-xs hover:underline"
-        >
-          任务管理 / 新建任务 →
-        </Link>
-      </div>
     </div>
   );
 }
