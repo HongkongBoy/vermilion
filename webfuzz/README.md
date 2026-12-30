@@ -7,14 +7,14 @@
 - JS 脚本钩子（onRequest / onResponse / onAssert）
 - 历史检索、实时事件流、证据截图与高精度高亮
 - HTTP MCP：`POST /mcp`（JSON-RPC 2.0，Bearer 鉴权），当前提供 `replay_request`、`capture_repeater`、`list_flows`、`get_flow`、`render_url`、`render_status`
-- 本地工作台 UI：默认浅色主题（Settings → 主题可切换深色）；请求编辑仅自动保存、不自动发送，请求栏顶部和页脚都有「发送」按钮（也支持 Ctrl/⌘+Enter）
+- 本地工作台 UI：默认白色主题（与 vermilion 主页一致；Settings → 主题可切换深色）；右上角有「返回 vermilion」按钮；请求编辑仅自动保存、不自动发送，请求栏顶部和页脚都有「发送」按钮（也支持 Ctrl/⌘+Enter）
 
 ## 来源与许可
 
 - 上游：`Full-Chain-Sentinel-System` 中的 `MITM_Fuzz_Render`（replayd），完整上游说明见同目录 `README.replayd.md`。
 - 本地 UI 补丁：`webfuzz/replayd-local-ui.patch`（MIT），修改上游 `web/` 源码；构建前在 `MITM_Fuzz_Render` 根目录应用。
 - 本次构建版本：`replayd 2.4.1-sentinel`，Go 1.26.3，Windows amd64，前端已内嵌。
-- 二进制 SHA256：`6a99529fa26a98068eae92113ffbc0874384023db218baa7d0726a96088525a6`
+- 二进制 SHA256：`8c9b8a2669f66a04861ab0ca497ed208348ec7f9095ff41eb8ade7b7a7eeed5b`
 - 许可证：MIT，见同目录 `LICENSE`；第三方依赖说明见 `THIRD_PARTY_NOTICES.md`。
 
 ## vermilion 如何启动
@@ -43,7 +43,15 @@
 - Repeater 中编辑请求只会自动保存当前标签，**不会发送**；发送前右侧响应区保持“尚未发送请求”的空态。
 - 发送方式：点击请求栏顶部或页脚的「发送」，或按 `Ctrl+Enter` / `⌘+Enter`。
 - 请求行为 origin-form（如 `GET / HTTP/1.1`）时，必须填好上方的协议与目标主机；absolute-form（如 `GET http://host/path HTTP/1.1`）以请求行为准。
-- 主题：首次默认浅色；Settings → 主题 可切换浅色 / 深色，选择保存在当前浏览器。
+- 主题：首次默认白色（与 vermilion 主页背景一致）；Settings → 主题 可切换浅色 / 深色，选择保存在当前浏览器。
+- 返回：从 vermilion 的「打开 WebFuzz 工作台」或流量详情进入后，右上角显示「← 返回 vermilion」，点击回到 vermilion 的 WebFuzz 页面。
+
+## 从 vermilion 流量发送
+
+1. 在 vermilion 的「流量」页点开一条流量，详情面板顶部有「发送到 WebFuzz」。
+2. 后端读取该流量的原始请求（老数据缺少 Host 时用流量元数据补齐），在 replayd 中创建一个 Repeater 标签（名称形如 `WebFuzz · GET /path HTTP/1.1`）。
+3. 浏览器打开新标签并自动登录 replayd，直接定位到该 Repeater 标签；流量的协议、目标主机/端口会一起预填到目标栏。
+4. 标签只是放进 Repeater，**不会自动发送**；确认目标后点击「发送」或按 `Ctrl/⌘+Enter`。请求/响应正文与 vermilion 的流量记录相互独立。
 
 ## 安全边界
 
@@ -65,6 +73,6 @@ cd ..
 $env:CGO_ENABLED = "0"
 $env:GOTOOLCHAIN = "go1.26.3"   # 或任意 >= 1.26.0 的 Go
 go build -tags embedui -trimpath `
-  -ldflags "-s -w -X main.version=2.4.1-sentinel -X main.commit=sentinel-2.4.1 -X main.buildTime=2026-12-30T16:05:00Z" `
+  -ldflags "-s -w -X main.version=2.4.1-sentinel -X main.commit=sentinel-2.4.1 -X main.buildTime=2026-12-30T16:15:00Z" `
   -o bin\replayd.exe .\cmd\replayd
 ```

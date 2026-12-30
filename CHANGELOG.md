@@ -19,11 +19,12 @@
 - **漏洞回收站**：发现单条/批量删除改为可恢复的软删除，新增回收站列表、恢复和二次确认彻底删除；回收站记录不再进入发现列表、任务发现 Tab、任务报告和报告中心，彻底删除时才移除来源探索节点。系统设置新增默认开启的 `finding_evidence_v2` 开关。
 - **报告中心**：新增 `/function/reports`，支持 Markdown/HTML 模板、必填章节、模板快照、从任务正式 findings 自动生成（含 POC/CVSS/复核状态）、在线编辑与实时预览、不可变版本历史与恢复、源文件下载和 ZIP 报告包（含元数据与证据 JSON）。
 - **WebFuzz（replayd 旁挂）**：随 Windows 包提供 replayd 2.4.1-sentinel（MIT）旁挂二进制与启动脚本；`启动.bat` 自动选择回环端口、生成/复用每机 token、等待 health 就绪并在升级二进制后重启。新增顶部/侧栏/工具宫格的 WebFuzz 入口与状态页，`/api/webfuzz/open` 通过一次性 token 跳转换取 replayd 会话 Cookie；启动时自动注册 `replayd` HTTP MCP（6 个工具，Bearer 环境变量引用，默认仅 worker 可见），旁挂失败不影响核心服务。
+- **WebFuzz 流量联动**：流量详情新增「发送到 WebFuzz」，后端把该流量原始请求（缺失时补 Host）写入 replayd 新 Repeater 标签，自动带协议/目标主机打开并对准该标签；工作台新增「← 返回 vermilion」按钮。
 - **可选安全 MCP 工具包**：设置页与工具宫格新增 Java Chains、MemShellParty 一键可选安装；仅在操作员点击时准备依赖并构建镜像，固定回环端口 17831/17832，挂载 `data/security-plugins` 数据/产物，并自动注册 `java-chains`/`memshell-party` HTTP MCP（默认仅 worker 可见）。支持后台构建/启动进度、启动/停止/卸载、健康检查与错误日志；插件失败不影响核心服务。大依赖由宿主机下载、按 SHA-256 校验并缓存到 `data/security-plugins/cache`，构建时通过 `.cache/` 暂存进上下文；Java Chains 预编译 linux/amd64 适配器（Debian slim + 内嵌 Temurin 8 JRE），MemShellParty 使用本地 `node:22-alpine` + OpenJDK 21，避免拉取慢速大基础镜像。Java Chains 上游许可未声明及 MemShellParty/构建依赖来源已在 `security-plugins/` 文档中说明。
 
 ### 修复
 
-- **WebFuzz 工作台可用性**：replayd 工作台默认改为浅色主题，并在 Settings → 主题提供浅色/深色切换（保存在当前浏览器）。Repeater 请求编辑明确标注“仅自动保存”、不会自动发送；在请求栏顶部新增显眼的「发送」按钮，页脚按钮和 `Ctrl/⌘+Enter` 保留，响应只在发送后显示。UI 改动以 `webfuzz/replayd-local-ui.patch` 保存并随本地 replayd 重新构建。
+- **WebFuzz 工作台可用性**：replayd 工作台默认改为与 vermilion 主页一致的纯白背景（`#ffffff`），并在 Settings → 主题提供浅色/深色切换（保存在当前浏览器）。Repeater 请求编辑明确标注“仅自动保存”、不会自动发送；在请求栏顶部新增显眼的「发送」按钮，页脚按钮和 `Ctrl/⌘+Enter` 保留，响应只在发送后显示。UI 改动以 `webfuzz/replayd-local-ui.patch` 保存并随本地 replayd 重新构建。
 - **回收站入口文案**：发现列表行内垃圾桶的确认弹窗从旧“永久删除、不可撤销”改为“移入回收站”，并提示可在「发现 → 回收站」恢复或彻底删除，避免与真实软删除行为不一致。
 - **任务归档恢复**：修复恢复时把 `task_cyberspace_evidence` 等表重复插入导致主键冲突的问题，并补齐 `task_llm_usage_reservations` 等恢复表白名单；格式 6 旧归档缺少 POC/CVSS/复核/回收站列时自动补默认值，新归档会保存并恢复 `finding_review_events`。
 

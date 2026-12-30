@@ -20,6 +20,7 @@ import {
   Loader2Icon,
   RadioTowerIcon,
   SearchIcon,
+  SendIcon,
   Trash2Icon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -86,6 +87,19 @@ function requestWithHost(raw: string, exchange: TrafficExchange): string {
   return `${raw.slice(0, firstLineEnd + newline.length)}Host: ${host}${newline}${raw.slice(firstLineEnd + newline.length)}`;
 }
 
+function parseTrafficTarget(exchange: TrafficExchange): { scheme: "http" | "https"; target: string } | null {
+  try {
+    const url = new URL(exchange.url);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return {
+      scheme: url.protocol === "https:" ? "https" : "http",
+      target: url.port ? `${url.hostname}:${url.port}` : url.hostname,
+    };
+  } catch {
+    return null;
+  }
+}
+
 // Fixed method set (server filters exact-match); avoids deriving options from a
 // single page, which would only ever list the methods on that page.
 const METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"];
@@ -131,6 +145,7 @@ export default function TrafficPage() {
   const [selected, setSelected] = React.useState<TrafficExchange | null>(null);
   const [detail, setDetail] = React.useState<TrafficDetail | null>(null);
   const [detailLoading, setDetailLoading] = React.useState(false);
+  const [sendingToWebFuzz, setSendingToWebFuzz] = React.useState(false);
 
   const [hosts, setHosts] = React.useState<TrafficHost[]>([]); // target picker
   const [selectedHosts, setSelectedHosts] = React.useState<string[]>([]); // checked in picker
@@ -331,6 +346,38 @@ export default function TrafficPage() {
       alive = false;
     };
   }, [selected]);
+
+  const sendToWebFuzz = React.useCallback(async () => {
+    if (!selected || sendingToWebFuzz) return;
+    const id = selected.id;
+    const host = selected.host;
+    const replayTarget = parseTrafficTarget(selected);
+    const popup = window.open("", "_blank");
+    setSendingToWebFuzz(true);
+    try {
+      const target = await api.sendTrafficToWebFuzz({
+        id,
+        host,
+        ...(replayTarget === null ? {} : { scheme: replayTarget.scheme, target: replayTarget.target }),
+      });
+      if (popup !== null) {
+        popup.location.href = target.open_url;
+      } else {
+        // 弹窗被拦截时退回当前标签页，避免用户不知道标签已创建。
+        window.location.href = target.open_url;
+      }
+      toast.success("已发送到 WebFuzz");
+    } catch (e) {
+      try {
+        popup?.close();
+      } catch {
+        // 弹窗已被浏览器关闭时忽略。
+      }
+      toast.error(`发送到 WebFuzz 失败：${(e as Error).message}`);
+    } finally {
+      setSendingToWebFuzz(false);
+    }
+  }, [selected, sendingToWebFuzz]);
 
   // Toggle direction when re-clicking the active column, else sort the new column
   // newest/largest-first.
@@ -878,9 +925,26 @@ export default function TrafficPage() {
           <aside className="border-border bg-card flex h-[calc(100vh-15rem)] w-[440px] shrink-0 flex-col overflow-hidden border shadow-sm">
             <div className="border-border flex items-center justify-between border-b px-4 py-2">
               <span className="text-xs font-black tracking-wide">流量详情</span>
-              <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
-                ✕ 关闭
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-testid="traffic-to-webfuzz"
+                  disabled={sendingToWebFuzz}
+                  onClick={() => void sendToWebFuzz()}
+                  title="创建 WebFuzz Repeater 标签并在新标签页打开"
+                >
+                  {sendingToWebFuzz ? (
+                    <Loader2Icon className="size-3.5 animate-spin" />
+                  ) : (
+                    <SendIcon className="size-3.5" />
+                  )}
+                  发送到 WebFuzz
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setSelected(null)}>
+                  ✕ 关闭
+                </Button>
+              </div>
             </div>
             <div className="border-border border-b px-4 py-3">
               <div className="flex items-center gap-2">

@@ -1201,6 +1201,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/report-center/reports/{id}/download", s.downloadReportCenterReport)
 	mux.HandleFunc("GET /api/webfuzz/status", s.webfuzzStatus)
 	mux.HandleFunc("GET /api/webfuzz/open", s.webfuzzOpen)
+	mux.HandleFunc("POST /api/webfuzz/traffic", s.webfuzzSendTraffic)
 	mux.HandleFunc("GET /api/security-plugins", s.securityPluginsList)
 	mux.HandleFunc("POST /api/security-plugins/{id}/install", s.securityPluginAction("install"))
 	mux.HandleFunc("POST /api/security-plugins/{id}/start", s.securityPluginAction("start"))

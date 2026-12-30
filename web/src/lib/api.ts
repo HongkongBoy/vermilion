@@ -288,6 +288,7 @@ const API_KEYS = [
   "refreshMcpServer",
   "callMcpTool",
   "webfuzzStatus",
+  "sendTrafficToWebFuzz",
   "securityPlugins",
   "installSecurityPlugin",
   "startSecurityPlugin",

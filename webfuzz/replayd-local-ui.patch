@@ -1,5 +1,5 @@
 diff --git a/web/index.html b/web/index.html
-index b717c3a..c85086d 100644
+index b717c3a..104c6a6 100644
 --- a/web/index.html
 +++ b/web/index.html
 @@ -1,10 +1,10 @@
@@ -12,10 +12,48 @@ index b717c3a..c85086d 100644
 -    <meta name="color-scheme" content="dark" />
 -    <meta name="theme-color" content="#0b0f14" />
 +    <meta name="color-scheme" content="light dark" />
-+    <meta name="theme-color" content="#f5f1e8" />
++    <meta name="theme-color" content="#ffffff" />
      <link rel="icon" href="data:," />
      <meta
        name="description"
+diff --git a/web/src/components/AppShell.tsx b/web/src/components/AppShell.tsx
+index 970a56f..bae220b 100644
+--- a/web/src/components/AppShell.tsx
++++ b/web/src/components/AppShell.tsx
+@@ -1,6 +1,8 @@
++import { useState } from "react";
+ import { Outlet, useLocation } from "react-router-dom";
+ import { useHealth } from "../lib/health";
+ import { getPageMeta } from "../lib/nav";
++import { rememberVermilionReturn } from "../lib/vermilionReturn";
+ import NavRail from "./NavRail";
+ import PageHeader from "./PageHeader";
+ import StatusPill from "./StatusPill";
+@@ -10,6 +12,7 @@ export default function AppShell() {
+   const { pathname } = useLocation();
+   const meta = getPageMeta(pathname);
+   const health = useHealth();
++  const [returnUrl] = useState<string | null>(() => rememberVermilionReturn());
+ 
+   return (
+     <div className="flex h-screen min-w-[1280px] overflow-hidden bg-bg text-ink">
+@@ -20,6 +23,16 @@ export default function AppShell() {
+           kicker={meta.kicker}
+           description={meta.description}
+         >
++          {returnUrl !== null ? (
++            <a
++              data-testid="back-to-vermilion"
++              href={returnUrl}
++              className="btn"
++              title="返回 vermilion 的 WebFuzz 页面"
++            >
++              ← 返回 vermilion
++            </a>
++          ) : null}
+           <StatusPill
+             state={health.state}
+             info={health.info}
 diff --git a/web/src/components/EvidencePanel.tsx b/web/src/components/EvidencePanel.tsx
 index 8831ec0..08f1d6e 100644
 --- a/web/src/components/EvidencePanel.tsx
@@ -66,7 +104,7 @@ index 418d9c6..ad8b31a 100644
  export const HIGHLIGHT_COLORS: HighlightColorSpec[] = [
 diff --git a/web/src/lib/theme.ts b/web/src/lib/theme.ts
 new file mode 100644
-index 0000000..bb42af2
+index 0000000..da45e18
 --- /dev/null
 +++ b/web/src/lib/theme.ts
 @@ -0,0 +1,37 @@
@@ -74,7 +112,7 @@ index 0000000..bb42af2
 +
 +const STORAGE_KEY = "replayd.theme";
 +const THEME_COLOR: Record<ReplaydTheme, string> = {
-+  light: "#f5f1e8",
++  light: "#ffffff",
 +  dark: "#0b0f14",
 +};
 +
@@ -106,6 +144,46 @@ index 0000000..bb42af2
 +
 +export function applyStoredTheme(): void {
 +  applyTheme(readStoredTheme(), false);
++}
+diff --git a/web/src/lib/vermilionReturn.ts b/web/src/lib/vermilionReturn.ts
+new file mode 100644
+index 0000000..291f2fc
+--- /dev/null
++++ b/web/src/lib/vermilionReturn.ts
+@@ -0,0 +1,34 @@
++const STORAGE_KEY = "replayd.vermilionReturn";
++
++/** Only accept the vermilion WebFuzz page as a return target. */
++function normalizeReturn(raw: string | null): string | null {
++  if (raw === null || raw.trim() === "") {
++    return null;
++  }
++  try {
++    const parsed = new URL(raw, window.location.origin);
++    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
++      return null;
++    }
++    if (!parsed.pathname.endsWith("/function/webfuzz")) {
++      return null;
++    }
++    return parsed.toString();
++  } catch {
++    return null;
++  }
++}
++
++/** Read the return target handed over by vermilion and keep it for this tab. */
++export function rememberVermilionReturn(): string | null {
++  try {
++    const fromQuery = normalizeReturn(new URLSearchParams(window.location.search).get("return"));
++    if (fromQuery !== null) {
++      window.sessionStorage.setItem(STORAGE_KEY, fromQuery);
++      return fromQuery;
++    }
++    return normalizeReturn(window.sessionStorage.getItem(STORAGE_KEY));
++  } catch {
++    return null;
++  }
 +}
 diff --git a/web/src/main.tsx b/web/src/main.tsx
 index 8979390..e60d200 100644
@@ -166,7 +244,7 @@ index 2ce917c..524aa94 100644
                  需要访问令牌，请用启动日志中的 URL 打开
                </p>
 diff --git a/web/src/pages/RepeaterPage.tsx b/web/src/pages/RepeaterPage.tsx
-index a1106d4..e19aa1f 100644
+index a1106d4..abed811 100644
 --- a/web/src/pages/RepeaterPage.tsx
 +++ b/web/src/pages/RepeaterPage.tsx
 @@ -79,7 +79,7 @@ function responseBodyView(
@@ -178,7 +256,20 @@ index a1106d4..e19aa1f 100644
    if (status >= 300) return "text-blue-400";
    if (status >= 200) return "text-accent";
    return "text-muted";
-@@ -725,7 +725,23 @@ export default function RepeaterPage() {
+@@ -93,6 +93,12 @@ function formatBytes(size: number): string {
+ 
+ function readStoredTarget(): { scheme: "http" | "https"; host: string } {
+   try {
++    const query = new URLSearchParams(window.location.search);
++    const queryScheme = query.get("scheme");
++    const queryHost = query.get("target");
++    if ((queryScheme === "http" || queryScheme === "https") && queryHost !== null && queryHost.trim() !== "") {
++      return { scheme: queryScheme, host: queryHost.trim() };
++    }
+     const stored = localStorage.getItem(TARGET_STORAGE_KEY);
+     if (stored !== null) {
+       const parsed: unknown = JSON.parse(stored);
+@@ -725,7 +731,23 @@ export default function RepeaterPage() {
              >
                高亮 {requestHighlightCount}
              </button>
@@ -203,7 +294,7 @@ index a1106d4..e19aa1f 100644
            </header>
            <div className="relative flex min-h-0 flex-1 flex-col bg-bg">
              <HighlightLayer
-@@ -872,7 +888,7 @@ export default function RepeaterPage() {
+@@ -872,7 +894,7 @@ export default function RepeaterPage() {
                  {warnings.map((warning, index) => (
                    <span
                      key={`${warning.code}-${index}`}
@@ -212,7 +303,7 @@ index a1106d4..e19aa1f 100644
                    >
                      {warning.message}
                    </span>
-@@ -894,7 +910,7 @@ export default function RepeaterPage() {
+@@ -894,7 +916,7 @@ export default function RepeaterPage() {
                    <span className="text-muted">·</span>
                    <span className="text-muted">{result?.durationMs ?? "—"} ms</span>
                    {response.truncated ? (
@@ -221,7 +312,7 @@ index a1106d4..e19aa1f 100644
                    ) : null}
                  </div>
                  {/* 响应头在上、响应体在下，放在同一个视图里（不再需要切换 Headers） */}
-@@ -911,7 +927,7 @@ export default function RepeaterPage() {
+@@ -911,7 +933,7 @@ export default function RepeaterPage() {
                  {bodyView.hint !== "" ? (
                    <p
                      data-testid="repeater-response-hint"
@@ -230,7 +321,7 @@ index a1106d4..e19aa1f 100644
                    >
                      {bodyView.hint}
                    </p>
-@@ -949,7 +965,7 @@ export default function RepeaterPage() {
+@@ -949,7 +971,7 @@ export default function RepeaterPage() {
                    <EmptyState
                      testId="repeater-response-empty"
                      title="尚未发送请求"
@@ -239,7 +330,7 @@ index a1106d4..e19aa1f 100644
                      hint="origin-form 请求（GET /path）会使用上方目标栏"
                    />
                  </div>
-@@ -978,7 +994,7 @@ export default function RepeaterPage() {
+@@ -978,7 +1000,7 @@ export default function RepeaterPage() {
            onClick={() => void send()}
            aria-keyshortcuts="Meta+Enter Control+Enter"
          >
@@ -248,7 +339,7 @@ index a1106d4..e19aa1f 100644
            <kbd className="kbd">⌘↵</kbd>
          </button>
        </footer>
-@@ -987,7 +1003,7 @@ export default function RepeaterPage() {
+@@ -987,7 +1009,7 @@ export default function RepeaterPage() {
          <p
            role="status"
            data-testid="highlight-notice"
@@ -339,7 +430,7 @@ index f0bf288..c35dd43 100644
              </div>
            </InfoCard>
 diff --git a/web/src/styles.css b/web/src/styles.css
-index 820bea4..59385a2 100644
+index 820bea4..adb11fc 100644
 --- a/web/src/styles.css
 +++ b/web/src/styles.css
 @@ -8,18 +8,41 @@
@@ -358,17 +449,17 @@ index 820bea4..59385a2 100644
  
 +/* 默认使用浅色（由 index.html 的 data-theme + theme.ts 设置）；深色保留给偏好暗色的用户。 */
 +:root[data-theme="light"] {
-+  --color-bg: #f5f1e8;
-+  --color-panel: #fffdf7;
-+  --color-line: #ddd4c3;
-+  --color-ink: #29251f;
-+  --color-muted: #6f6758;
++  --color-bg: #ffffff;
++  --color-panel: #ffffff;
++  --color-line: #e4e4e7;
++  --color-ink: #18181b;
++  --color-muted: #71717a;
 +  --color-accent: #0f766e;
 +  --color-danger: #b42318;
 +  --color-warn: #a15c07;
-+  --color-hover: #efe6d5;
-+  --color-line-strong: #c8beab;
-+  --color-scrollbar: #c8beab;
++  --color-hover: #f4f4f5;
++  --color-line-strong: #d4d4d8;
++  --color-scrollbar: #d4d4d8;
 +}
 +
  @layer base {

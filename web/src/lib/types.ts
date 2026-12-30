@@ -837,6 +837,11 @@ export interface WebFuzzStatus {
   mcp: WebFuzzMCPStatus;
 }
 
+export interface WebFuzzTrafficResponse {
+  tab_id: string;
+  open_url: string;
+}
+
 // ---- 安全 MCP 工具包（可选安装的本地容器） ----
 export interface SecurityPluginJob {
   state: "installing" | "starting" | "stopping" | "uninstalling" | "done" | "error" | string;

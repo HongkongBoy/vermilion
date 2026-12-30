@@ -17,6 +17,7 @@ import type {
   UpdateCheck,
   SecurityPluginsResponse,
   WebFuzzStatus,
+  WebFuzzTrafficResponse,
 } from "@/lib/types";
 
 export const miscApi = {
@@ -57,6 +58,8 @@ export const miscApi = {
 
   // ---- WebFuzz (replayd sidecar) ----
   webfuzzStatus: () => get<WebFuzzStatus>("/webfuzz/status"),
+  sendTrafficToWebFuzz: (payload: { id: string; host: string; scheme?: string; target?: string }) =>
+    post<WebFuzzTrafficResponse>("/webfuzz/traffic", payload),
 
   // ---- optional security MCP plugin packs (local Docker) ----
   securityPlugins: () => get<SecurityPluginsResponse>("/security-plugins"),

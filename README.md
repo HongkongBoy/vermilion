@@ -321,7 +321,8 @@ CTF 是 1.0.4 新增的按需场景：默认不自动播种，在 **功能 → �
 - **随包与启动**：Windows 包增加 `webfuzz/replayd.exe`、`webfuzz/ensure-webfuzz.ps1` 与许可证/说明。`启动.bat` 会自动准备旁挂：选择空闲控制台端口和 MITM 代理端口、复用/生成 `webfuzz/token.txt`、通过子进程环境变量传入 token、等待 `/api/health` 正常后写入 `webfuzz/url.txt`。数据目录为 `data/replayd`，与其他运行数据一样持久保留。
 - **复用与升级**：重复启动会复用健康且数据目录匹配的现有 replayd 实例；替换 `webfuzz/replayd.exe` 后，下次启动会比较修改时间并重启旧实例。replayd 不可用或启动失败不会阻止 vermilion 核心服务启动。
 - **WebFuzz 页面**：导航新增 **WebFuzz** 入口（`/function/webfuzz`），显示旁挂运行状态、控制台地址、MITM 代理端口、版本、流量数、MCP 注册与工具数量。点击「打开 WebFuzz 工作台」会在新标签页打开 replayd 独立界面，首次访问通过 `GET /api/webfuzz/open` 的 302 跳转用 token 换取 HttpOnly 会话 Cookie，随后地址栏回到不带 token 的干净 URL。状态接口和页面均不回显 token。
-- **工作台 UI（本地补丁）**：默认浅色主题，可在 Settings → 主题切换浅色 / 深色；选择保存在当前浏览器。Repeater 的请求编辑只会自动保存、**不会自动发送**，响应仅在发送后显示；请求栏顶部和页脚都有「发送」按钮，也支持 `Ctrl/⌘+Enter`。补丁见 [webfuzz/replayd-local-ui.patch](webfuzz/replayd-local-ui.patch)。
+- **工作台 UI（本地补丁）**：默认白色主题（与 vermilion 主页背景一致），可在 Settings → 主题切换浅色 / 深色；选择保存在当前浏览器。Repeater 的请求编辑只会自动保存、**不会自动发送**，响应仅在发送后显示；请求栏顶部和页脚都有「发送」按钮，也支持 `Ctrl/⌘+Enter`。工作台右上角有「← 返回 vermilion」按钮，回到 vermilion 的 WebFuzz 页面。补丁见 [webfuzz/replayd-local-ui.patch](webfuzz/replayd-local-ui.patch)。
+- **流量联动**：vermilion 的「流量」页详情面板新增「发送到 WebFuzz」。后端读取该流量原始请求（缺少 Host 时从流量元数据补齐），在 replayd 新建 Repeater 标签并打开；协议、目标主机/端口自动预填，**仍不会自动发送**，需手动点发送或按 `Ctrl/⌘+Enter`。测试标签可自行关闭删除。
 - **为什么新标签而不是子路径反代**：replayd 的 Vite `base`、REST/WS/MCP 路径、React Router 与内置截图页全部基于根路径；原样反代到 `/webfuzz` 子路径会破坏资源、WebSocket 与取证功能。因此本批采用独立 loopback origin + 新标签打开。
 - **能力**：字节保真 Repeater（header 顺序/重复头/畸形 Content-Length 等）、HTTPS MITM 抓包与本地 CA、JS 请求/响应钩子、历史检索、实时事件流、截图取证与高亮、Agent 渲染 URL（文本 + 无障碍树 + PNG）。
 - **Agent MCP**：启动时根据 `webfuzz/url.txt` 与 token 自动注册名为 `replayd` 的 HTTP MCP，URL 为回环控制台地址的 `/mcp`，Bearer 以 `${VERMILION_MCP_SECRET_REPLAYD_TOKEN}` 环境变量引用，不写明文 token。工具包括 `replay_request`、`list_flows`、`get_flow`、`capture_repeater`、`render_url`、`render_status`。首次注册默认仅 `worker` 可见，可在 MCP 页调整；已有停用状态和可见性选择不会被后续启动覆盖。
