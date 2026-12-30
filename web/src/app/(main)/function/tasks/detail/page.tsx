@@ -12,7 +12,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { ArchiveIcon, ArrowLeftIcon, BrainIcon, CheckIcon, CircleAlertIcon, PauseIcon, PlayIcon } from "lucide-react";
+import { ArchiveIcon, ArrowLeftIcon, BrainIcon, CheckIcon, CircleAlertIcon, PauseIcon, PlayIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
 import { StatusBadge } from "@/components/status-badge";
@@ -43,7 +43,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
-import type { LLMProfile, Task } from "@/lib/types";
+import type { DeleteTaskOptions, LLMProfile, Task } from "@/lib/types";
 
 import { AssetsTab } from "./_tabs/assets-tab";
 import { BroadcastTab } from "./_tabs/broadcast-tab";
@@ -60,6 +60,7 @@ import { SoftwareAuditPanel } from "./_tabs/software-audit-panel";
 import { TopologyTab } from "./_tabs/topology-tab";
 import { TrajectoryTab } from "./_tabs/trajectory-tab";
 import { TaskRail } from "./task-rail";
+import { DeleteTaskDialog } from "../_components/delete-task-dialog";
 
 const TABS = [
   { value: "sessions", label: "会话" },
@@ -318,6 +319,21 @@ function TaskDetailInner() {
     }
   }
 
+  async function deleteTask(id: string, options: DeleteTaskOptions) {
+    try {
+      const result = await api.deleteTask(id, options);
+      if (result.cleanup_warning) {
+        toast.warning(`任务已删除；部分关联数据清理未完成：${result.cleanup_warning}`);
+      } else {
+        toast.success("任务已删除");
+      }
+      router.replace("/function/tasks");
+    } catch (error) {
+      toast.error(`删除失败：${(error as Error).message}`);
+      throw error;
+    }
+  }
+
   if (!task) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-center">
@@ -415,6 +431,15 @@ function TaskDetailInner() {
             {controlIcon}
             {controlLabel}
           </Button>
+          <DeleteTaskDialog
+            task={task}
+            onDelete={deleteTask}
+            trigger={
+              <Button size="sm" variant="outline">
+                <Trash2Icon className="text-destructive" data-icon="inline-start" /> 删除
+              </Button>
+            }
+          />
         </div>
         <p className="truncate text-xs text-muted-foreground">{task.goal}</p>
         {/* Tabs */}
