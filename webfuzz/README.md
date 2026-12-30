@@ -7,12 +7,14 @@
 - JS 脚本钩子（onRequest / onResponse / onAssert）
 - 历史检索、实时事件流、证据截图与高精度高亮
 - HTTP MCP：`POST /mcp`（JSON-RPC 2.0，Bearer 鉴权），当前提供 `replay_request`、`capture_repeater`、`list_flows`、`get_flow`、`render_url`、`render_status`
+- 本地工作台 UI：默认浅色主题（Settings → 主题可切换深色）；请求编辑仅自动保存、不自动发送，请求栏顶部和页脚都有「发送」按钮（也支持 Ctrl/⌘+Enter）
 
 ## 来源与许可
 
 - 上游：`Full-Chain-Sentinel-System` 中的 `MITM_Fuzz_Render`（replayd），完整上游说明见同目录 `README.replayd.md`。
+- 本地 UI 补丁：`webfuzz/replayd-local-ui.patch`（MIT），修改上游 `web/` 源码；构建前在 `MITM_Fuzz_Render` 根目录应用。
 - 本次构建版本：`replayd 2.4.1-sentinel`，Go 1.26.3，Windows amd64，前端已内嵌。
-- 二进制 SHA256：`88df51434f23bef5773a2fcd71968dc701fb5a604e8bf98873d4ffe68eea4ff8`
+- 二进制 SHA256：`6a99529fa26a98068eae92113ffbc0874384023db218baa7d0726a96088525a6`
 - 许可证：MIT，见同目录 `LICENSE`；第三方依赖说明见 `THIRD_PARTY_NOTICES.md`。
 
 ## vermilion 如何启动
@@ -36,6 +38,13 @@
 
 > 说明：仓库 `.gitignore` 忽略 `*.exe`，所以 `webfuzz/replayd.exe` 是本地/发布包构建产物，不随 Git 源码提交；当前本地部署已放入该文件。干净检出源码后需按下方构建步骤生成它（或从发布包复制），否则 `启动.bat` 会跳过 WebFuzz。
 
+## 工作台使用要点
+
+- Repeater 中编辑请求只会自动保存当前标签，**不会发送**；发送前右侧响应区保持“尚未发送请求”的空态。
+- 发送方式：点击请求栏顶部或页脚的「发送」，或按 `Ctrl+Enter` / `⌘+Enter`。
+- 请求行为 origin-form（如 `GET / HTTP/1.1`）时，必须填好上方的协议与目标主机；absolute-form（如 `GET http://host/path HTTP/1.1`）以请求行为准。
+- 主题：首次默认浅色；Settings → 主题 可切换浅色 / 深色，选择保存在当前浏览器。
+
 ## 安全边界
 
 - 只监听 `127.0.0.1`，不向局域网开放；请不要把 `-listen` 改成 `0.0.0.0`。
@@ -48,6 +57,7 @@
 
 ```powershell
 # 在 MITM_Fuzz_Render 的临时副本中执行
+git apply <vermilion源码>\webfuzz\replayd-local-ui.patch
 cd web
 pnpm install --frozen-lockfile --config.confirmModulesPurge=false
 pnpm build
@@ -55,6 +65,6 @@ cd ..
 $env:CGO_ENABLED = "0"
 $env:GOTOOLCHAIN = "go1.26.3"   # 或任意 >= 1.26.0 的 Go
 go build -tags embedui -trimpath `
-  -ldflags "-s -w -X main.version=2.4.1-sentinel -X main.commit=sentinel-2.4.1 -X main.buildTime=2026-12-30T05:50:00Z" `
+  -ldflags "-s -w -X main.version=2.4.1-sentinel -X main.commit=sentinel-2.4.1 -X main.buildTime=2026-12-30T16:05:00Z" `
   -o bin\replayd.exe .\cmd\replayd
 ```

@@ -1,0 +1,411 @@
+diff --git a/web/index.html b/web/index.html
+index b717c3a..c85086d 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -1,10 +1,10 @@
+ <!doctype html>
+-<html lang="zh-CN">
++<html lang="zh-CN" data-theme="light">
+   <head>
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+-    <meta name="color-scheme" content="dark" />
+-    <meta name="theme-color" content="#0b0f14" />
++    <meta name="color-scheme" content="light dark" />
++    <meta name="theme-color" content="#f5f1e8" />
+     <link rel="icon" href="data:," />
+     <meta
+       name="description"
+diff --git a/web/src/components/EvidencePanel.tsx b/web/src/components/EvidencePanel.tsx
+index 8831ec0..08f1d6e 100644
+--- a/web/src/components/EvidencePanel.tsx
++++ b/web/src/components/EvidencePanel.tsx
+@@ -335,13 +335,13 @@ export default function EvidencePanel({ onHide }: { onHide: () => void }) {
+             {result?.reason !== undefined && result.reason !== "" ? (
+               <div className="flex gap-2">
+                 <dt className="shrink-0">不可直嵌</dt>
+-                <dd className="text-yellow-400/90">{result.reason}</dd>
++                <dd className="text-warn/90">{result.reason}</dd>
+               </div>
+             ) : null}
+             {result?.truncated === true ? (
+               <div className="flex gap-2">
+                 <dt className="shrink-0">提示</dt>
+-                <dd className="text-yellow-400/90">内容已截断</dd>
++                <dd className="text-warn/90">内容已截断</dd>
+               </div>
+             ) : null}
+           </dl>
+diff --git a/web/src/components/NavRail.tsx b/web/src/components/NavRail.tsx
+index b82f8e6..2c9c6ec 100644
+--- a/web/src/components/NavRail.tsx
++++ b/web/src/components/NavRail.tsx
+@@ -123,8 +123,8 @@ export default function NavRail() {
+                 [
+                   "group flex items-center gap-2.5 rounded-md border px-2.5 py-2 transition-opacity duration-100",
+                   isActive
+-                    ? "border-line bg-[#16202c] text-ink"
+-                    : "border-transparent text-muted hover:bg-[#0f1620] hover:text-ink",
++                    ? "border-line bg-hover text-ink"
++                    : "border-transparent text-muted hover:bg-hover hover:text-ink",
+                 ].join(" ")
+               }
+             >
+diff --git a/web/src/lib/highlights.ts b/web/src/lib/highlights.ts
+index 418d9c6..ad8b31a 100644
+--- a/web/src/lib/highlights.ts
++++ b/web/src/lib/highlights.ts
+@@ -32,7 +32,7 @@ export const DEFAULT_HIGHLIGHT_COLOR: HighlightColorSpec = {
+   key: "yellow",
+   label: "黄",
+   mark: "rgba(250, 204, 21, 0.52)",
+-  dot: "bg-yellow-400",
++  dot: "bg-warn",
+ };
+ 
+ export const HIGHLIGHT_COLORS: HighlightColorSpec[] = [
+diff --git a/web/src/lib/theme.ts b/web/src/lib/theme.ts
+new file mode 100644
+index 0000000..bb42af2
+--- /dev/null
++++ b/web/src/lib/theme.ts
+@@ -0,0 +1,37 @@
++export type ReplaydTheme = "light" | "dark";
++
++const STORAGE_KEY = "replayd.theme";
++const THEME_COLOR: Record<ReplaydTheme, string> = {
++  light: "#f5f1e8",
++  dark: "#0b0f14",
++};
++
++/** 未选择过主题时默认浅色，避免首次打开就是满屏暗色。 */
++export function readStoredTheme(): ReplaydTheme {
++  try {
++    return window.localStorage.getItem(STORAGE_KEY) === "dark" ? "dark" : "light";
++  } catch {
++    return "light";
++  }
++}
++
++export function applyTheme(theme: ReplaydTheme, persist = true): void {
++  const root = document.documentElement;
++  root.dataset.theme = theme;
++  root.style.colorScheme = theme;
++  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
++  if (meta !== null) {
++    meta.content = THEME_COLOR[theme];
++  }
++  if (persist) {
++    try {
++      window.localStorage.setItem(STORAGE_KEY, theme);
++    } catch {
++      // 隐私模式或禁用 localStorage 时仅本次会话生效
++    }
++  }
++}
++
++export function applyStoredTheme(): void {
++  applyTheme(readStoredTheme(), false);
++}
+diff --git a/web/src/main.tsx b/web/src/main.tsx
+index 8979390..e60d200 100644
+--- a/web/src/main.tsx
++++ b/web/src/main.tsx
+@@ -2,8 +2,11 @@ import { StrictMode } from "react";
+ import { createRoot } from "react-dom/client";
+ import { BrowserRouter } from "react-router-dom";
+ import App from "./App";
++import { applyStoredTheme } from "./lib/theme";
+ import "./styles.css";
+ 
++applyStoredTheme();
++
+ const rootElement = document.getElementById("root");
+ 
+ if (rootElement === null) {
+diff --git a/web/src/pages/HistoryPage.tsx b/web/src/pages/HistoryPage.tsx
+index 2ce917c..524aa94 100644
+--- a/web/src/pages/HistoryPage.tsx
++++ b/web/src/pages/HistoryPage.tsx
+@@ -64,7 +64,7 @@ function methodColor(method: string): string {
+       return "text-blue-400";
+     case "PUT":
+     case "PATCH":
+-      return "text-yellow-400";
++    return "text-warn";
+     case "DELETE":
+       return "text-danger";
+     default:
+@@ -74,7 +74,7 @@ function methodColor(method: string): string {
+ 
+ function statusColor(status: number): string {
+   if (status >= 500) return "text-danger";
+-  if (status >= 400) return "text-yellow-400";
++    if (status >= 400) return "text-warn";
+   if (status >= 300) return "text-blue-400";
+   if (status >= 200) return "text-accent";
+   return "text-muted";
+@@ -370,7 +370,7 @@ export default function HistoryPage() {
+         <p
+           role="status"
+           data-testid="history-notice"
+-          className="shrink-0 border-b border-line bg-yellow-500/10 px-5 py-2 text-[11px] text-yellow-400"
++              className="shrink-0 border-b border-line bg-warn/10 px-5 py-2 text-[11px] text-warn"
+         >
+           {notice}
+         </p>
+@@ -383,8 +383,8 @@ export default function HistoryPage() {
+             data-testid="history-auth-required"
+             className="flex flex-1 items-center justify-center"
+           >
+-            <div className="w-full max-w-[520px] rounded-lg border border-yellow-500/40 bg-yellow-500/10 px-5 py-6 text-center">
+-              <p className="text-[13px] font-medium text-yellow-400">需要访问令牌</p>
++          <div className="w-full max-w-[520px] rounded-lg border border-warn/40 bg-warn/10 px-5 py-6 text-center">
++            <p className="text-[13px] font-medium text-warn">需要访问令牌</p>
+               <p className="mt-2 text-[12px] leading-relaxed text-ink">
+                 需要访问令牌，请用启动日志中的 URL 打开
+               </p>
+diff --git a/web/src/pages/RepeaterPage.tsx b/web/src/pages/RepeaterPage.tsx
+index a1106d4..e19aa1f 100644
+--- a/web/src/pages/RepeaterPage.tsx
++++ b/web/src/pages/RepeaterPage.tsx
+@@ -79,7 +79,7 @@ function responseBodyView(
+ 
+ function statusColor(status: number): string {
+   if (status >= 500) return "text-danger";
+-  if (status >= 400) return "text-yellow-400";
++    if (status >= 400) return "text-warn";
+   if (status >= 300) return "text-blue-400";
+   if (status >= 200) return "text-accent";
+   return "text-muted";
+@@ -725,7 +725,23 @@ export default function RepeaterPage() {
+             >
+               高亮 {requestHighlightCount}
+             </button>
+-            <span className="badge">{tabSaving ? "保存中…" : "RAW · 自动保存"}</span>
++            <span
++              className="badge"
++              title="编辑只会自动保存当前标签，不会发送请求；请点击发送或按 Ctrl/⌘+Enter"
++            >
++              {tabSaving ? "保存中…" : "RAW · 仅自动保存"}
++            </span>
++            <button
++              type="button"
++              data-testid="repeater-send-header"
++              className="btn btn-primary h-6 px-2 text-[11px]"
++              disabled={sending || activeTab === null}
++              onClick={() => void send()}
++              aria-keyshortcuts="Meta+Enter Control+Enter"
++              title="发送当前请求（Ctrl/⌘+Enter）"
++            >
++              {sending ? "发送中…" : "发送"}
++            </button>
+           </header>
+           <div className="relative flex min-h-0 flex-1 flex-col bg-bg">
+             <HighlightLayer
+@@ -872,7 +888,7 @@ export default function RepeaterPage() {
+                 {warnings.map((warning, index) => (
+                   <span
+                     key={`${warning.code}-${index}`}
+-                    className="inline-flex w-fit items-center rounded border border-yellow-500/40 bg-yellow-500/10 px-1.5 py-0.5 font-mono text-[10px] text-yellow-400"
++                    className="inline-flex w-fit items-center rounded border border-warn/40 bg-warn/10 px-1.5 py-0.5 font-mono text-[10px] text-warn"
+                   >
+                     {warning.message}
+                   </span>
+@@ -894,7 +910,7 @@ export default function RepeaterPage() {
+                   <span className="text-muted">·</span>
+                   <span className="text-muted">{result?.durationMs ?? "—"} ms</span>
+                   {response.truncated ? (
+-                    <span className="badge border-yellow-500/40 text-yellow-400">已截断</span>
++                    <span className="badge border-warn/40 text-warn">已截断</span>
+                   ) : null}
+                 </div>
+                 {/* 响应头在上、响应体在下，放在同一个视图里（不再需要切换 Headers） */}
+@@ -911,7 +927,7 @@ export default function RepeaterPage() {
+                 {bodyView.hint !== "" ? (
+                   <p
+                     data-testid="repeater-response-hint"
+-                    className="border-b border-line px-3 py-1.5 text-[11px] text-yellow-400"
++                    className="border-b border-line px-3 py-1.5 text-[11px] text-warn"
+                   >
+                     {bodyView.hint}
+                   </p>
+@@ -949,7 +965,7 @@ export default function RepeaterPage() {
+                   <EmptyState
+                     testId="repeater-response-empty"
+                     title="尚未发送请求"
+-                    description="编辑左侧请求后，按 ⌘↵ 或点击发送按钮，状态行、响应头与响应体会显示在这里。"
++                    description="编辑左侧请求不会自动发送；按 ⌘↵ 或点击「发送」后，状态行、响应头与响应体会显示在这里。"
+                     hint="origin-form 请求（GET /path）会使用上方目标栏"
+                   />
+                 </div>
+@@ -978,7 +994,7 @@ export default function RepeaterPage() {
+           onClick={() => void send()}
+           aria-keyshortcuts="Meta+Enter Control+Enter"
+         >
+-          {sending ? "取消" : "发送"}
++          {sending ? "发送中…" : "发送"}
+           <kbd className="kbd">⌘↵</kbd>
+         </button>
+       </footer>
+@@ -987,7 +1003,7 @@ export default function RepeaterPage() {
+         <p
+           role="status"
+           data-testid="highlight-notice"
+-          className="absolute bottom-14 left-1/2 z-30 -translate-x-1/2 rounded border border-yellow-500/40 bg-yellow-500/10 px-3 py-1 text-[11px] text-yellow-400"
++            className="absolute bottom-14 left-1/2 z-30 -translate-x-1/2 rounded border border-warn/40 bg-warn/10 px-3 py-1 text-[11px] text-warn"
+         >
+           {highlightNotice}
+         </p>
+diff --git a/web/src/pages/ScriptsPage.tsx b/web/src/pages/ScriptsPage.tsx
+index 446ed43..2fca1fd 100644
+--- a/web/src/pages/ScriptsPage.tsx
++++ b/web/src/pages/ScriptsPage.tsx
+@@ -211,8 +211,8 @@ export default function ScriptsPage() {
+                     aria-current={item.id === draft.id}
+                     className={`w-full rounded border px-2 py-1.5 text-left ${
+                       item.id === draft.id
+-                        ? "border-line bg-[#16202c] text-ink"
+-                        : "border-transparent text-muted hover:bg-[#0f1620] hover:text-ink"
++                        ? "border-line bg-hover text-ink"
++                        : "border-transparent text-muted hover:bg-hover hover:text-ink"
+                     }`}
+                     onClick={() => {
+                       setDraft(toDraft(item));
+diff --git a/web/src/pages/SettingsPage.tsx b/web/src/pages/SettingsPage.tsx
+index f0bf288..c35dd43 100644
+--- a/web/src/pages/SettingsPage.tsx
++++ b/web/src/pages/SettingsPage.tsx
+@@ -4,6 +4,7 @@ import { ApiError } from "../lib/api";
+ import { subscribe } from "../lib/events";
+ import { displayValue, formatVersion } from "../lib/format";
+ import { getMcpInfo, testMcpHandshake, type McpHandshake, type McpInfo } from "../lib/mcp";
++import { applyTheme, readStoredTheme, type ReplaydTheme } from "../lib/theme";
+ import {
+   caDownloadUrl,
+   diagnoseProxy,
+@@ -78,6 +79,7 @@ export default function SettingsPage() {
+   const navigate = useNavigate();
+ 
+   const [status, setStatus] = useState<ProxyStatus | null>(null);
++  const [theme, setTheme] = useState<ReplaydTheme>(() => readStoredTheme());
+   const [listen, setListen] = useState(readStoredListen);
+   const [busy, setBusy] = useState(false);
+   const [errorText, setErrorText] = useState("");
+@@ -388,7 +390,7 @@ export default function SettingsPage() {
+                   {diagnose !== null ? (
+                     <span
+                       data-testid="ca-diagnose-result"
+-                      className={`font-mono text-[11px] ${diagnose.trusted ? "text-accent" : "text-yellow-400"}`}
++            className={`font-mono text-[11px] ${diagnose.trusted ? "text-accent" : "text-warn"}`}
+                     >
+                       {diagnose.trusted ? "本机已信任" : "尚未信任"}
+                     </span>
+@@ -600,9 +602,34 @@ export default function SettingsPage() {
+ 
+           <InfoCard title="主题" caption="界面外观" testId="settings-theme">
+             <div className="p-4">
+-              <p className="text-[13px] text-ink">暗色（唯一主题）</p>
++              <div className="flex flex-wrap items-center gap-2" role="group" aria-label="界面主题">
++                <button
++                  type="button"
++                  data-testid="theme-light"
++                  aria-pressed={theme === "light"}
++                  className={`btn ${theme === "light" ? "btn-primary" : ""}`}
++                  onClick={() => {
++                    setTheme("light");
++                    applyTheme("light");
++                  }}
++                >
++                  浅色（默认）
++                </button>
++                <button
++                  type="button"
++                  data-testid="theme-dark"
++                  aria-pressed={theme === "dark"}
++                  className={`btn ${theme === "dark" ? "btn-primary" : ""}`}
++                  onClick={() => {
++                    setTheme("dark");
++                    applyTheme("dark");
++                  }}
++                >
++                  深色
++                </button>
++              </div>
+               <p className="mt-2 text-[11px] leading-relaxed text-muted">
+-                固定暗色，不提供主题切换。
++                未选择过时默认浅色；切换会保存在当前浏览器，只影响这台机器上的工作台外观。
+               </p>
+             </div>
+           </InfoCard>
+diff --git a/web/src/styles.css b/web/src/styles.css
+index 820bea4..59385a2 100644
+--- a/web/src/styles.css
++++ b/web/src/styles.css
+@@ -8,18 +8,41 @@
+   --color-muted: #94a3b8;
+   --color-accent: #34d399;
+   --color-danger: #f87171;
++  --color-warn: #fbbf24;
++  --color-hover: #16202c;
++  --color-line-strong: #334155;
++  --color-scrollbar: #2b3644;
+ 
+   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC",
+     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+ }
+ 
++/* 默认使用浅色（由 index.html 的 data-theme + theme.ts 设置）；深色保留给偏好暗色的用户。 */
++:root[data-theme="light"] {
++  --color-bg: #f5f1e8;
++  --color-panel: #fffdf7;
++  --color-line: #ddd4c3;
++  --color-ink: #29251f;
++  --color-muted: #6f6758;
++  --color-accent: #0f766e;
++  --color-danger: #b42318;
++  --color-warn: #a15c07;
++  --color-hover: #efe6d5;
++  --color-line-strong: #c8beab;
++  --color-scrollbar: #c8beab;
++}
++
+ @layer base {
+   html {
+     color-scheme: dark;
+     background-color: var(--color-bg);
+   }
+ 
++  html[data-theme="light"] {
++    color-scheme: light;
++  }
++
+   body {
+     margin: 0;
+     min-width: 1280px;
+@@ -55,12 +78,12 @@
+   }
+ 
+   ::-webkit-scrollbar-track {
+-    background: #0b0f14;
++    background: var(--color-bg);
+   }
+ 
+   ::-webkit-scrollbar-thumb {
+-    background: #2b3644;
+-    border: 2px solid #0b0f14;
++    background: var(--color-scrollbar);
++    border: 2px solid var(--color-bg);
+     border-radius: 8px;
+   }
+ }
+@@ -72,7 +95,7 @@
+   }
+ 
+   .btn:hover:not(:disabled) {
+-    @apply border-[#334155] bg-[#16202c];
++    @apply border-line-strong bg-hover;
+   }
+ 
+   .btn:disabled {

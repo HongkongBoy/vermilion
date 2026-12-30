@@ -23,6 +23,7 @@
 
 ### 修复
 
+- **WebFuzz 工作台可用性**：replayd 工作台默认改为浅色主题，并在 Settings → 主题提供浅色/深色切换（保存在当前浏览器）。Repeater 请求编辑明确标注“仅自动保存”、不会自动发送；在请求栏顶部新增显眼的「发送」按钮，页脚按钮和 `Ctrl/⌘+Enter` 保留，响应只在发送后显示。UI 改动以 `webfuzz/replayd-local-ui.patch` 保存并随本地 replayd 重新构建。
 - **回收站入口文案**：发现列表行内垃圾桶的确认弹窗从旧“永久删除、不可撤销”改为“移入回收站”，并提示可在「发现 → 回收站」恢复或彻底删除，避免与真实软删除行为不一致。
 - **任务归档恢复**：修复恢复时把 `task_cyberspace_evidence` 等表重复插入导致主键冲突的问题，并补齐 `task_llm_usage_reservations` 等恢复表白名单；格式 6 旧归档缺少 POC/CVSS/复核/回收站列时自动补默认值，新归档会保存并恢复 `finding_review_events`。
 
