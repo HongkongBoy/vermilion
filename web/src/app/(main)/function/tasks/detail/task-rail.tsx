@@ -8,7 +8,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { Trash2Icon } from "lucide-react";
+import { ArchiveIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -213,7 +213,12 @@ export function TaskRail({ currentId }: { currentId: string }) {
           })
         )}
       </div>
-      <div className="border-t px-3 py-2">
+      <div className="flex flex-col gap-2 border-t px-3 py-2">
+        <Button asChild size="sm" variant="outline" className="w-full">
+          <Link prefetch={false} href="/function/tasks/manage">
+            <ArchiveIcon /> 任务归档 / 管理
+          </Link>
+        </Button>
         <BulkDeleteTasksDialog
           ids={[...selectedIds]}
           onDelete={deleteSelected}

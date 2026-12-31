@@ -309,7 +309,7 @@ function compareTasks(left: Task, right: Task, field: TaskSortField, direction: 
   return -compareTaskIDs(left.id, right.id);
 }
 
-export default function TasksPage() {
+function LegacyTasksPage() {
   const [activeTab, setActiveTab] = React.useState("current");
   const [tasks, setTasks] = React.useState<Task[]>([]);
   const [categories, setCategories] = React.useState<TaskCategory[]>([]);
@@ -1044,6 +1044,97 @@ export default function TasksPage() {
         <TaskArchivesPanel onChanged={load} />
       </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+/**
+ * 任务归档与管理：旧的任务中心卡片列表不再展示。
+ * 当前任务统一在新三栏工作台；这里保留新建任务抽屉、归档任务、场景与并发设置。
+ */
+export default function TasksPage() {
+  const [tasks, setTasks] = React.useState<Task[]>([]);
+  const [categories, setCategories] = React.useState<TaskCategory[]>([]);
+  const [loaded, setLoaded] = React.useState(false);
+
+  const load = React.useCallback(() => {
+    void Promise.all([api.tasks(), api.taskCategories()])
+      .then(([taskResp, categoryResp]) => {
+        setTasks(taskResp.tasks || []);
+        setCategories(categoryResp);
+      })
+      .catch(() => {
+        // 管理页保留空列表；归档面板自身会展示加载/错误状态。
+      })
+      .finally(() => setLoaded(true));
+  }, []);
+
+  React.useEffect(() => {
+    load();
+  }, [load]);
+
+  const applyTaskCategoryMove = React.useCallback(
+    (taskID: string, category: TaskCategory | null) => {
+      setTasks((current) =>
+        current.map((task) =>
+          task.id === taskID
+            ? { ...task, category_id: category?.id, category_name: category?.name }
+            : task,
+        ),
+      );
+      load();
+    },
+    [load],
+  );
+
+  if (!loaded) {
+    return (
+      <div className="text-muted-foreground flex min-h-64 items-center justify-center gap-2 p-6 text-sm">
+        <Spinner /> 加载任务归档与管理…
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/12 via-card to-card px-6 py-5">
+        <div className="relative flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <div className="font-mono text-[10px] uppercase tracking-[0.28em] text-primary">Archive desk</div>
+            <h1 className="mt-1 text-3xl font-semibold tracking-tight">任务归档与管理</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              当前任务在新三栏工作台管理；这里只保留新建任务、已归档任务、场景与并发设置。
+            </p>
+          </div>
+          <Button asChild size="sm" variant="outline">
+            <Link prefetch={false} href="/function/tasks">
+              返回任务工作台
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <CreateTaskSheet
+          tasks={tasks}
+          categories={categories}
+          onCreated={load}
+          onCategoriesChanged={load}
+        />
+        <CategoryManagementSheet
+          categories={categories}
+          tasks={tasks}
+          onChanged={load}
+          onTaskMoved={applyTaskCategoryMove}
+        />
+        <ConcurrencySettingsDialog />
+      </div>
+
+      <Card>
+        <CardContent className="px-0 pt-6">
+          <TaskArchivesPanel onChanged={load} />
+        </CardContent>
+      </Card>
     </div>
   );
 }
