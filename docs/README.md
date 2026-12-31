@@ -1,11 +1,23 @@
 # vermilion
 
-当前版本：**1.0.7**；Release 名称：**vermilion-1.0.7**；Git Tag：**v1.0.7**。
+当前版本：**1.0.8**；Release 名称：**vermilion-1.0.8**；Git Tag：**v1.0.8**。
 
 
 
  ⚠️ 仅限合法授权、自有系统与隔离靶场。审核、拦截和人工确认只是辅助控制，不能替代授权边界、目标隔离与操作者判断。
  
+---
+
+## 1.0.8 更新亮点
+
+- **Windows 发布包补全**：纳入 WebFuzz（replayd 旁挂）及安全插件构建上下文；`启动.bat` 自动准备 WebFuzz，安全插件仅在设置页手动安装。
+- **漏洞证据闭环**：Finding 支持结构化 POC / CVSS、独立 AI 复核、人工复核与时间线；发现删除改为可恢复的回收站。
+- **报告中心**：支持 Markdown/HTML 模板、版本历史、从正式 findings 自动生成、在线编辑预览与 ZIP 报告包。
+- **WebFuzz**：旁挂控制台、字节保真 Repeater、独立回环 origin、traffic 联动、自动 MCP 注册与浅色/深色工作台。
+- **安全 MCP 工具包**：Java Chains / MemShellParty 一键可选安装；Java Chains 与 MemShellParty 各自的镜像、回环端口、构建进度和启停管理。
+- **任务与归档**：修复任务归档快照列错误；新建任务成功后直接进入新工作台，移除旧任务卡片页并保留干净的归档/管理页。
+- **1.0.7 自动部署保留**：Docker-only 首次部署、MobSF 自动部署、Godzilla MCP 与 minihunt 自动启动继续可用。
+
 ---
 
 ## 1.0.7 更新亮点
