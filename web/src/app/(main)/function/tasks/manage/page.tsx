@@ -12,6 +12,7 @@
 import * as React from "react";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import {
   DndContext,
@@ -3198,12 +3199,17 @@ function CreateTaskSheet({
   onCreated: () => void;
   onCategoriesChanged: () => void;
 }) {
+  const router = useRouter();
   const [open, setOpen] = React.useState(false);
+  const openedFromEntryRef = React.useRef(false);
 
   // 支持顶部「新建任务」入口：/function/tasks/manage?new=1 或全局事件都自动打开本抽屉。
   React.useEffect(() => {
     try {
-      if (new URLSearchParams(window.location.search).get("new") === "1") setOpen(true);
+      if (new URLSearchParams(window.location.search).get("new") === "1") {
+        openedFromEntryRef.current = true;
+        setOpen(true);
+      }
     } catch {
       /* ignore */
     }
@@ -3424,7 +3430,7 @@ function CreateTaskSheet({
     try {
       const timeoutSec = Math.max(0, Math.floor(Number(timeoutMin) || 0)) * 60;
       const heartbeatSec = Math.max(10, Math.floor(Number(heartbeatMin) || 10)) * 60; // 下限 10min，与后端归一一致
-      await api.createTask({
+      const created = await api.createTask({
         name: name.trim(),
         categoryId: categoryID,
         assetMode, // 【二开·P-REVIEW·D12】
@@ -3497,8 +3503,15 @@ function CreateTaskSheet({
       setInterceptRules([]);
       setUploadCount(0);
       draftIdRef.current = "";
+      // 创建成功不要再停留在旧的任务中心卡片页；直接切到新任务详情。
+      openedFromEntryRef.current = false;
       setOpen(false);
       onCreated();
+      router.replace(
+        created?.id
+          ? `/function/tasks/detail/?id=${encodeURIComponent(String(created.id))}`
+          : "/function/tasks",
+      );
     } catch (e) {
       toast.error("创建失败：" + (e as Error).message);
     } finally {
@@ -3507,7 +3520,16 @@ function CreateTaskSheet({
   }
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet
+      open={open}
+      onOpenChange={(nextOpen) => {
+        setOpen(nextOpen);
+        if (!nextOpen && openedFromEntryRef.current) {
+          openedFromEntryRef.current = false;
+          router.replace("/function/tasks");
+        }
+      }}
+    >
       <SheetTrigger asChild>
         <Button size="sm">
           <PlusIcon /> 新建任务
