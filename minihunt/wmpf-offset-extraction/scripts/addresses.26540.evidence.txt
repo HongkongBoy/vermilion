@@ -1,4 +1,4 @@
-DLL: C:\Users\25787\AppData\Roaming\Tencent\xwechat\xplugin\plugins\RadiumWMPF\26540\extracted\runtime\flue.dll
+DLL: %APPDATA%\Tencent\xwechat\xplugin\plugins\RadiumWMPF\26540\extracted\runtime\flue.dll
 ImageBase: 0x180000000
 
 LoadStartHookOffset: func 0x309c5e0..0x309c8b0
